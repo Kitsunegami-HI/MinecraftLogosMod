@@ -7,9 +7,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 
+import dev.logos.client.BladeStaffStance;
 import dev.logos.client.CastPoses;
 import dev.logos.client.WandTips;
 import dev.logos.client.port.HumanoidRenderState;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.entity.layers.ItemInHandLayer;
@@ -32,6 +34,8 @@ abstract class ItemInHandLayerMixin {
             CastPoses.tiltItem(HumanoidRenderState.of(entity, model), poseStack, arm, stack);
         }
         if (entity instanceof Player || entity instanceof dev.logos.runtime.PossessionBody) {
+            BladeStaffStance.turn(entity, stack, context, arm == HumanoidArm.LEFT, arm == entity.getMainArm(), poseStack,
+                    Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false));
             WandTips.captureThirdPerson(entity, stack, context, arm == HumanoidArm.LEFT, arm == entity.getMainArm(), poseStack.last().pose());
         }
     }

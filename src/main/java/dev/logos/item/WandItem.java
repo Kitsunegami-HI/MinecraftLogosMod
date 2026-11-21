@@ -54,19 +54,25 @@ public class WandItem extends Item implements HeldItemUIMenuType.HeldItemUI {
      * a better wand holds and draws more.
      */
     public WandItem(Properties properties, int slots, double flow, double surge, double maxMana, double regeneration) {
+        this(properties, slots, flow, surge, maxMana, regeneration, b -> b);
+    }
+
+    /** As above, with {@code extra} adding more modifiers (a blade staff's edge) to the wand's own. */
+    protected WandItem(Properties properties, int slots, double flow, double surge, double maxMana, double regeneration,
+            java.util.function.UnaryOperator<ItemAttributeModifiers.Builder> extra) {
         // 1.21.1 has no use-effects component: walking at full speed while charging is dev.logos.mixin.LocalPlayerMixin.
-        super(properties.attributes(attributes(flow, surge, regeneration)));
+        super(properties.attributes(extra.apply(attributes(flow, surge, regeneration)).build()));
         this.slots = slots;
         this.maxMana = maxMana;
     }
 
-    private static ItemAttributeModifiers attributes(double flow, double surge, double regeneration) {
+    private static ItemAttributeModifiers.Builder attributes(double flow, double surge, double regeneration) {
         var b = ItemAttributeModifiers.builder()
                 .add(LogosMod.CHANNEL_FLOW, new AttributeModifier(FLOW_ID, flow, AttributeModifier.Operation.ADD_VALUE), EquipmentSlotGroup.MAINHAND)
                 .add(LogosMod.CHANNEL_SURGE, new AttributeModifier(SURGE_ID, surge, AttributeModifier.Operation.ADD_VALUE), EquipmentSlotGroup.MAINHAND);
         if (regeneration != 0) b.add(SpellModifiers.MANA_REGENERATION, new AttributeModifier(REGENERATION_ID, regeneration,
                 AttributeModifier.Operation.ADD_VALUE), EquipmentSlotGroup.MAINHAND);
-        return b.build();
+        return b;
     }
 
     private static final ResourceLocation FLOW_ID = ResourceLocation.fromNamespaceAndPath(LogosMod.MODID, "wand_flow");
