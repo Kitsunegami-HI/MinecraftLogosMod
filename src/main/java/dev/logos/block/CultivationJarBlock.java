@@ -90,6 +90,10 @@ public class CultivationJarBlock extends BaseEntityBlock implements Bonemealable
             level.playSound(null, pos, SoundEvents.BOTTLE_EMPTY, SoundSource.BLOCKS, 1, 1);
             return ItemInteractionResult.SUCCESS;
         }
+        if (jar.fillMana(stack, player)) {
+            level.playSound(null, pos, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.BLOCKS, 1, 1.2f);
+            return ItemInteractionResult.SUCCESS;
+        }
         return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
     }
 
