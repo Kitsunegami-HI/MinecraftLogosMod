@@ -1,0 +1,25 @@
+{
+  "type": "logos:alchemy",
+  "process": "ferment",
+  "ingredients": [
+    {
+      "ingredient": {
+        "item": "logos:copper_pod"
+      }
+    },
+    {
+      "ingredient": {
+        "item": "logos:raw_mash"
+      }
+    }
+  ],
+  "results": [
+    {
+      "id": "logos:living_copper_ingot"
+    },
+    {
+      "id": "minecraft:glass_bottle"
+    }
+  ],
+  "mana": 5
+}

@@ -1,0 +1,27 @@
+{
+  "type": "logos:alchemy",
+  "process": "settle",
+  "ingredients": [
+    {
+      "ingredient": {
+        "item": "logos:living_gold_ingot"
+      }
+    },
+    {
+      "ingredient": {
+        "item": "logos:adhesive"
+      }
+    },
+    {
+      "ingredient": {
+        "item": "logos:caput_mortuum"
+      }
+    }
+  ],
+  "results": [
+    {
+      "id": "logos:empty_gold_casket"
+    }
+  ],
+  "mana": 20
+}

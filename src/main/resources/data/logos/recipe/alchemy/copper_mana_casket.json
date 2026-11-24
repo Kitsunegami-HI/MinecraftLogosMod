@@ -1,0 +1,35 @@
+{
+  "type": "logos:alchemy",
+  "process": "distill",
+  "ingredients": [
+    {
+      "ingredient": {
+        "item": "logos:empty_copper_casket"
+      }
+    },
+    {
+      "ingredient": {
+        "item": "logos:sulfur_powder"
+      }
+    },
+    {
+      "ingredient": {
+        "item": "logos:saltpeter"
+      }
+    },
+    {
+      "ingredient": {
+        "item": "logos:mercury_bottle"
+      }
+    }
+  ],
+  "results": [
+    {
+      "id": "logos:copper_mana_casket"
+    },
+    {
+      "id": "minecraft:glass_bottle"
+    }
+  ],
+  "mana": 10
+}

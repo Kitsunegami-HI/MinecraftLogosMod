@@ -1,0 +1,27 @@
+{
+  "type": "logos:alchemy",
+  "process": "distill",
+  "ingredients": [
+    {
+      "ingredient": {
+        "item": "logos:empty_gold_casket"
+      }
+    },
+    {
+      "ingredient": {
+        "item": "logos:solar_blossom"
+      }
+    },
+    {
+      "ingredient": {
+        "item": "logos:incandescent_white_stone"
+      }
+    }
+  ],
+  "results": [
+    {
+      "id": "logos:gold_mana_casket"
+    }
+  ],
+  "mana": 100
+}

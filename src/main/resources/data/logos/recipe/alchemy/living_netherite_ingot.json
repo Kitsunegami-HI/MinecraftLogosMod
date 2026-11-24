@@ -1,0 +1,25 @@
+{
+  "type": "logos:alchemy",
+  "process": "ferment",
+  "ingredients": [
+    {
+      "ingredient": {
+        "item": "logos:netherite_pod"
+      }
+    },
+    {
+      "ingredient": {
+        "item": "logos:tincture_of_life"
+      }
+    }
+  ],
+  "results": [
+    {
+      "id": "logos:living_netherite_ingot"
+    },
+    {
+      "id": "minecraft:glass_bottle"
+    }
+  ],
+  "mana": 30
+}

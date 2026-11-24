@@ -1,0 +1,28 @@
+{
+  "type": "logos:alchemy",
+  "process": "settle",
+  "ingredients": [
+    {
+      "ingredient": {
+        "item": "logos:living_netherite_ingot"
+      }
+    },
+    {
+      "ingredient": {
+        "item": "logos:adhesive"
+      }
+    },
+    {
+      "ingredient": {
+        "item": "logos:caput_mortuum"
+      },
+      "count": 2
+    }
+  ],
+  "results": [
+    {
+      "id": "logos:empty_netherite_casket"
+    }
+  ],
+  "mana": 40
+}
