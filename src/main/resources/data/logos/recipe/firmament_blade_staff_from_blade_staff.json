@@ -1,0 +1,25 @@
+{
+  "type": "logos:wand_upgrade",
+  "category": "equipment",
+  "group": "firmament_blade_staff",
+  "ingredients": [
+    {
+      "item": "logos:chalk_blade_staff"
+    },
+    {
+      "item": "logos:firmament_stone"
+    },
+    {
+      "item": "logos:living_gold_ingot"
+    },
+    {
+      "item": "logos:living_gold_ingot"
+    },
+    {
+      "item": "minecraft:diamond"
+    }
+  ],
+  "result": {
+    "id": "logos:firmament_blade_staff"
+  }
+}

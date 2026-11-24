@@ -1,0 +1,19 @@
+{
+  "type": "logos:wand_upgrade",
+  "category": "equipment",
+  "group": "firmament_blade_staff",
+  "ingredients": [
+    {
+      "item": "logos:firmament_staff"
+    },
+    {
+      "item": "logos:living_gold_ingot"
+    },
+    {
+      "item": "logos:living_gold_ingot"
+    }
+  ],
+  "result": {
+    "id": "logos:firmament_blade_staff"
+  }
+}

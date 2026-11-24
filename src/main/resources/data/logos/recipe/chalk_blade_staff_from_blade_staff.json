@@ -1,0 +1,25 @@
+{
+  "type": "logos:wand_upgrade",
+  "category": "equipment",
+  "group": "chalk_blade_staff",
+  "ingredients": [
+    {
+      "item": "logos:transmuted_blade_staff"
+    },
+    {
+      "item": "logos:chalk"
+    },
+    {
+      "item": "logos:living_gold_ingot"
+    },
+    {
+      "item": "logos:living_gold_ingot"
+    },
+    {
+      "item": "minecraft:quartz"
+    }
+  ],
+  "result": {
+    "id": "logos:chalk_blade_staff"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "type": "logos:wand_upgrade",
+  "category": "equipment",
+  "group": "oak_blade_staff",
+  "ingredients": [
+    {
+      "tag": "logos:wood_staffs"
+    },
+    {
+      "item": "minecraft:wooden_sword"
+    }
+  ],
+  "result": {
+    "id": "logos:oak_blade_staff"
+  }
+}

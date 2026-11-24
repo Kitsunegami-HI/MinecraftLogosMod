@@ -1,0 +1,22 @@
+{
+  "type": "logos:wand_upgrade",
+  "category": "equipment",
+  "group": "transmuted_blade_staff",
+  "ingredients": [
+    {
+      "item": "logos:echo_blade_staff"
+    },
+    {
+      "item": "logos:raven_head"
+    },
+    {
+      "item": "logos:living_iron_ingot"
+    },
+    {
+      "item": "logos:living_iron_ingot"
+    }
+  ],
+  "result": {
+    "id": "logos:transmuted_blade_staff"
+  }
+}

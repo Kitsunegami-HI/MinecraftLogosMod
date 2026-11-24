@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:smithing_transform",
+  "template": {
+    "item": "logos:sage_upgrade_smithing_template"
+  },
+  "base": {
+    "item": "logos:firmament_blade_staff"
+  },
+  "addition": {
+    "item": "logos:living_netherite_ingot"
+  },
+  "result": {
+    "id": "logos:sage_blade_staff"
+  }
+}

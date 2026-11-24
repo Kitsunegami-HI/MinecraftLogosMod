@@ -1,0 +1,19 @@
+{
+  "type": "logos:wand_upgrade",
+  "category": "equipment",
+  "group": "chalk_blade_staff",
+  "ingredients": [
+    {
+      "item": "logos:chalk_staff"
+    },
+    {
+      "item": "logos:living_gold_ingot"
+    },
+    {
+      "item": "logos:living_gold_ingot"
+    }
+  ],
+  "result": {
+    "id": "logos:chalk_blade_staff"
+  }
+}

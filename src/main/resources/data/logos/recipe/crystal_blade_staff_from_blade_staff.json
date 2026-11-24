@@ -1,0 +1,19 @@
+{
+  "type": "logos:wand_upgrade",
+  "category": "equipment",
+  "group": "crystal_blade_staff",
+  "ingredients": [
+    {
+      "item": "logos:oak_blade_staff"
+    },
+    {
+      "item": "minecraft:amethyst_shard"
+    },
+    {
+      "item": "minecraft:stone_sword"
+    }
+  ],
+  "result": {
+    "id": "logos:crystal_blade_staff"
+  }
+}

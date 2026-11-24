@@ -1,0 +1,19 @@
+{
+  "type": "logos:wand_upgrade",
+  "category": "equipment",
+  "group": "echo_blade_staff",
+  "ingredients": [
+    {
+      "item": "logos:echo_staff"
+    },
+    {
+      "item": "logos:living_copper_ingot"
+    },
+    {
+      "item": "logos:living_copper_ingot"
+    }
+  ],
+  "result": {
+    "id": "logos:echo_blade_staff"
+  }
+}

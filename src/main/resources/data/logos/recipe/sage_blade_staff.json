@@ -1,0 +1,16 @@
+{
+  "type": "logos:wand_upgrade",
+  "category": "equipment",
+  "group": "sage_blade_staff",
+  "ingredients": [
+    {
+      "item": "logos:sage_staff"
+    },
+    {
+      "item": "logos:living_netherite_ingot"
+    }
+  ],
+  "result": {
+    "id": "logos:sage_blade_staff"
+  }
+}
