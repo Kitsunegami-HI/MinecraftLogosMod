@@ -72,6 +72,13 @@ public final class PossessionBody extends LivingEntity {
         return HumanoidArm.RIGHT;
     }
 
+    /** A swing runs its course and ends, as on 26.1's mannequin (1.21.1's LivingEntity leaves that to Player and Monster). */
+    @Override
+    public void aiStep() {
+        updateSwingTime();
+        super.aiStep();
+    }
+
     /** It stands still: nothing pushes it off where its owner left it. */
     @Override
     public boolean isPushable() {
