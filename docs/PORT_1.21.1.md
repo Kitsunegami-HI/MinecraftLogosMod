@@ -62,6 +62,13 @@ LDLib2、Photon、KilaGraph、GeckoLib 和 `main` 一样原样打进 Logos 的 j
    3 秒无敌）。测试结构四周有屏障墙：相对坐标不能小于 0（26.1 每个测试四周留 16 格）。
    战利品修改器（`loot_modifiers`）照 `main` 加文件即可：构建时 `generateLootModifierList` 生成 1.21.1 要的
    `neoforge:global_loot_modifiers` 名单。
+   附魔标签：26.1 的 `#minecraft:enchantable/melee_weapon` 和 `#minecraft:enchantable/sweeping` 在 1.21.1 都是
+   `#minecraft:enchantable/sword`（击退、抢夺、横扫之刃、火焰附加看它，锋利等的附魔台候选也看它）；26.1 的
+   `sharp_weapon` 包含 `melee_weapon`，1.21.1 的 `sharp_weapon` 直接列 `#minecraft:swords`，所以还要加进
+   `#minecraft:enchantable/sharp_weapon`（锋利，经 `weapon` 再到亡灵杀手、节肢杀手）。物品属性的 `enchantable(n)`
+   在 1.21.1 写成覆写 `getEnchantmentValue()` 和 `isEnchantable`（见 `BladeStaffItem`）。
+   26.1 的人体模型（`Mannequin`）在场景里用 `PossessionBody` 代替；26.1 的 `getTargetUnchecked()` 就是
+   1.21.1 的 `getTarget()`，`NeutralMob` 的怒气目标是 UUID（`equals(e.getUUID())` 代替 `matches(e)`）。
 4. 访问不到的字段和方法写进 `META-INF/accesstransformer.cfg`，注释写明替的是 26.1 的什么。
 5. 继承 `BaseEntityBlock` 的方块：1.21.1 的 `getRenderShape` 默认是 `INVISIBLE`（26.1 默认画模型），要自己覆写成
    `RenderShape.MODEL`，否则放下后整块看不见（培养罐、魔力储存罐就是这样漏的）。
