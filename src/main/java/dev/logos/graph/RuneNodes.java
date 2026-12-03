@@ -26,6 +26,22 @@ public final class RuneNodes {
 
     private RuneNodes() {}
 
+    /**
+     * Registers the editor node of another mod's rune ({@code Runes.external}, {@code Runes.hosted}), so a spell written
+     * with it can be drawn. The node class is the mod's own (a {@link RuneNode} with {@code @NodeAttribute}); call this
+     * from the mod's constructor.
+     */
+    public static synchronized void register(String rune, Supplier<? extends RuneNode> node) {
+        BY_RUNE.put(rune, node::get);
+    }
+
+    /** A new node for {@code rune}; a rune whose mod gave it no node cannot be drawn, and says so. */
+    static RuneNode node(dev.logos.lang.Node call) {
+        Supplier<RuneNode> make = BY_RUNE.get(call.rune.name);
+        if (make == null) throw new dev.logos.lang.LogosError("符文 " + call.rune.name + " 没有编辑器节点，无法画成节点图", call.line, call.col);
+        return make.get();
+    }
+
     @NodeAttribute(name = "projectile", group = FORM, graphTypes = SpellGraph.class)
     public static class Projectile extends RuneNode {
         public Projectile() {

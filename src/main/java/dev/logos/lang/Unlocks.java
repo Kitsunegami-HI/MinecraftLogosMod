@@ -49,8 +49,8 @@ public final class Unlocks {
             List<String> keys = new ArrayList<>();
             for (Category c : Category.values()) {
                 if (c == Category.INVOCATION) continue;
-                // A hosted form (another mod's round or arrow) is not learned: anyone may write it.
-                for (Rune r : Runes.all()) if (r.category == c && !r.hosted) keys.add(rune(r.name));
+                // A hosted form (another mod's round or arrow) is not learned, nor is a rune its mod lets anyone write.
+                for (Rune r : Runes.all()) if (r.category == c && !r.hosted && !r.unlearned) keys.add(rune(r.name));
             }
             for (Element e : Element.values()) keys.add(element(e));
             for (Motion m : Motion.values()) keys.add(motion(m));
@@ -58,6 +58,12 @@ public final class Unlocks {
             lockable = Collections.unmodifiableSet(new LinkedHashSet<>(keys));
         }
         return all;
+    }
+
+    /** Forgets the keys worked out so far: another mod has added a rune ({@link Runes#external}) since. */
+    static synchronized void changed() {
+        all = null;
+        lockable = null;
     }
 
     /** Whether {@code key} is one a player must learn (a word that is not locked is always known). */

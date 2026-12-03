@@ -3,6 +3,8 @@ package dev.logos.sage;
 import java.util.LinkedHashSet;
 import java.util.Set;
 
+import dev.logos.lang.Rune;
+import dev.logos.lang.Runes;
 import dev.logos.lang.Unlocks;
 import dev.logos.runtime.RuneKnowledge;
 import net.minecraft.world.entity.player.Player;
@@ -18,6 +20,8 @@ public final class SageRunes {
     public static Set<String> available(Player player) {
         Set<String> keys = new LinkedHashSet<>();
         for (String key : Unlocks.all()) if (RuneKnowledge.knows(player, key)) keys.add(key);
+        // Words no one learns (hosted forms, another mod's runes it lets anyone write) are everyone's.
+        for (Rune r : Runes.all()) if (!Unlocks.lockable(Unlocks.rune(r.name))) keys.add(Unlocks.rune(r.name));
         return keys;
     }
 }

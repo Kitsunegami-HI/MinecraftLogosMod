@@ -4,6 +4,9 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
+
+import javax.annotation.Nullable;
 
 import dev.logos.runtime.Ctx;
 
@@ -33,6 +36,31 @@ public final class Rune {
     /** An event this rune emits; its handler is written as {@code (on-xxx stmt...)}. */
     public record EventSpec(String name, boolean bindsTarget, String doc) {}
 
+    /** A check of one written call beyond its slots' types, run when it is compiled; throws {@link LogosError} to refuse it. */
+    @FunctionalInterface
+    public interface Check {
+        void check(Node node);
+    }
+
+    /**
+     * What one call of a rune costs and is for, read without running it ({@link SpellProfile}): {@code mana} one call
+     * spends; {@code intent} what it files the spell under (null: nothing), with {@code target} the creature a heal, ward
+     * or empowering is written on (null: the caster); {@code range} how far away it acts, in blocks; {@code lasting} how
+     * many seconds what it lends lasts (0: nothing lasting).
+     */
+    public record Estimate(double mana, @Nullable Intent intent, @Nullable Node target,
+            double range, double lasting) {
+        public static Estimate of(double mana, @Nullable Intent intent) {
+            return new Estimate(mana, intent, null, 0, 0);
+        }
+    }
+
+    /** How a rune's calls are read into a spell's profile; see {@link Estimate}. */
+    @FunctionalInterface
+    public interface Profile {
+        Estimate estimate(Node node);
+    }
+
     public final String name;
     public final Category category;
     public final Type returns;
@@ -54,6 +82,16 @@ public final class Rune {
      * its events; it is not one of the words a player learns, and cast on its own it only ends the spell.
      */
     public boolean hosted;
+    /** Another mod's rune ({@link Runes#external}): that mod adds its editor node, names and help. */
+    public boolean external;
+    /** Not one of the words a player learns ({@link #unlearned}): anyone may write it, and no book teaches it. */
+    public boolean unlearned;
+    /** Checks a written call beyond its slots' types ({@link #check(Check)}); null for none. */
+    public @Nullable Check check;
+    /** How a call reads into the spell's profile ({@link #profile(Profile)}); null: costs nothing and files nothing. */
+    public @Nullable Profile profile;
+    /** The element a call counts as when a spell's look is inferred ({@link #element(Function)}); null for none. */
+    public @Nullable Function<Node, Element> element;
 
     public Rune(String name, Category category, Type returns) {
         this.name = name;
@@ -138,6 +176,31 @@ public final class Rune {
 
     public Rune exec(Exec exec) {
         this.exec = exec;
+        return this;
+    }
+
+    /** Lets anyone write this rune, as a hosted form is: no player learns it and no book teaches it. */
+    public Rune unlearned() {
+        this.unlearned = true;
+        Unlocks.changed();
+        return this;
+    }
+
+    /** Refuses written calls that their slots' types let through, when the spell is compiled (throw {@link LogosError}). */
+    public Rune check(Check check) {
+        this.check = check;
+        return this;
+    }
+
+    /** Prices a call and files it under an intent for the spell's profile (the editor's overview, a lifeform's choices). */
+    public Rune profile(Profile profile) {
+        this.profile = profile;
+        return this;
+    }
+
+    /** Counts a call as {@code element} (or none, null) when the look of the spell or form around it is inferred. */
+    public Rune element(Function<Node, Element> element) {
+        this.element = element;
         return this;
     }
 

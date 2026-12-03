@@ -86,6 +86,29 @@ public final class Runes {
         return r;
     }
 
+    /**
+     * Registers a rune for another mod: a word of {@code family} (指向, 变, 律式 or 数·量) that returns {@code returns},
+     * written and compiled like Logos's own. The mod declares the rest on what comes back as the rune files do (slots,
+     * keywords, {@code doc}, {@code stab}, {@code exec}), and may add a compile-time {@link Rune#check}, a {@link Rune#profile}
+     * for the overview and {@link Rune#element} for how a cast of it looks. Like Logos's own runes it is learned before
+     * it is written unless the mod calls {@link Rune#unlearned}. A form is not one: forms other mods carry are
+     * {@link #hosted}. Call this from the mod's constructor, before any spell is compiled; the editor node
+     * ({@code RuneNodes.register}) and the names ({@code logos.rune.<name>}) are the mod's to add.
+     *
+     * @param name the word, lower case with hyphens, not already a rune
+     */
+    public static synchronized Rune external(String name, Category family, Type returns) {
+        if (!name.matches("[a-z][a-z0-9-]*")) throw new IllegalArgumentException("rune name '" + name + "' must be lower case with hyphens");
+        if (RUNES.containsKey(name)) throw new IllegalArgumentException("'" + name + "' is already a rune");
+        if (family != Category.BINDING && family != Category.EFFECT && family != Category.LOGIC && family != Category.VALUE) {
+            throw new IllegalArgumentException("rune '" + name + "' must be a binding, effect, logic or value rune (forms other mods carry are hosted)");
+        }
+        Rune r = def(name, family, returns);
+        r.external = true;
+        Unlocks.changed();
+        return r;
+    }
+
     static double clamp(double v, double lo, double hi) {
         return Math.max(lo, Math.min(hi, v));
     }
