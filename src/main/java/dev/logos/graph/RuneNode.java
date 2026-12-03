@@ -60,6 +60,19 @@ public abstract class RuneNode extends LogosNode {
         return Runes.get(runeName);
     }
 
+    /**
+     * Whether nodes of {@code type} can be offered: anything but a rune node whose rune no one registered, as when the
+     * mod that adds it left it out (another mod it needs is missing) or it stands in for one in the in-world tests.
+     */
+    public static boolean offered(Class<?> type) {
+        if (!RuneNode.class.isAssignableFrom(type) || java.lang.reflect.Modifier.isAbstract(type.getModifiers())) return true;
+        try {
+            return ((RuneNode) type.getDeclaredConstructor().newInstance()).rune() != null;
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            return false;
+        }
+    }
+
     @Override
     public Category category() {
         return rune().category;
