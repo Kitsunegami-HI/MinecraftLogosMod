@@ -123,6 +123,24 @@ final class SelectionGameTests {
         h.succeed();
     }
 
+    /** :in takes only what is inside a dome's room or a field's ball, whatever :radius says; entities takes the caster in too, enemies never. */
+    static void inForm(GameTestHelper h) {
+        ServerPlayer p = caster(h);
+        var inside = mob(h, EntityType.HUSK, 6.5, 4.5);
+        var outside = mob(h, EntityType.HUSK, 4.5, 8.5);
+
+        cast(h, p, "(spell :mana 2000 (let $dome (construct :shape dome :radius 3 :at (above (pos-of caster) -1.4) :solid (kind none) :life 1)"
+                + " (each (entities :in $dome :radius 1) (mark target #dome))))");
+        h.assertTrue(has(inside, "#dome") && has(p, "#dome"), "the husk and the caster under the dome should be taken");
+        h.assertFalse(has(outside, "#dome"), "the husk outside the dome should be left out");
+
+        cast(h, p, "(spell :mana 500 (field :radius 3 :life 1 :every 0.25 (on-tick (each (enemies :in form) (mark target #field)))))");
+        h.succeedWhen(() -> {
+            h.assertTrue(has(inside, "#field"), "the husk in the field should be taken");
+            h.assertTrue(!has(outside, "#field") && !has(p, "#field"), "the husk outside, and the caster, should not");
+        });
+    }
+
     /** (kind allies) takes the caster's pet and familiar and nobody else; familiars only the familiar; caster only the caster. */
     static void kindSides(GameTestHelper h) {
         ServerPlayer p = caster(h);

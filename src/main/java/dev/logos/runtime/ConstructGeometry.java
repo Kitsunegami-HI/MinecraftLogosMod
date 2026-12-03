@@ -153,6 +153,31 @@ public final class ConstructGeometry {
         };
     }
 
+    /**
+     * Whether a body with this box is in it, for a selector's {@code :in}: a box's or dome's room holds its centre, the
+     * room {@link #sample} spreads points through; a thin shape (wall, platform, shield) holds whoever touches or stands on it.
+     */
+    public boolean holds(AABB box) {
+        Vec3 d = box.getCenter().subtract(center);
+        return switch (shape) {
+            case BOX -> Math.abs(d.dot(right)) <= width / 2 && Math.abs(d.dot(up)) <= height / 2 && Math.abs(d.dot(forward)) <= depth / 2;
+            case DOME -> d.y >= 0 && d.length() <= radius;
+            case WALL, PLANE, DISK -> intersects(box.inflate(0.1));
+        };
+    }
+
+    /** The radius of a ball about {@link #center} that takes in all it {@link #holds}: a thin shape reaches a block out on each side. */
+    public double reach() {
+        double t = cell + 2;
+        return switch (shape) {
+            case BOX -> Math.sqrt(width * width + height * height + depth * depth) / 2;
+            case WALL -> Math.sqrt(width * width + height * height + t * t) / 2;
+            case PLANE -> Math.sqrt(width * width + t * t + depth * depth) / 2;
+            case DISK -> Math.hypot(radius, t / 2);
+            case DOME -> radius;
+        };
+    }
+
     /** A point given in the local frame (right, up, forward), centred on {@link #center}. */
     private Vec3 local(Vec3 p) {
         return center.add(right.scale(p.x)).add(up.scale(p.y)).add(forward.scale(p.z));

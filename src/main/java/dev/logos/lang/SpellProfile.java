@@ -145,6 +145,9 @@ public record SpellProfile(Intent primary, List<Intent> intents, boolean declare
         private double groupMultiplier(Node targets) {
             // take keeps the radius its group was searched with.
             if (targets != null && targets.kind == Node.Kind.CALL && targets.rune != null && targets.rune.name.equals("take")) return groupMultiplier(targets.arg(0));
+            if (targets != null && targets.kind == Node.Kind.CALL && targets.kw.get("in") != null) {
+                assumptions.add("「形体」里的群按选择器的半径估算，施放时按形体的大小计价");
+            }
             if (targets != null && targets.kind == Node.Kind.CALL && targets.rune != null && targets.kw.containsKey("radius")) {
                 return Group.costMultiplier(Group.clampRadius(kwNum(targets, "radius", Group.REFERENCE_RADIUS)));
             }
