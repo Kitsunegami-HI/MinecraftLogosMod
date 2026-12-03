@@ -6,12 +6,20 @@ import dev.logos.LogosMod;
 import dev.logos.item.PageContainer;
 import dev.logos.item.SpellPages;
 import dev.logos.item.StaffItem;
+import dev.logos.lang.Category;
+import dev.logos.lang.Element;
+import dev.logos.lang.Runes;
+import dev.logos.lang.Shade;
 import dev.logos.lang.Status;
+import dev.logos.lang.Type;
+import dev.logos.net.ChargePayload;
 import dev.logos.runtime.Charging;
 import dev.logos.runtime.FreeManaEntity;
 import dev.logos.runtime.PlayerMagic;
 import dev.logos.runtime.StaffCharging;
 import dev.logos.runtime.StatusData;
+import io.netty.buffer.ByteBuf;
+import io.netty.buffer.Unpooled;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
@@ -30,6 +38,16 @@ import net.minecraft.world.phys.Vec3;
 final class ChargingGameTests {
     /** 100 asked of a crystal page (holds 150); marking the caster costs 1 of it. */
     private static final String MARK = "(spell :name \"蓄\" :mana 100 (mark caster #charged))";
+    /** Another mod's shade of arcane, and a rune of that mod that counts as arcane drawn in it. */
+    static final String GOLD = "gametest:gold", HALLOW = "gametest-hallow";
+
+    static {
+        if (Shade.get(GOLD) == null) Shade.register(GOLD, Element.ARCANE, 0xFFF4D0, 0xFFC234, 0xB07A10);
+        if (Runes.get(HALLOW) == null) {
+            Runes.external(HALLOW, Category.EFFECT, Type.ACTION).unlearned().element(n -> Element.ARCANE).shade(n -> GOLD)
+                    .doc("世界内测试用的、带色调的外部符文。").exec((n, c) -> null);
+        }
+    }
 
     private ChargingGameTests() {}
 
@@ -178,6 +196,26 @@ final class ChargingGameTests {
         h.assertTrue(look(MARK) == dev.logos.lang.Element.ARCANE, "a mark should look arcane");
         h.assertTrue(Charging.tier(99) == 0 && Charging.tier(100) == 1 && Charging.tier(799) == 1 && Charging.tier(800) == 2
                 && Charging.tier(3199) == 2 && Charging.tier(3200) == 3, "tiers break at 100, 800 and 3200");
+        h.succeed();
+    }
+
+    /** A spell whose rune names a shade of its element charges in it, and clients are told which (the key survives the wire). */
+    static void chargeShade(GameTestHelper h) {
+        ServerPlayer p = caster(h, "(spell :name \"圣\" :mana 100 (" + HALLOW + ") (mark caster #charged))");
+        h.assertTrue(press(h, p), "charging did not start");
+        var c = Charging.of(p);
+        h.assertTrue(c.element == Element.ARCANE && GOLD.equals(c.shade), "the charge should be arcane in gold, got " + c.element + " " + c.shade);
+        for (ChargePayload sent : List.of(new ChargePayload(p.getId(), c.element.ordinal(), c.tier, c.progress(), c.full(), false, Shade.key(c.shade)),
+                ChargePayload.released(p.getId(), c.element.ordinal(), c.tier, Shade.key(c.shade)))) {
+            ByteBuf buf = Unpooled.buffer();
+            ChargePayload.CODEC.encode(buf, sent);
+            ChargePayload got = ChargePayload.CODEC.decode(buf);
+            h.assertTrue(got.equals(sent) && Shade.of(got.shade(), Element.ARCANE) == Shade.get(GOLD), "the shade should reach clients: " + got);
+        }
+        hold(h, p, 29);
+        p.releaseUsingItem();
+        h.assertTrue(StatusData.stacks(p, new Status("#charged")) == 1 && Charging.of(p) == null, "a shaded charge casts as any other");
+        h.assertTrue(look(MARK) == Element.ARCANE && dev.logos.runtime.Casting.compile(MARK).shade() == null, "a spell naming no shade has none");
         h.succeed();
     }
 

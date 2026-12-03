@@ -26,6 +26,7 @@ import dev.logos.client.FxLive.SetOut;
 import dev.logos.client.FxLive.Trail;
 import dev.logos.lang.Element;
 import dev.logos.lang.Motion;
+import dev.logos.lang.Shade;
 import dev.logos.net.FxPayload;
 import dev.logos.runtime.Vfx;
 import net.minecraft.client.Minecraft;
@@ -249,8 +250,13 @@ public final class LogosFx {
                 play(level, fx("burst", el, 0, () -> FxLayers.burst(el)), pos, Math.max(0.7f, Math.min(1.3f, p.size())));
                 accents(level, el, pos, 8 + (int) (p.size() * 6), 0.3, 0.12);
             }
-            // A small circle at the caster's feet: the "magic circle" of the invocation.
-            case CAST -> play(level, fx("ring", el, 0, () -> FxLayers.ring(el)), pos, 0.8f, 0.9f);
+            // A small circle at the caster's feet: the "magic circle" of the invocation, in the spell's shade if it names one.
+            case CAST -> {
+                Shade shade = Shade.of(p.look(), el);
+                FX ring = shade == null ? fx("ring", el, 0, () -> FxLayers.ring(el))
+                        : fx("ring/" + shade.id(), el, 0, () -> FxLayers.ring(el, FxLayers.palette(shade)));
+                play(level, ring, pos, 0.8f, 0.9f);
+            }
             case EXECUTE -> {
                 play(level, fx("execute", Element.VOID, 0, FxLayers::execute), pos, 1.4f);
                 play(level, fx("ring", Element.VOID, 0, () -> FxLayers.ring(Element.VOID)), pos.add(0, -0.8, 0), 1, 2.5f);

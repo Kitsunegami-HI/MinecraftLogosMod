@@ -1,6 +1,9 @@
 package dev.logos.client;
 
+import org.jspecify.annotations.Nullable;
+
 import dev.logos.lang.Element;
+import dev.logos.lang.Shade;
 
 /**
  * How the shared charge ({@link ChargeCore}) is coloured and which magic circles it lays down: everything an
@@ -31,6 +34,11 @@ public record ChargeStyle(int light, int main, int deep, String elaborate, Strin
             case ARCANE -> colours(0xFFD8FF, 0xE83CFF, 0x8A1AC0);
             case LIFE -> colours(0xF2FFD8, 0x40E050, 0x1A9A30);
         };
+    }
+
+    /** The element's palette, or {@code shade}'s colours when it is a shade of that element ({@link Shade}). */
+    public static ChargeStyle of(Element e, @Nullable Shade shade) {
+        return shade != null && shade.base() == e ? colours(shade.light(), shade.main(), shade.deep()) : of(e);
     }
 
     public ChargeStyle withCircles(String elaborate, String grandOuter, String grandInner, String colossalOuter,

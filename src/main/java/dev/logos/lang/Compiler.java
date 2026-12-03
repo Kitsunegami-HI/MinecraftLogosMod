@@ -10,6 +10,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.Predicate;
 
+import org.jspecify.annotations.Nullable;
+
 import dev.logos.LogosConfig;
 import dev.logos.lang.SExpr.Atom;
 import dev.logos.lang.SExpr.ListExpr;
@@ -157,7 +159,8 @@ public final class Compiler {
         if (reachAt != null && profile.reach().isEmpty()) {
             throw err(reachAt, ":reach 只用于治疗 (heal)、守护 (ward) 或强化 (empower) 的术式：这个术式的意图是" + profile.intentsZh());
         }
-        return new Spell(name, trigger, affectsPlayers, immolate, mana, Math.round(stability * 10) / 10.0, body, notes, src, profile, inferElement(body));
+        return new Spell(name, trigger, affectsPlayers, immolate, mana, Math.round(stability * 10) / 10.0, body, notes, src, profile, inferElement(body),
+                inferShade(body));
     }
 
     private List<Node> statements(List<SExpr> raw, Scope s) {
@@ -592,18 +595,34 @@ public final class Compiler {
 
     private static Element inferElement(Node form) {
         Map<Element, Integer> counts = new EnumMap<>(Element.class);
-        walk(form, counts, true);
+        walk(form, counts, null, true);
         return counts.entrySet().stream().max(Map.Entry.comparingByValue()).map(Map.Entry::getKey).orElse(Element.ARCANE);
     }
 
     /** A whole spell's look, by the same rules a form's is inferred by (a wand charge is drawn in it). */
     public static Element inferElement(List<Node> body) {
         Map<Element, Integer> counts = new EnumMap<>(Element.class);
-        body.forEach(n -> walk(n, counts, false));
+        body.forEach(n -> walk(n, counts, null, false));
         return counts.entrySet().stream().max(Map.Entry.comparingByValue()).map(Map.Entry::getKey).orElse(Element.ARCANE);
     }
 
-    private static void walk(Node n, Map<Element, Integer> counts, boolean root) {
+    /**
+     * The {@link Shade} a whole spell is drawn in: of the calls counted towards its element ({@link #inferElement(List)}),
+     * the shade most of those naming one name ({@link Rune#shade}), a tie going to the one met first; calls naming none
+     * do not count against it. Null when none names one. An id no mod registered is kept: clients draw it in the element's
+     * own colours. Forms keep their element's own colours.
+     */
+    public static @Nullable String inferShade(List<Node> body) {
+        Map<Element, Integer> counts = new EnumMap<>(Element.class);
+        Map<Element, Map<String, Integer>> shades = new EnumMap<>(Element.class);
+        body.forEach(n -> walk(n, counts, shades, false));
+        Element element = counts.entrySet().stream().max(Map.Entry.comparingByValue()).map(Map.Entry::getKey).orElse(Element.ARCANE);
+        Map<String, Integer> named = shades.getOrDefault(element, Map.of());
+        return named.entrySet().stream().max(Map.Entry.comparingByValue()).map(Map.Entry::getKey).orElse(null);
+    }
+
+    /** Counts each call's element; with {@code shades}, also the shades the counted calls name, in the order met. */
+    private static void walk(Node n, Map<Element, Integer> counts, @Nullable Map<Element, Map<String, Integer>> shades, boolean root) {
         if (n.kind != Node.Kind.CALL) return;
         if (!root) {
             Element e = switch (n.rune.name) {
@@ -617,10 +636,12 @@ public final class Compiler {
                 default -> n.rune.element != null ? n.rune.element.apply(n) : null;
             };
             if (e != null) counts.merge(e, 1, Integer::sum);
+            String shade = e != null && shades != null && n.rune.shade != null ? n.rune.shade.apply(n) : null;
+            if (shade != null) shades.computeIfAbsent(e, k -> new LinkedHashMap<>()).merge(shade, 1, Integer::sum);
         }
-        n.args.forEach(a -> walk(a, counts, false));
-        n.body.forEach(a -> walk(a, counts, false));
-        n.events.values().forEach(l -> l.forEach(a -> walk(a, counts, false)));
+        n.args.forEach(a -> walk(a, counts, shades, false));
+        n.body.forEach(a -> walk(a, counts, shades, false));
+        n.events.values().forEach(l -> l.forEach(a -> walk(a, counts, shades, false)));
     }
 
     // ---- What a form's hits do ---------------------------------------------------------------

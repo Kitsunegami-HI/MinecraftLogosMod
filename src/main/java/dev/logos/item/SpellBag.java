@@ -32,6 +32,11 @@ public final class SpellBag {
             return spell.element();
         }
 
+        /** The shade of that element it is drawn in ({@link dev.logos.lang.Shade}), or null for the element's own colours. */
+        public @Nullable String shade() {
+            return spell.shade();
+        }
+
         /** Replaces the page where it lies with what Formula Immolation leaves of it. */
         public void burn() {
             if (ItemStack.isSameItemSameComponents(PageContainer.get(holder, slot), page)) PageContainer.set(holder, slot, SpellPages.burn(page));

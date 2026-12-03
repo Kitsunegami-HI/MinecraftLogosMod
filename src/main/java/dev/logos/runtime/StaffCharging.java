@@ -157,7 +157,7 @@ public final class StaffCharging {
             return false;
         }
         StaffItem.store(staff, Math.max(0, stored - in.mana()));
-        Charging.discharge(player, entry.element(), Charging.tier(in.mana()));
+        Charging.discharge(player, entry.element(), entry.shade(), Charging.tier(in.mana()));
         Casting.launch(player, entry, in, null, null, true);
         return true;
     }
@@ -184,6 +184,6 @@ public final class StaffCharging {
         Element element = entry == null ? Element.ARCANE : entry.element();
         double stored = StaffItem.stored(staff), capacity = ((StaffItem) staff.getItem()).capacity();
         stored += pending(player, staff);
-        Charging.show(player, element, Charging.tier(stored), (float) Math.min(1, stored / capacity), stored >= capacity);
+        Charging.show(player, element, entry == null ? null : entry.shade(), Charging.tier(stored), (float) Math.min(1, stored / capacity), stored >= capacity);
     }
 }

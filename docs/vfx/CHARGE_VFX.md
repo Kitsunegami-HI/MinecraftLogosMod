@@ -39,6 +39,7 @@
    - `ChargeHead`：杖头部分，即聚集、环绕聚拢、冲击波、巨型的远方条带与收拢的高能球、保持时的能量球、释放、熄灭。
    - `ChargeBody`：身上部分，即法阵、光柱、上升的光痕、地面扩散的波浪、脚下的旋风、被卷上空中的地面碎块（用脚下方块自己的贴图）与光点。
    - `ChargeStyle`：`light`（中心的高光）、`main`（元素色）、`deep`（柔光、光柱、远处条带的深色）和各等级的法阵图案。`ChargeStyle.of(元素)` 是各元素现在的调色，`withCircles(...)` 换法阵。
+   - 附属包的色调（`lang/Shade`，见 CONTRIBUTING.md「附属包的元素色调」）：`ChargePayload.shade` 带着色调的键，`LiveCharge.shade()` 读出（客户端不认识或不是这个元素的色调时为 null），`ChargeStyle.of(元素, 色调)` 换成色调的三种颜色。目前只有 `ArcaneChargeVisual`（连同 `ArcaneChargeAura`）接收色调；其他元素要接时，在自己的类里改用 `ChargeStyle.of(元素, 色调)`，自己画的层也只从 `style` 取色。场景 `logos_arcane_charge_shades` 并排对比原色、金色、红色。
    - `ChargeParts`：材质与几何（面向镜头的方片、序列帧方片、平放的方片、拖尾带、圆筒、小方块）。全部是自定义几何，经过 `ShaderPackOverlay`。
    - 新增的贴图只有 `textures/vfx/charge/` 下的 `romb`、`plasma`、`pillar`、`shockwave`（从 Star aura 的 ShockWave 着色器烘焙的 8 帧图集）和 6 个法阵 `circle_03/11/15/16/17/18`；其余直接引用已有的 `heal/glow`、`heal/ring`、`heal/swirl`、`fire_beam/spiral`、`fire_beam/dot`、`force/streak`、`physical_ray/wind`、`arcane_impact/flash`、`arcane_impact/star`、`fire_impact/flash`、`void_ray/ring`、`lightning_beam/rays`。
    - 冲击波（宏大、巨型）：用 `charge/shockwave` 的 8 帧从杖头向外扩散，每圈 1.2 秒，上一圈消失后才出下一圈；进度过 60% 渐少，85% 后不再出现。

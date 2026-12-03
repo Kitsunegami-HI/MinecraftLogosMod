@@ -92,6 +92,8 @@ public final class Rune {
     public @Nullable Profile profile;
     /** The element a call counts as when a spell's look is inferred ({@link #element(Function)}); null for none. */
     public @Nullable Function<Node, @Nullable Element> element;
+    /** The shade of that element a call names ({@link #shade(Function)}); null for none. */
+    public @Nullable Function<Node, @Nullable String> shade;
 
     public Rune(String name, Category category, Type returns) {
         this.name = name;
@@ -201,6 +203,15 @@ public final class Rune {
     /** Counts a call as {@code element} (or none, null) when the look of the spell or form around it is inferred. */
     public Rune element(Function<Node, @Nullable Element> element) {
         this.element = element;
+        return this;
+    }
+
+    /**
+     * Names the {@link Shade} (its id, or null for none) a call is drawn in, as a shade of the element {@link #element}
+     * counts it as: a whole spell's cast takes the shade most of its calls of its element name ({@link Compiler#inferShade}).
+     */
+    public Rune shade(Function<Node, @Nullable String> shade) {
+        this.shade = shade;
         return this;
     }
 
