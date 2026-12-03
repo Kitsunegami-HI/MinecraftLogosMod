@@ -67,7 +67,7 @@ public class SpellGraph extends Graph {
     @Override
     public List<Class<? extends Node>> getLibrarySupportNodes() {
         Class<?> other = emitter ? SpecialNodes.SpellRoot.class : SpecialNodes.EmitterRoot.class;
-        return getSupportNodes().stream().filter(c -> c != other).toList();
+        return getSupportNodes().stream().filter(c -> c != other && RuneNode.offered(c)).toList();
     }
 
     public void addListener(Runnable r) {
