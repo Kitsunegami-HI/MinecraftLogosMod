@@ -1,0 +1,116 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "facing": "north",
+        "part": "main"
+      },
+      "apply": {"model": "logos:block/apparatus_rack_main"}
+    },
+    {
+      "when": {
+        "facing": "north",
+        "part": "main"
+      },
+      "apply": {"model": "logos:block/apparatus_rack_main_glass"}
+    },
+    {
+      "when": {
+        "facing": "north",
+        "part": "side"
+      },
+      "apply": {"model": "logos:block/apparatus_rack_side"}
+    },
+    {
+      "when": {
+        "facing": "north",
+        "part": "side"
+      },
+      "apply": {"model": "logos:block/apparatus_rack_side_glass"}
+    },
+    {
+      "when": {
+        "facing": "east",
+        "part": "main"
+      },
+      "apply": {"model": "logos:block/apparatus_rack_main", "y": 90}
+    },
+    {
+      "when": {
+        "facing": "east",
+        "part": "main"
+      },
+      "apply": {"model": "logos:block/apparatus_rack_main_glass", "y": 90}
+    },
+    {
+      "when": {
+        "facing": "east",
+        "part": "side"
+      },
+      "apply": {"model": "logos:block/apparatus_rack_side", "y": 90}
+    },
+    {
+      "when": {
+        "facing": "east",
+        "part": "side"
+      },
+      "apply": {"model": "logos:block/apparatus_rack_side_glass", "y": 90}
+    },
+    {
+      "when": {
+        "facing": "south",
+        "part": "main"
+      },
+      "apply": {"model": "logos:block/apparatus_rack_main", "y": 180}
+    },
+    {
+      "when": {
+        "facing": "south",
+        "part": "main"
+      },
+      "apply": {"model": "logos:block/apparatus_rack_main_glass", "y": 180}
+    },
+    {
+      "when": {
+        "facing": "south",
+        "part": "side"
+      },
+      "apply": {"model": "logos:block/apparatus_rack_side", "y": 180}
+    },
+    {
+      "when": {
+        "facing": "south",
+        "part": "side"
+      },
+      "apply": {"model": "logos:block/apparatus_rack_side_glass", "y": 180}
+    },
+    {
+      "when": {
+        "facing": "west",
+        "part": "main"
+      },
+      "apply": {"model": "logos:block/apparatus_rack_main", "y": 270}
+    },
+    {
+      "when": {
+        "facing": "west",
+        "part": "main"
+      },
+      "apply": {"model": "logos:block/apparatus_rack_main_glass", "y": 270}
+    },
+    {
+      "when": {
+        "facing": "west",
+        "part": "side"
+      },
+      "apply": {"model": "logos:block/apparatus_rack_side", "y": 270}
+    },
+    {
+      "when": {
+        "facing": "west",
+        "part": "side"
+      },
+      "apply": {"model": "logos:block/apparatus_rack_side_glass", "y": 270}
+    }
+  ]
+}
