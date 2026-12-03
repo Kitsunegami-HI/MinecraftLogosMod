@@ -110,7 +110,7 @@ public interface Filter {
     }
 
     /** A filter that admits the entities {@code test} takes, and no block. */
-    private static Filter entitiesOnly(BiPredicate<SpellInstance, Entity> test) {
+    static Filter entitiesOnly(BiPredicate<SpellInstance, Entity> test) {
         return new Filter() {
             @Override
             public boolean test(SpellInstance inst, Entity e) {

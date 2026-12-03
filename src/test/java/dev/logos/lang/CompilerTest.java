@@ -676,6 +676,25 @@ class CompilerTest {
     }
 
     @Test
+    void whereAsksItsConditionOfEachCandidate() {
+        Node f = Compiler.compile("(glow (enemies :filter (where (< (hp-ratio it) 0.3))) 1)").body().getFirst().arg(0).kw.get("filter");
+        assertEquals("where", f.rune.name);
+        assertEquals("it", f.arg(0).arg(0).arg(0).value);
+        // target and here keep their outer meaning inside the condition, and a where sits in combinations like any filter.
+        Compiler.compile("(spell :trigger attack (damage (enemies :radius 3 :filter (where (not (is it (among target))))) 2))");
+        Compiler.compile("(glow (entities :filter (all-of (kind living) (where (> (distance (pos-of it) here) 3)))) 1)");
+        // it is only the candidate inside a where's condition.
+        assertError("(glow it 1)", "这里没有候选者");
+        assertError("(glow (enemies :radius (hp (where true))) 1)", "插槽形状不符");
+        // A filter kept past the spell, or remembered, cannot hold one; the group it picked can be remembered.
+        assertError("(construct :solid (where (has it #key)))", "不能放进 :solid");
+        assertError("(stance :hunt (all-of (kind hostile) (where (has it #prey))))", "不能放进 :hunt");
+        assertError("(let $f (where (has it #x)) (glow (entities :filter $f) 1))", "条件筛选不能被铭记");
+        Compiler.compile("(let $g (entities :filter (where (has it #x))) (glow $g 1))");
+        assertError("(blocks :filter (where true))", "方块筛选不能用 where");
+    }
+
+    @Test
     void kindsNameTheCasterAndItsSide() {
         for (String word : List.of("allies", "familiars", "caster")) {
             Node f = Compiler.compile("(glow (entities :filter (kind " + word + ")) 1)").body().getFirst().arg(0).kw.get("filter");

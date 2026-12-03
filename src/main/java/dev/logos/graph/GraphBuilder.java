@@ -497,6 +497,7 @@ public final class GraphBuilder {
             case "down" -> new SpecialNodes.Down();
             case "self" -> new SpecialNodes.Self();
             case "form" -> new SpecialNodes.Form();
+            case "it" -> new SpecialNodes.It();
             default -> new SpecialNodes.Index();
         };
     }

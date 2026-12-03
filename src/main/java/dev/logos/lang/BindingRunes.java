@@ -185,6 +185,10 @@ final class BindingRunes {
                 .doc("属于此群：只收这个实体群（或单个实体）里的成员，名单在筛选求值的那一刻记下。如 (enemies :filter (except (kind all) (among target))) 排除主目标，"
                         + "(is caster (among (entities))) 判断在不在群里。群里写的选择器照付自己的魔力。只能筛实体。免费")
                 .exec((n, c) -> Filter.among(entities(n.arg(0), c)));
+        def("where", BINDING, FILTER).p("cond", BOOL).candidate().stab(1)
+                .doc("条件筛选：对每个候选求一次命题，成立的才收，如 (enemies :filter (where (< (hp-ratio it) 0.3)))。条件里 it 指正在检验的候选者，target、here 保持外层含义。"
+                        + "条件照常计步、花魔力；它要在施法当时求值，所以不能放进 :solid、:hunt，也不能被 let 记住。只能筛实体。免费")
+                .exec((n, c) -> Filter.entitiesOnly((inst, e) -> bool(n.arg(0), c.withVar("it", e))));
         def("pick", BINDING, ENTITY).p("group", ENTITIES).choice("by", PICK_BY).kw("from", POS, "here").stab(1)
                 .doc("挑出一个：从实体群里按 :by 挑一个——nearest 离 :from（默认此处）最近、farthest 最远、most-hurt 已受伤的里生命比例最低、most-hp 生命最多、random 随机；"
                         + "挑不到时为空。只挑存活、法术碰得到的成员，不分敌我：群里有施法者就可能挑中施法者。免费")
