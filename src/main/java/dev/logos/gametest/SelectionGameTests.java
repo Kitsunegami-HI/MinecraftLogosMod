@@ -2,6 +2,7 @@ package dev.logos.gametest;
 
 import dev.logos.lang.Status;
 import dev.logos.runtime.Casting;
+import dev.logos.runtime.Familiars;
 import dev.logos.runtime.PlayerMagic;
 import dev.logos.runtime.SpellInstance;
 import dev.logos.runtime.StatusData;
@@ -72,6 +73,28 @@ final class SelectionGameTests {
         cast(h, p, "(spell :mana 100 (each (entities :radius 8 :filter (except (kind all) (marked-with #star))) (mark target #bare)))");
         h.assertTrue(has(bare, "#bare"), "except should take the one without the mark");
         h.assertTrue(!has(twice, "#bare") && !has(wolf, "#bare") && !has(p, "#bare"), "except should leave every marked one out");
+        h.succeed();
+    }
+
+    /** (kind allies) takes the caster's pet and familiar and nobody else; familiars only the familiar; caster only the caster. */
+    static void kindSides(GameTestHelper h) {
+        ServerPlayer p = caster(h);
+        var wolf = mob(h, EntityType.WOLF, 2.5, 4.5);
+        wolf.tame(p);
+        var familiar = mob(h, EntityType.HUSK, 6.5, 4.5);
+        Familiars.bindForTest(familiar, p);
+        var cow = mob(h, EntityType.COW, 4.5, 2.5);
+        var husk = mob(h, EntityType.HUSK, 4.5, 6.5);
+
+        cast(h, p, "(spell :mana 100 (each (entities :radius 8 :filter (kind allies)) (mark target #ally)))");
+        h.assertTrue(has(wolf, "#ally") && has(familiar, "#ally"), "the pet and the familiar are allies");
+        h.assertTrue(!has(p, "#ally") && !has(cow, "#ally") && !has(husk, "#ally"), "the caster, the cow and the wild husk are not");
+
+        cast(h, p, "(spell :mana 100 (each (entities :radius 8 :filter (kind familiars)) (mark target #familiar)))");
+        h.assertTrue(has(familiar, "#familiar") && !has(wolf, "#familiar") && !has(p, "#familiar"), "only the familiar is a familiar");
+
+        cast(h, p, "(spell :mana 100 (each (entities :radius 8 :filter (kind caster)) (mark target #self)))");
+        h.assertTrue(has(p, "#self") && !has(wolf, "#self") && !has(familiar, "#self"), "only the caster is the caster");
         h.succeed();
     }
 }

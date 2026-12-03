@@ -51,7 +51,7 @@ public record SpellProfile(Intent primary, List<Intent> intents, boolean declare
     public static final Set<Intent> REACHING = EnumSet.of(Intent.HEAL, Intent.WARD, Intent.EMPOWER);
     /** Filter kinds that never take in the caster: written into an entities selector, they leave the caster out. */
     private static final Set<TargetKind> LEAVE_CASTER_OUT = EnumSet.of(TargetKind.ENEMIES, TargetKind.HOSTILE, TargetKind.PLAYERS,
-            TargetKind.ITEMS, TargetKind.PROJECTILES, TargetKind.NOT_CASTER, TargetKind.NONE);
+            TargetKind.ITEMS, TargetKind.PROJECTILES, TargetKind.NOT_CASTER, TargetKind.ALLIES, TargetKind.FAMILIARS, TargetKind.NONE);
 
     public String intentsZh() {
         StringBuilder sb = new StringBuilder();
