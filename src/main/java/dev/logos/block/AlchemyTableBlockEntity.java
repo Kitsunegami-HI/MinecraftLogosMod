@@ -239,12 +239,13 @@ public class AlchemyTableBlockEntity extends BlockEntity implements GeoBlockEnti
     /**
      * Step {@code index} of a line of {@code count}, kept on the canvas (where the table puts its {@code index}th card
      * when the step leaves its place out) and routed only to keeping, the product area or another card of the line.
+     * Its lock stays as written: one to a recipe that is not there (or not of its process) only holds the card, saying so.
      */
     private static ProductionLine.Step fitted(ProductionLine.Step step, int index, int count) {
         IntUnaryOperator target = t -> t == ProcessCard.KEEP || t == ProcessCard.PRODUCTS || t >= 0 && t < count && t != index ? t : ProcessCard.KEEP;
         return new ProductionLine.Step(step.process(), AlchemyTableUI.clampX(step.x().orElse(AlchemyTableUI.defaultX(index))),
                 AlchemyTableUI.clampY(step.y().orElse(AlchemyTableUI.defaultY(index))), step.designations(), step.products(),
-                step.routes().stream().map(r -> new ProcessCard.Route(r.product(), target.applyAsInt(r.target()))).toList(), target.applyAsInt(step.defaultRoute()));
+                step.routes().stream().map(r -> new ProcessCard.Route(r.product(), target.applyAsInt(r.target()))).toList(), target.applyAsInt(step.defaultRoute()), step.recipe());
     }
 
     /** Whether some card of {@code process} is mid-craft; known on clients too, a moment late. */

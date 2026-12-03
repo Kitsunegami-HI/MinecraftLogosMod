@@ -30,4 +30,9 @@ public final class ClientHooks {
     public static void sendToServer(net.minecraft.network.protocol.common.custom.CustomPacketPayload payload) {
         net.neoforged.neoforge.client.network.ClientPacketDistributor.sendToServer(payload);
     }
+
+    /** The alchemy recipes the server sent, for the table screen's recipe lists. */
+    public static java.util.List<net.minecraft.world.item.crafting.RecipeHolder<dev.logos.alchemy.AlchemyRecipe>> alchemyRecipes() {
+        return ClientAlchemyRecipes.all();
+    }
 }
