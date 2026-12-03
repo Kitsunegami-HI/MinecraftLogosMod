@@ -10,6 +10,7 @@ import dev.logos.alchemy.Process;
 import dev.logos.alchemy.ProcessCard;
 import dev.logos.block.AlchemyTableBlock;
 import dev.logos.block.AlchemyTableBlockEntity;
+import dev.logos.net.AlchemyCardPayload;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -54,10 +55,19 @@ final class ApparatusRackGameTests {
         AlchemyTableBlockEntity table = placeTable(h);
         h.setBlock(SIDE.above(), rack());
         for (int i = 0; i < 6; i++) h.assertTrue(table.addCard(Process.FERMENT) != null, "card " + (i + 1) + " was refused");
-        h.assertTrue(table.addCard(Process.FERMENT) == null, "the table took a seventh card with one rack");
+        // The rest are laid as a client lays them: by the packet sent when a card is dropped on the board.
+        BlockPos pos = h.absolutePos(MAIN);
+        ServerPlayer p = EditPayloadGameTests.playerAt(h, 1.5, 2.5);
+        EditAccessGameTests.openMenu(p, pos);
+        Runnable lay = () -> AlchemyCardPayload.handle(AlchemyCardPayload.add(pos, Process.FERMENT, 0, 0), EditPayloadGameTests.from(p));
+        lay.run();
+        h.assertTrue(table.cards().size() == 6, "the table took a seventh card with one rack");
         h.setBlock(MAIN.above(), rack());
-        h.assertTrue(table.addCard(Process.DISTILL) != null && table.addCard(Process.SETTLE) != null, "the second rack made no room");
-        h.assertTrue(table.addCard(Process.FERMENT) == null, "the table took a ninth card");
+        lay.run();
+        lay.run();
+        h.assertTrue(table.cards().size() == AlchemyTableBlockEntity.MOST_CARDS, "the second rack made no room: " + table.cards().size());
+        lay.run();
+        h.assertTrue(table.cards().size() == AlchemyTableBlockEntity.MOST_CARDS, "the table took a ninth card");
         h.succeed();
     }
 
@@ -94,8 +104,9 @@ final class ApparatusRackGameTests {
     }
 
     /**
-     * A rack takes the facing and the half of the table under it: set on it by hand (the click places
-     * the rack rather than opening the table), or standing there before the table came. Elsewhere it faces its placer.
+     * A rack takes the facing and the half of the table under it: set on its top by hand (the click places
+     * the rack rather than opening the table, while a click on the table's front still opens it), or
+     * standing there before the table came. Elsewhere it faces its placer.
      */
     static void rackFitsTheTableBelow(GameTestHelper h) {
         h.setBlock(MAIN.above(), rack());
@@ -107,21 +118,31 @@ final class ApparatusRackGameTests {
         h.setBlock(SIDE.above(), Blocks.AIR);
         @SuppressWarnings("removal") ServerPlayer p = h.makeMockServerPlayerInLevel();
         p.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(LogosMod.APPARATUS_RACK_ITEM.get()));
-        clickTop(p, h.absolutePos(SIDE));
+        click(p, h.absolutePos(SIDE), Direction.UP);
         h.assertTrue(p.containerMenu == p.inventoryMenu, "clicking the table with a rack opened it");
         assertFits(h, SIDE.above(), AlchemyTableBlock.Part.SIDE);
 
         BlockPos floor = new BlockPos(5, 1, 5);
-        clickTop(p, h.absolutePos(floor));
+        click(p, h.absolutePos(floor), Direction.UP);
         BlockState alone = h.getBlockState(floor.above());
         h.assertTrue(alone.is(LogosMod.APPARATUS_RACK.get()) && alone.getValue(AlchemyTableBlock.FACING) == p.getDirection().getOpposite()
                 && alone.getValue(AlchemyTableBlock.PART) == AlchemyTableBlock.Part.MAIN, "a rack on the floor is " + alone);
+
+        // Opening the table sends its screen, which a mock player's connection refuses: that refusal is the table opening.
+        boolean opened = false;
+        try {
+            click(p, h.absolutePos(SIDE), Direction.SOUTH);
+        } catch (UnsupportedOperationException screen) {
+            opened = screen.getMessage() != null && screen.getMessage().contains("may not be sent");
+        }
+        h.assertTrue(opened && h.getBlockState(SIDE.south()).isAir(),
+                "clicking the table's front with a rack set the rack down in front of it instead of opening the table");
         h.succeed();
     }
 
-    private static void clickTop(ServerPlayer p, BlockPos pos) {
+    private static void click(ServerPlayer p, BlockPos pos, Direction face) {
         p.gameMode.useItemOn(p, p.level(), p.getMainHandItem(), InteractionHand.MAIN_HAND,
-                new BlockHitResult(Vec3.atCenterOf(pos).add(0, 0.5, 0), Direction.UP, pos, false));
+                new BlockHitResult(Vec3.atCenterOf(pos).relative(face, 0.5), face, pos, false));
     }
 
     private static void assertFits(GameTestHelper h, BlockPos pos, AlchemyTableBlock.Part part) {
