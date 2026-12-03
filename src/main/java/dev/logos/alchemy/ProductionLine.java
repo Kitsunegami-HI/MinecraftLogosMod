@@ -57,14 +57,9 @@ public record ProductionLine(List<Step> steps) {
         return out;
     }
 
-    /** The apparatus racks a table needs to hold every card of the line. */
+    /** The apparatus racks a table needs to hold every card of the line: it has room for four, and two more for each rack. */
     public int racks() {
-        return racksFor(steps.size());
-    }
-
-    /** The apparatus racks a table needs to hold {@code cards} cards: it has room for four, and two more for each rack. */
-    public static int racksFor(int cards) {
-        return Math.max(0, cards - AlchemyTableBlockEntity.MAX_CARDS + AlchemyTableBlockEntity.RACK_CARDS - 1) / AlchemyTableBlockEntity.RACK_CARDS;
+        return Math.max(0, steps.size() - AlchemyTableBlockEntity.MAX_CARDS + AlchemyTableBlockEntity.RACK_CARDS - 1) / AlchemyTableBlockEntity.RACK_CARDS;
     }
 
     /**
