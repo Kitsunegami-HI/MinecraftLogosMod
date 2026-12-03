@@ -17,6 +17,7 @@ import dev.logos.block.AlchemyTableBlockEntity;
 import dev.logos.block.AlchemyTableUI;
 import io.netty.buffer.Unpooled;
 import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
@@ -167,7 +168,10 @@ final class AlchemyManuscriptGameTests {
         h.succeed();
     }
 
-    /** A line survives JSON, the network and a saved manuscript unchanged; written by hand it needs only its processes, one to eight of them. */
+    /**
+     * A line survives JSON, the network and a saved manuscript unchanged; written by hand it needs only its processes, one to eight
+     * of them; a card with more products and routes than a line holds (saved before routes were bounded) still writes one that saves.
+     */
     static void codecRoundTrip(GameTestHelper h) {
         var registries = h.getLevel().registryAccess();
         var ops = registries.createSerializationContext(JsonOps.INSTANCE);
@@ -192,6 +196,12 @@ final class AlchemyManuscriptGameTests {
         String nine = "{\"steps\": [" + String.join(", ", Collections.nCopies(ProductionLine.MOST_STEPS + 1, "{\"process\": \"settle\"}")) + "]}";
         h.assertTrue(ProductionLine.CODEC.parse(ops, JsonParser.parseString("{\"steps\": []}")).isError(), "a line of no steps was read");
         h.assertTrue(ProductionLine.CODEC.parse(ops, JsonParser.parseString(nine)).isError(), "a line of nine steps was read");
+
+        List<ItemResource> many = BuiltInRegistries.ITEM.stream().filter(i -> i != Items.AIR).limit(ProcessCard.MAX_ROUTES + 1).map(ItemResource::of).toList();
+        ProcessCard crowded = ProcessCard.of(new Step(Process.PURIFY, 0, 0, List.of(), many,
+                many.stream().map(r -> new ProcessCard.Route(r, ProcessCard.PRODUCTS)).toList(), ProcessCard.KEEP));
+        h.assertTrue(ItemStack.CODEC.encodeStart(ops, AlchemyManuscriptItem.written(new ProductionLine(List.of(crowded.plan())))).isSuccess(),
+                "a card of " + crowded.made().size() + " products wrote a manuscript that does not save");
         h.succeed();
     }
 

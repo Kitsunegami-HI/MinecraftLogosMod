@@ -542,9 +542,14 @@ public final class ProcessCard {
         return card;
     }
 
-    /** How the card is set up, without what it holds or how far it has got: its step of the table's production line. */
+    /**
+     * How the card is set up, without what it holds or how far it has got: its step of the table's
+     * production line, with no more products and routes than a line holds (a card may have made more
+     * kinds, and one saved before routes were bounded may have wired more).
+     */
     public ProductionLine.Step plan() {
-        return new ProductionLine.Step(process, x, y, List.of(designated), made.stream().limit(MAX_ROUTES).toList(), wires(), defaultRoute);
+        return new ProductionLine.Step(process, x, y, List.of(designated), made.stream().limit(MAX_ROUTES).toList(),
+                wires().stream().limit(MAX_ROUTES).toList(), defaultRoute);
     }
 
     private List<Route> wires() {
