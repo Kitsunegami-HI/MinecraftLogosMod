@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "logos:block/hermes_case"
+    },
+    "facing=east": {
+      "model": "logos:block/hermes_case",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "logos:block/hermes_case",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "logos:block/hermes_case",
+      "y": 270
+    }
+  }
+}
