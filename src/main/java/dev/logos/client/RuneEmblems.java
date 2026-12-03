@@ -633,7 +633,7 @@ final class RuneEmblems {
                 ".#..#..#.",
                 "..#####..",
                 "....#...."}, "nearest", "enemies", "players", "nearest-player", "entities", "items", "hit-list", "marked",
-                "master", "foe", "familiar", "target");
+                "master", "foe", "familiar", "target", "pick", "take");
         // A surveyor's stake, for places.
         put(new String[]{
                 "....###..",

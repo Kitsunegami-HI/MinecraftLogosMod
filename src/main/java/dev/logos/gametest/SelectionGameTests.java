@@ -36,9 +36,10 @@ final class SelectionGameTests {
         return e;
     }
 
-    private static void cast(GameTestHelper h, ServerPlayer p, String src) {
+    private static SpellInstance cast(GameTestHelper h, ServerPlayer p, String src) {
         SpellInstance inst = Casting.cast(p, Casting.compile(src), null, null);
         h.assertTrue(inst != null, "cast was refused: " + src);
+        return inst;
     }
 
     private static boolean has(Entity e, String mark) {
@@ -89,6 +90,36 @@ final class SelectionGameTests {
 
         cast(h, p, "(spell :mana 100 (let $first (nearest :radius 8) (each (enemies :radius 8 :filter (except (kind all) (among $first))) (mark target #rest))))");
         h.assertTrue(!has(near, "#rest") && has(marked, "#rest") && has(far, "#rest"), "everyone but the nearest husk should be taken");
+        h.succeed();
+    }
+
+    /**
+     * pick and take choose by distance, wounds, health or chance; most-hurt passes over the unhurt; take keeps its group's
+     * radius, so a group effect over the few it took costs what one over the whole search does.
+     */
+    static void pickAndTake(GameTestHelper h) {
+        ServerPlayer p = caster(h);
+        var near = mob(h, EntityType.HUSK, 4.5, 6.0);
+        var hurt = mob(h, EntityType.HUSK, 2.0, 4.5);
+        var far = mob(h, EntityType.HUSK, 8.0, 1.0);
+        hurt.setHealth(5);
+
+        cast(h, p, "(spell :mana 100 (mark (pick (enemies :radius 8)) #near) (mark (pick (enemies :radius 8) :by farthest) #far)"
+                + " (mark (pick (enemies :radius 8) :by most-hurt) #hurt) (mark (pick (enemies :radius 8) :by most-hp) #hale))");
+        h.assertTrue(has(near, "#near") && !has(hurt, "#near") && !has(far, "#near"), "nearest should pick the closest husk");
+        h.assertTrue(has(far, "#far") && !has(near, "#far"), "farthest should pick the farthest husk");
+        h.assertTrue(has(hurt, "#hurt") && !has(near, "#hurt") && !has(far, "#hurt"), "most-hurt should pick the wounded husk");
+        h.assertTrue(!has(hurt, "#hale"), "most-hp should not pick the wounded husk");
+
+        cast(h, p, "(spell :mana 100 (each (take (enemies :radius 8) 2) (mark target #two)) (mark (take (enemies :radius 8) 2 :by random) #luck)"
+                + " (mark (pick (entities :radius 8 :filter (kind caster)) :by most-hurt) #mended))");
+        h.assertTrue(has(near, "#two") && has(hurt, "#two") && !has(far, "#two"), "take 2 should take the two nearest");
+        h.assertTrue(java.util.stream.Stream.of(near, hurt, far).filter(e -> has(e, "#luck")).count() == 2, "take 2 at random should take two");
+        h.assertTrue(!has(p, "#mended"), "most-hurt should pick nobody when nobody is hurt");
+
+        SpellInstance whole = cast(h, p, "(spell :mana 100 (damage-all (enemies :radius 8) 1))");
+        SpellInstance few = cast(h, p, "(spell :mana 100 (damage-all (take (enemies :radius 8) 1) 1))");
+        h.assertTrue(Math.abs(whole.mana - few.mana) < 1e-6, "take should not make a group effect cheaper: " + whole.mana + " vs " + few.mana);
         h.succeed();
     }
 

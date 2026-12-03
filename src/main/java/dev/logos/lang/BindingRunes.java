@@ -6,6 +6,8 @@ import static dev.logos.lang.Type.*;
 import static dev.logos.runtime.Interp.*;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
 
 import dev.logos.runtime.Ctx;
@@ -21,6 +23,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.Util;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.network.chat.Component;
@@ -179,6 +182,21 @@ final class BindingRunes {
                 .doc("属于此群：只收这个实体群（或单个实体）里的成员，名单在筛选求值的那一刻记下。如 (enemies :filter (except (kind all) (among target))) 排除主目标，"
                         + "(is caster (among (entities))) 判断在不在群里。群里写的选择器照付自己的魔力。只能筛实体。免费")
                 .exec((n, c) -> Filter.among(entities(n.arg(0), c)));
+        def("pick", BINDING, ENTITY).p("group", ENTITIES).choice("by", PICK_BY).kw("from", POS, "here").stab(1)
+                .doc("挑出一个：从实体群里按 :by 挑一个——nearest 离 :from（默认此处）最近、farthest 最远、most-hurt 已受伤的里生命比例最低、most-hp 生命最多、random 随机；"
+                        + "挑不到时为空。只挑存活、法术碰得到的成员，不分敌我：群里有施法者就可能挑中施法者。免费")
+                .exec((n, c) -> {
+                    List<Entity> l = ordered(n, entities(n.arg(0), c), c);
+                    return l.isEmpty() ? null : l.getFirst();
+                });
+        def("take", BINDING, ENTITIES).p("group", ENTITIES).p("count", NUM).choice("by", PICK_BY).kw("from", POS, "here").stab(1)
+                .doc("挑出几个：从实体群里按 :by（同挑出一个）挑前 count 个（0～64），不够时全挑上。群体效果仍按原来那次搜寻的半径计价。不分敌我。免费")
+                .exec((n, c) -> {
+                    List<Entity> group = entities(n.arg(0), c);
+                    List<Entity> l = ordered(n, group, c);
+                    int k = (int) clamp(Math.round(num(n.arg(1), c)), 0, Math.min(64, l.size()));
+                    return new Group(Group.radiusOf(group), l.subList(0, k));
+                });
         def("pos-of", BINDING, POS).p("entity", BODY).doc("实体的中心位置；接形体（此形）时是它所在处，光柱是它发出的起点")
                 .exec((n, c) -> switch (eval(n.arg(0), c)) {
                     case SpellObject o -> new Place(o.level(), o.position());
@@ -278,6 +296,31 @@ final class BindingRunes {
                     var r = c.level().getRandom();
                     return new Vec3(r.nextGaussian(), r.nextGaussian() * 0.5, r.nextGaussian()).normalize();
                 });
+    }
+
+    /** The ways pick and take choose, the first being the default. */
+    private static final String[] PICK_BY = {"nearest", "farthest", "most-hurt", "most-hp", "random"};
+
+    /** {@code group}'s living members the spell may touch, in the order pick and take choose them by. */
+    private static List<Entity> ordered(Node n, List<Entity> group, Ctx c) {
+        Vec3 from = vec(kw(n, "from"), c);
+        List<Entity> l = anyEntities(group, c);
+        // Nearest first; the health orders keep it for ties.
+        l.sort(Comparator.comparingDouble(e -> Targeting.center(e).distanceToSqr(from)));
+        switch (choice(n, "by")) {
+            case "farthest" -> Collections.reverse(l);
+            case "most-hurt" -> {
+                l.removeIf(e -> !(e instanceof LivingEntity le && le.getHealth() < le.getMaxHealth()));
+                l.sort(Comparator.comparingDouble(e -> ((LivingEntity) e).getHealth() / ((LivingEntity) e).getMaxHealth()));
+            }
+            case "most-hp" -> {
+                l.removeIf(e -> !(e instanceof LivingEntity));
+                l.sort(Comparator.comparingDouble(e -> -((LivingEntity) e).getHealth()));
+            }
+            case "random" -> Util.shuffle(l, c.level().getRandom());
+            default -> {}
+        }
+        return l;
     }
 
     private static BlockHitResult sight(LivingEntity caster, double range) {

@@ -650,6 +650,21 @@ class CompilerTest {
     }
 
     @Test
+    void pickAndTakeChooseFromAGroup() {
+        // pick gives one entity, so it fits where only one does; take gives a group.
+        Compiler.compile("(ray :to (pick (enemies :radius 12) :by most-hurt))");
+        Compiler.compile("(damage (take (enemies :radius 10) 3 :by random :from (look-point)) 5)");
+        assertError("(ray :to (take (enemies) 2))", "插槽形状不符");
+        // take is priced by the radius its group was searched with, so picking fewer never makes a group effect cheaper.
+        assertEquals(Compiler.compile("(spell :mana 200 (damage-all (enemies :radius 10) 5))").profile().estimate(),
+                Compiler.compile("(spell :mana 200 (damage-all (take (enemies :radius 10) 3) 5))").profile().estimate(), 1e-6);
+        // Whom a heal reaches: one of the group, the caster too when the group may hold them.
+        assertEquals(java.util.Set.of(Reach.ONE), reach("(spell :mana 50 (heal (pick (entities :filter (kind allies)) :by most-hurt) 4))"));
+        assertEquals(java.util.Set.of(Reach.ONE, Reach.SELF), reach("(spell :mana 50 (heal (pick (entities) :by most-hurt) 4))"));
+        assertEquals(java.util.Set.of(Reach.GROUP), reach("(spell :mana 50 (heal (take (entities :filter (kind allies)) 2) 4))"));
+    }
+
+    @Test
     void kindsNameTheCasterAndItsSide() {
         for (String word : List.of("allies", "familiars", "caster")) {
             Node f = Compiler.compile("(glow (entities :filter (kind " + word + ")) 1)").body().getFirst().arg(0).kw.get("filter");
