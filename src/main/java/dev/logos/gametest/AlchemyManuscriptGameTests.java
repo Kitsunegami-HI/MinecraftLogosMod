@@ -2,6 +2,7 @@ package dev.logos.gametest;
 
 import java.util.Collections;
 import java.util.List;
+import java.util.Optional;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonParser;
@@ -93,7 +94,8 @@ final class AlchemyManuscriptGameTests {
         h.assertTrue(line.equals(table.line()), "the manuscript holds " + line + ", the table " + table.line());
         Step first = line.steps().get(0), second = line.steps().get(1);
         h.assertTrue(line.steps().size() == 2 && first.process() == Process.DISTILL && second.process() == Process.SETTLE, "the steps are " + line.steps());
-        h.assertTrue(first.x() == 10 && first.y() == 20 && second.x() == 200 && second.y() == 30, "the places were not written");
+        h.assertTrue(first.x().equals(Optional.of(10)) && first.y().equals(Optional.of(20)) && second.x().equals(Optional.of(200))
+                && second.y().equals(Optional.of(30)), "the places were not written");
         h.assertTrue(first.designations().size() == ProcessCard.SLOTS && first.designations().get(0).equals(FOUL_BRINE)
                 && first.designations().get(1).isEmpty(), "the designations are " + first.designations());
         h.assertTrue(first.products().equals(List.of(SULFUR, NITER)), "the products are " + first.products());
@@ -169,6 +171,27 @@ final class AlchemyManuscriptGameTests {
     }
 
     /**
+     * A line whose steps leave their places out (or one of them) lays each card where the table puts a card of that
+     * place by default; the table writes them down again with their places.
+     */
+    static void laysUnplacedCardsByDefault(GameTestHelper h) {
+        AlchemyTableBlockEntity table = AlchemyGameTests.placeTable(h);
+        var ops = h.getLevel().registryAccess().createSerializationContext(JsonOps.INSTANCE);
+        ProductionLine line = ProductionLine.CODEC.parse(ops, JsonParser.parseString(
+                "{\"steps\": [{\"process\": \"distill\"}, {\"process\": \"settle\"}, {\"process\": \"ferment\", \"x\": 300}]}")).getOrThrow();
+        h.assertTrue(table.lay(line), "the line was refused");
+        for (int i = 0; i < 3; i++) {
+            ProcessCard card = table.cards().get(i);
+            int x = i == 2 ? 300 : AlchemyTableUI.defaultX(i);
+            h.assertTrue(card.x() == x && card.y() == AlchemyTableUI.defaultY(i), "card " + i + " lies at " + card.x() + ", " + card.y());
+        }
+        Step written = table.line().steps().get(1);
+        h.assertTrue(written.x().equals(Optional.of(AlchemyTableUI.defaultX(1))) && written.y().equals(Optional.of(AlchemyTableUI.defaultY(1))),
+                "the table wrote its card's place down as " + written.x() + ", " + written.y());
+        h.succeed();
+    }
+
+    /**
      * A line survives JSON, the network and a saved manuscript unchanged; written by hand it needs only its processes, one to eight
      * of them; a card with more products and routes than a line holds (saved before routes were bounded) still writes one that saves.
      */
@@ -191,7 +214,7 @@ final class AlchemyManuscriptGameTests {
         h.assertTrue(line.equals(saved.get(LogosMod.PRODUCTION_LINE.get())) && saved.getMaxStackSize() == 1, "saving the manuscript changed it: " + saved);
 
         ProductionLine plain = ProductionLine.CODEC.parse(ops, JsonParser.parseString("{\"steps\": [{\"process\": \"settle\"}]}")).getOrThrow();
-        h.assertTrue(plain.equals(new ProductionLine(List.of(new Step(Process.SETTLE, 0, 0, List.of(), List.of(), List.of(), ProcessCard.KEEP)))),
+        h.assertTrue(plain.equals(new ProductionLine(List.of(new Step(Process.SETTLE, Optional.empty(), Optional.empty(), List.of(), List.of(), List.of(), ProcessCard.KEEP)))),
                 "a step with only its process reads as " + plain);
         String nine = "{\"steps\": [" + String.join(", ", Collections.nCopies(ProductionLine.MOST_STEPS + 1, "{\"process\": \"settle\"}")) + "]}";
         h.assertTrue(ProductionLine.CODEC.parse(ops, JsonParser.parseString("{\"steps\": []}")).isError(), "a line of no steps was read");

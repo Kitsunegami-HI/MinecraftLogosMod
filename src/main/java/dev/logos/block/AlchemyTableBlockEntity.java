@@ -236,10 +236,14 @@ public class AlchemyTableBlockEntity extends BlockEntity implements GeoBlockEnti
         return true;
     }
 
-    /** Step {@code index} of a line of {@code count}, kept on the canvas and routed only to keeping, the product area or another card of the line. */
+    /**
+     * Step {@code index} of a line of {@code count}, kept on the canvas (where the table puts its {@code index}th card
+     * when the step leaves its place out) and routed only to keeping, the product area or another card of the line.
+     */
     private static ProductionLine.Step fitted(ProductionLine.Step step, int index, int count) {
         IntUnaryOperator target = t -> t == ProcessCard.KEEP || t == ProcessCard.PRODUCTS || t >= 0 && t < count && t != index ? t : ProcessCard.KEEP;
-        return new ProductionLine.Step(step.process(), AlchemyTableUI.clampX(step.x()), AlchemyTableUI.clampY(step.y()), step.designations(), step.products(),
+        return new ProductionLine.Step(step.process(), AlchemyTableUI.clampX(step.x().orElse(AlchemyTableUI.defaultX(index))),
+                AlchemyTableUI.clampY(step.y().orElse(AlchemyTableUI.defaultY(index))), step.designations(), step.products(),
                 step.routes().stream().map(r -> new ProcessCard.Route(r.product(), target.applyAsInt(r.target()))).toList(), target.applyAsInt(step.defaultRoute()));
     }
 

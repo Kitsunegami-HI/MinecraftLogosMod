@@ -558,7 +558,8 @@ public final class ProcessCard {
 
     /**
      * A card set up as {@code step} says, holding nothing: designations past the ninth are left out, and
-     * every wired product counts as made, so its wire shows. Places and routes are taken as they are.
+     * every wired product counts as made, so its wire shows. Places and routes are taken as they are (a
+     * place left out is the canvas's corner; the table lays such a step at its default place instead).
      */
     public static ProcessCard of(ProductionLine.Step step) {
         ProcessCard card = new ProcessCard(step.process());
@@ -569,8 +570,8 @@ public final class ProcessCard {
             card.made.add(r.product());
         }
         card.defaultRoute = step.defaultRoute();
-        card.x = step.x();
-        card.y = step.y();
+        card.x = step.x().orElse(0);
+        card.y = step.y().orElse(0);
         return card;
     }
 }
