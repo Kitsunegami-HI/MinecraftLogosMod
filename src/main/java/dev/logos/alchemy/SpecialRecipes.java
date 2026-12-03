@@ -60,8 +60,8 @@ import net.neoforged.neoforge.transfer.item.ItemResource;
  * <li>Dissolving two or three different potion powders with philosophers' mercury gives one potion
  * (调和药剂) of all their effects, in the mercury's bottle. It takes five mana for each powder.</li>
  * <li>Purifying a thing with philosophers' mercury washes its negative enchantments off ({@link #NEGATIVE}:
- * the curses, and what packs add) and keeps the others; an enchanted book left with none is a plain
- * book. It takes ten mana for each one washed off, and the mercury's bottle comes back.</li>
+ * the curses, and what packs add) and keeps the others; a thing left with none loses its repair cost
+ * too, and an enchanted book becomes a plain book. It takes ten mana for each one washed off, and the mercury's bottle comes back.</li>
  * <li>Purifying washes whatever a water cauldron washes ({@link #wash}), for a bottle's worth of water.</li>
  * </ul>
  */
@@ -169,17 +169,15 @@ public final class SpecialRecipes {
     }
 
     /**
-     * One {@code stack} with its negative enchantments washed off, the others kept at their levels and
-     * its repair cost kept. An enchanted book left with none is a plain book, as from a grindstone (its
-     * repair cost gone with them, so it stacks with other books).
+     * One {@code stack} with its negative enchantments washed off and the others kept at their levels;
+     * one that keeps some keeps its repair cost. One left with none loses its repair cost too, so it
+     * stacks with fresh ones, and an enchanted book becomes a plain book, as from a grindstone.
      */
     private static ItemStack purge(ItemStack stack) {
         ItemStack clean = stack.copyWithCount(1);
-        boolean bare = EnchantmentHelper.updateEnchantments(clean, kept -> kept.removeIf(e -> e.is(NEGATIVE))).isEmpty();
-        if (!bare || !clean.is(Items.ENCHANTED_BOOK)) return clean;
-        ItemStack book = clean.transmuteCopy(Items.BOOK);
-        book.set(DataComponents.REPAIR_COST, 0);
-        return book;
+        if (!EnchantmentHelper.updateEnchantments(clean, kept -> kept.removeIf(e -> e.is(NEGATIVE))).isEmpty()) return clean;
+        clean.set(DataComponents.REPAIR_COST, 0);
+        return clean.is(Items.ENCHANTED_BOOK) ? clean.transmuteCopy(Items.BOOK) : clean;
     }
 
     /** For each thing at hand that a water cauldron washes, one of it washed, for a bottle's worth of water. */
