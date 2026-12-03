@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:paper",
+    "minecraft:paper",
+    "minecraft:ink_sac",
+    "logos:saltpeter"
+  ],
+  "result": {
+    "id": "logos:alchemy_manuscript",
+    "count": 2
+  }
+}
