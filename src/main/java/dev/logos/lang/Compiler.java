@@ -579,12 +579,16 @@ public final class Compiler {
         }
     }
 
+    /** Filters that only ever describe entities, whatever they are given. */
+    private static final Set<String> ENTITY_FILTERS = Set.of("marked-with");
+
     /** Blocks are only told apart by id or #tag; entity kinds such as {@code enemies} cannot pick blocks. */
     private static void blockFilter(Node f, SExpr at) {
         if (f == null || f.kind != Node.Kind.CALL) return;
         if (f.rune.name.equals("kind") && f.arg(0).value instanceof TargetKind k && !k.forBlocks) {
             throw err(at, "方块筛选不能用实体种类 " + k.word + "：方块只能按 id、#标签 或 (kind all) 筛选");
         }
+        if (ENTITY_FILTERS.contains(f.rune.name)) throw err(at, "方块筛选不能用 " + f.rune.name + "：它只筛实体，方块只能按 id、#标签 或 (kind all) 筛选");
         f.args.forEach(a -> blockFilter(a, at));
     }
 
