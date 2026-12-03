@@ -149,6 +149,23 @@ class CompilerTest {
         assertEquals(15, Compiler.compile("(spell :mana 20 (taunt (foe) :to (familiar) :seconds 99))").profile().estimate(), 1e-6);
     }
 
+    @Test
+    void dispelProfile() {
+        // A second a level, the seconds taken as 30 when not written; cleansing is upkeep, stripping a boon is control.
+        Spell self = Compiler.compile("(spell :mana 40 (dispel caster))");
+        assertEquals(Intent.UTILITY, self.profile().primary());
+        assertEquals(30, self.profile().estimate(), 1e-6);
+        assertEquals(Intent.CONTROL, primary("(spell :mana 40 (dispel (foe)))"));
+        assertEquals(5, Compiler.compile("(spell :mana 40 (dispel (foe) :seconds 5))").profile().estimate(), 1e-6);
+        assertEquals(Intent.UTILITY, primary("(spell :mana 40 (dispel (foe) :first harmful))"));
+        assertEquals(Intent.CONTROL, primary("(spell :mana 40 (dispel caster :first beneficial))"));
+        assertEquals(Intent.CONTROL, primary("(spell :mana 40 (dispel (foe) :effect strength :seconds 4))"));
+        assertEquals(Intent.UTILITY, primary("(spell :mana 40 (dispel caster :effect minecraft:poison :seconds 4))"));
+        assertEquals(600, Compiler.compile("(spell :mana 40 (dispel caster :seconds 9999))").profile().estimate(), 1e-6);
+        assertThrows(LogosError.class, () -> Compiler.compile("(spell (dispel caster :first sideways))"));
+        assertThrows(LogosError.class, () -> Compiler.compile("(spell (dispel caster :effect \"poison\"))"));
+    }
+
     private static java.util.Set<Reach> reach(String src) {
         return Compiler.compile(src).profile().primaryReach();
     }

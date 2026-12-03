@@ -449,6 +449,14 @@ public final class GraphBuilder {
                     wire(card.out(RuneNode.OUT), input);
                     return vy + height(card) + VALUE_GAP_Y;
                 }
+                if (v.type == dev.logos.lang.Type.MOB_EFFECT) {
+                    // An effect keyword (dispel's :effect) has no inline value, so that leaving it unwired means none.
+                    var card = new EnumValues.Effect();
+                    card.selected((String) v.value);
+                    create(card, x + LANE_W - 140, vy);
+                    wire(card.out(RuneNode.OUT), input);
+                    return vy + height(card) + VALUE_GAP_Y;
+                }
                 if (v.type == dev.logos.lang.Type.ANCHOR) {
                     var av = new SpecialNodes.AnchorValue();
                     create(av, x + LANE_W - 140, vy);

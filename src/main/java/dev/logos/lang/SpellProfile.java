@@ -47,6 +47,12 @@ public record SpellProfile(Intent primary, List<Intent> intents, boolean declare
     private static final Set<String> MOVING_EFFECTS = Set.of("speed", "jump_boost", "dolphins_grace");
     private static final Set<String> USEFUL_EFFECTS = Set.of("night_vision", "luck", "saturation", "conduit_power", "hero_of_the_village",
             "invisibility");
+    /** Whether a vanilla effect id (without minecraft:) is one of the friendly ones above. */
+    private static boolean isBoon(String id) {
+        return HEALING_EFFECTS.contains(id) || WARDING_EFFECTS.contains(id) || EMPOWERING_EFFECTS.contains(id)
+                || MOVING_EFFECTS.contains(id) || USEFUL_EFFECTS.contains(id);
+    }
+
     /** The intents that are for its own side and so have a {@link Reach}. */
     public static final Set<Intent> REACHING = EnumSet.of(Intent.HEAL, Intent.WARD, Intent.EMPOWER);
     /** Filter kinds that never take in the caster: written into an entities selector, they leave the caster out. */
@@ -382,6 +388,18 @@ public record SpellProfile(Intent primary, List<Intent> intents, boolean declare
                 case "push", "pull" -> {
                     own = argNum(n, 1, 1) * 1.5 * count(n.arg(0));
                     found.add(Intent.CONTROL);
+                }
+                case "dispel" -> {
+                    // Unwritten it takes up to 600 seconds, but what an effect has left is seldom that much.
+                    boolean unwritten = n.defaulted.contains("seconds");
+                    if (unwritten) assumptions.add("驱散没写秒数时按 30 秒估算");
+                    own = Math.clamp(unwritten ? 30 : kwNum(n, "seconds", 30), 0, 600) * count(n.arg(0));
+                    // Clearing a harm (or anything off its own side) is upkeep; stripping a boon off a creature is control.
+                    Node named = n.kw.get("effect");
+                    String first = n.kw.get("first") == null ? "auto" : String.valueOf(n.kw.get("first").value);
+                    boolean cleanses = named != null ? !isBoon(String.valueOf(named.value).replace("minecraft:", ""))
+                            : first.equals("harmful") || first.equals("auto") && aimsAtOwnSide(n.arg(0));
+                    found.add(cleanses ? Intent.UTILITY : Intent.CONTROL);
                 }
                 case "taunt" -> {
                     own = 0.5 * Math.clamp(kwNum(n, "seconds", 6), 1, 30) * count(n.arg(0));
