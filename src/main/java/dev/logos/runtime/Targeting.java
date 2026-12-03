@@ -93,8 +93,11 @@ public final class Targeting {
         double r = Math.max(0, Math.min(radius, MAX_RADIUS));
         // Distance first: most of what the box catches stops there, before the costlier filter (isEnemy) is asked.
         List<Entity> found = level.getEntities(inst.caster, new AABB(at, at).inflate(r), e -> center(e).distanceTo(at) <= r + e.getBbWidth() / 2
-                && (!fresh || !inst.affected.contains(e.getUUID())) && filter.test(e));
+                && (!fresh || !inst.affected.contains(e.getUUID())));
         found.sort(Comparator.comparingDouble(e -> center(e).distanceToSqr(at)));
+        // Asked once the level has finished walking its entities, nearest first: a filter may run spell code, which can
+        // end the spell and drop its mana into the world.
+        found.removeIf(filter.negate());
         return found;
     }
 
