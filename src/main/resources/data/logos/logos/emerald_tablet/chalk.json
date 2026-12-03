@@ -5,8 +5,6 @@
     "steps": [
       {
         "process": "calcine",
-        "x": 0,
-        "y": 0,
         "recipe": "logos:alchemy/caput_mortuum",
         "designations": [{"id": "minecraft:blackstone"}],
         "products": [{"id": "logos:caput_mortuum"}],
@@ -15,8 +13,6 @@
       },
       {
         "process": "ferment",
-        "x": 150,
-        "y": 0,
         "recipe": "logos:alchemy/starter_culture_from_mushroom",
         "designations": [
           {"id": "minecraft:sugar"},
@@ -30,8 +26,6 @@
       },
       {
         "process": "ferment",
-        "x": 0,
-        "y": 140,
         "recipe": "logos:alchemy/soul_humus",
         "designations": [{"id": "logos:caput_mortuum"}, {"id": "minecraft:soul_soil"}, {"id": "logos:starter_culture"}],
         "products": [{"id": "logos:soul_humus"}],
@@ -40,8 +34,6 @@
       },
       {
         "process": "purify",
-        "x": 150,
-        "y": 140,
         "recipe": "logos:alchemy/chalk",
         "designations": [
           {"id": "logos:soul_humus"},

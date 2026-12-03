@@ -5,8 +5,6 @@
     "steps": [
       {
         "process": "ferment",
-        "x": 0,
-        "y": 0,
         "recipe": "logos:alchemy/starter_culture_from_mushroom",
         "designations": [
           {"id": "minecraft:sugar"},
@@ -20,8 +18,6 @@
       },
       {
         "process": "ferment",
-        "x": 150,
-        "y": 0,
         "recipe": "logos:alchemy/foul_brine",
         "designations": [
           {"id": "minecraft:rotten_flesh"},
@@ -38,8 +34,6 @@
       },
       {
         "process": "distill",
-        "x": 0,
-        "y": 140,
         "recipe": "logos:alchemy/sulfur_from_foul_brine",
         "designations": [{"id": "logos:foul_brine"}],
         "products": [{"id": "logos:sulfur_powder"}, {"id": "logos:niter_mother_liquor"}],
@@ -51,8 +45,6 @@
       },
       {
         "process": "settle",
-        "x": 150,
-        "y": 140,
         "recipe": "logos:alchemy/saltpeter_from_niter_mother_liquor",
         "designations": [{"id": "logos:niter_mother_liquor"}],
         "products": [{"id": "logos:saltpeter"}],

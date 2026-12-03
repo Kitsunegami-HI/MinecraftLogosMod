@@ -5,8 +5,6 @@
     "steps": [
       {
         "process": "ferment",
-        "x": 0,
-        "y": 0,
         "recipe": "logos:alchemy/vital_mash",
         "designations": [{"id": "logos:mandrake_root"}, {"id": "logos:raven_head"}, {"id": "logos:raw_mash"}],
         "products": [{"id": "logos:vital_mash"}],
@@ -15,8 +13,6 @@
       },
       {
         "process": "ferment",
-        "x": 150,
-        "y": 0,
         "recipe": "logos:alchemy/living_iron_ingot",
         "designations": [{"id": "logos:iron_pod"}, {"id": "logos:vital_mash"}],
         "products": [{"id": "logos:living_iron_ingot"}],

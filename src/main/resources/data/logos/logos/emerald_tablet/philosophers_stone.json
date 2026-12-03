@@ -5,8 +5,6 @@
     "steps": [
       {
         "process": "ferment",
-        "x": 0,
-        "y": 0,
         "recipe": "logos:alchemy/vital_mash",
         "designations": [{"id": "logos:mandrake_root"}, {"id": "logos:raven_head"}, {"id": "logos:raw_mash"}],
         "products": [{"id": "logos:vital_mash"}],
@@ -15,8 +13,6 @@
       },
       {
         "process": "distill",
-        "x": 150,
-        "y": 0,
         "recipe": "logos:alchemy/tincture_of_life",
         "designations": [{"id": "logos:vital_mash"}],
         "products": [{"id": "logos:tincture_of_life"}, {"id": "logos:caput_mortuum"}],
@@ -28,8 +24,6 @@
       },
       {
         "process": "sublime",
-        "x": 0,
-        "y": 140,
         "recipe": "logos:alchemy/quintessence",
         "designations": [{"id": "logos:aether"}],
         "products": [{"id": "logos:quintessence"}],
@@ -38,8 +32,6 @@
       },
       {
         "process": "settle",
-        "x": 150,
-        "y": 140,
         "recipe": "logos:alchemy/philosophers_stone",
         "designations": [{"id": "logos:tincture_of_life"}, {"id": "logos:red_lion"}, {"id": "logos:quintessence"}],
         "products": [{"id": "logos:philosophers_stone"}],

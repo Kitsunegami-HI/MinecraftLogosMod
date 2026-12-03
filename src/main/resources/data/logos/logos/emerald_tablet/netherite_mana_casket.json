@@ -5,8 +5,6 @@
     "steps": [
       {
         "process": "calcine",
-        "x": 0,
-        "y": 0,
         "recipe": "logos:alchemy/caput_mortuum",
         "designations": [{"id": "minecraft:blackstone"}],
         "products": [{"id": "logos:caput_mortuum"}],
@@ -15,8 +13,6 @@
       },
       {
         "process": "settle",
-        "x": 150,
-        "y": 0,
         "recipe": "logos:alchemy/empty_netherite_casket",
         "designations": [{"id": "logos:living_netherite_ingot"}, {"id": "logos:adhesive"}, {"id": "logos:caput_mortuum"}],
         "products": [{"id": "logos:empty_netherite_casket"}],
@@ -25,8 +21,6 @@
       },
       {
         "process": "sublime",
-        "x": 0,
-        "y": 140,
         "recipe": "logos:alchemy/quintessence",
         "designations": [{"id": "logos:aether"}],
         "products": [{"id": "logos:quintessence"}],
@@ -35,8 +29,6 @@
       },
       {
         "process": "distill",
-        "x": 150,
-        "y": 140,
         "recipe": "logos:alchemy/netherite_mana_casket",
         "designations": [{"id": "logos:empty_netherite_casket"}, {"id": "logos:red_lion"}, {"id": "logos:quintessence"}],
         "products": [{"id": "logos:netherite_mana_casket"}],

@@ -5,8 +5,6 @@
     "steps": [
       {
         "process": "distill",
-        "x": 0,
-        "y": 0,
         "recipe": "logos:alchemy/mercury_from_redstone",
         "designations": [{"id": "minecraft:redstone"}, {"id": "minecraft:glass_bottle"}],
         "products": [{"id": "logos:mercury_bottle"}, {"id": "logos:sulfur_powder"}],
@@ -18,8 +16,6 @@
       },
       {
         "process": "dissolve",
-        "x": 150,
-        "y": 0,
         "recipe": "logos:alchemy/philosophers_mercury",
         "designations": [{"id": "logos:mercury_bottle"}, {"id": "logos:saltpeter"}, {"id": "logos:sulfur_powder"}],
         "products": [{"id": "logos:philosophers_mercury"}],
@@ -28,8 +24,6 @@
       },
       {
         "process": "settle",
-        "x": 0,
-        "y": 140,
         "recipe": "logos:alchemy/rebis",
         "designations": [{"id": "logos:philosophers_mercury"}],
         "products": [{"id": "logos:rebis"}],

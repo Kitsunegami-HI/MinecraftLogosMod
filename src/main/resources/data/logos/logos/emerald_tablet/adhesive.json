@@ -5,8 +5,6 @@
     "steps": [
       {
         "process": "ferment",
-        "x": 0,
-        "y": 0,
         "recipe": "logos:alchemy/starter_culture_from_mushroom",
         "designations": [
           {"id": "minecraft:sugar"},
@@ -20,8 +18,6 @@
       },
       {
         "process": "dissolve",
-        "x": 150,
-        "y": 0,
         "recipe": "logos:alchemy/raw_mash",
         "designations": [{"id": "logos:starter_culture"}, {"id": "minecraft:glass_bottle"}],
         "products": [{"id": "logos:raw_mash"}],
@@ -30,8 +26,6 @@
       },
       {
         "process": "dissolve",
-        "x": 0,
-        "y": 140,
         "recipe": "logos:alchemy/adhesive",
         "designations": [{"id": "minecraft:clay_ball"}, {"id": "logos:raw_mash"}],
         "products": [{"id": "logos:adhesive"}],

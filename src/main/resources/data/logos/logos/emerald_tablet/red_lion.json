@@ -5,8 +5,6 @@
     "steps": [
       {
         "process": "distill",
-        "x": 0,
-        "y": 0,
         "recipe": "logos:alchemy/mercury_from_redstone",
         "designations": [{"id": "minecraft:redstone"}, {"id": "minecraft:glass_bottle"}],
         "products": [{"id": "logos:mercury_bottle"}, {"id": "logos:sulfur_powder"}],
@@ -18,8 +16,6 @@
       },
       {
         "process": "calcine",
-        "x": 150,
-        "y": 0,
         "recipe": "logos:alchemy/incandescent_white_stone",
         "designations": [{"id": "logos:chalk"}, {"id": "logos:rebis"}],
         "products": [{"id": "logos:incandescent_white_stone"}],
@@ -28,8 +24,6 @@
       },
       {
         "process": "calcine",
-        "x": 0,
-        "y": 140,
         "recipe": "logos:alchemy/reddening_stone",
         "designations": [{"id": "logos:incandescent_white_stone"}, {"id": "logos:gold_pod"}, {"id": "logos:sulfur_powder"}],
         "products": [{"id": "logos:reddening_stone"}],
@@ -38,8 +32,6 @@
       },
       {
         "process": "purify",
-        "x": 150,
-        "y": 140,
         "recipe": "logos:alchemy/red_lion",
         "designations": [{"id": "logos:reddening_stone"}, {"id": "logos:philosophers_mercury"}],
         "products": [{"id": "logos:red_lion"}],
