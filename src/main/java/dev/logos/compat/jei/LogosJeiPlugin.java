@@ -80,6 +80,11 @@ public final class LogosJeiPlugin implements IModPlugin {
         live().getRecipesGui().show(focus(item, true));
     }
 
+    /** The alchemy recipes in the order JEI lists them (client scenarios). */
+    public static List<RecipeHolder<AlchemyRecipe>> alchemyRecipes() {
+        return live().getRecipeManager().createRecipeLookup(AlchemyRecipeCategory.TYPE).get().toList();
+    }
+
     /** Ids of the alchemy recipes JEI lists making {@code item}, or with {@code uses} using it (client scenarios). */
     public static List<Identifier> alchemyRecipesWith(ItemLike item, boolean uses) {
         return live().getRecipeManager().createRecipeLookup(AlchemyRecipeCategory.TYPE).limitFocus(List.of(focus(item, uses)))
