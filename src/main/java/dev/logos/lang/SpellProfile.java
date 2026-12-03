@@ -143,6 +143,8 @@ public record SpellProfile(Intent primary, List<Intent> intents, boolean declare
 
         /** A group effect's price multiple, from the radius of the selector written into it; anything else at the reference radius. */
         private double groupMultiplier(Node targets) {
+            // take keeps the radius its group was searched with.
+            if (targets != null && targets.kind == Node.Kind.CALL && targets.rune != null && targets.rune.name.equals("take")) return groupMultiplier(targets.arg(0));
             if (targets != null && targets.kind == Node.Kind.CALL && targets.rune != null && targets.kw.containsKey("radius")) {
                 return Group.costMultiplier(Group.clampRadius(kwNum(targets, "radius", Group.REFERENCE_RADIUS)));
             }
@@ -548,6 +550,9 @@ public record SpellProfile(Intent primary, List<Intent> intents, boolean declare
                 case "master", "foe", "nearest", "nearest-player", "familiar" -> EnumSet.of(Reach.ONE);
                 case "players", "enemies", "marked", "hit-list" -> EnumSet.of(Reach.GROUP);
                 case "entities" -> leavesCasterOut(t.kw.get("filter")) ? EnumSet.of(Reach.GROUP) : EnumSet.of(Reach.GROUP, Reach.SELF);
+                // One of the group, which may be the caster if the group takes them in; take is still the group's kind.
+                case "pick" -> reachOf(t.arg(0), frames).contains(Reach.SELF) ? EnumSet.of(Reach.ONE, Reach.SELF) : EnumSet.of(Reach.ONE);
+                case "take" -> reachOf(t.arg(0), frames);
                 default -> EnumSet.noneOf(Reach.class);
             };
         }
