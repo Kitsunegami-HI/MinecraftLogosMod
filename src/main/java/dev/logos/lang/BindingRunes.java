@@ -171,6 +171,10 @@ final class BindingRunes {
                     return new Group(r, Targeting.enemiesNear(c.inst(), at.level(), at.pos(), r, false)
                             .stream().filter(e -> StatusData.has(e, s)).toList());
                 });
+        def("marked-with", BINDING, FILTER).p("status", STATUS).kw("stacks", NUM, "1")
+                .doc("印记筛选：只收带着某状态或印记（burning / frozen / #印记）的实体，接到任何 :filter 上，如 (entities :filter (marked-with #star))。"
+                        + ":stacks 要求至少几层（燃烧、冻结按剩余秒数）。只看印记、不分敌我，施法者带着也会被选上；要选没带的，接进 except 的后一项。只能筛实体。免费")
+                .exec((n, c) -> Filter.markedWith(status(n.arg(0), c), num(kw(n, "stacks"), c)));
         def("pos-of", BINDING, POS).p("entity", BODY).doc("实体的中心位置；接形体（此形）时是它所在处，光柱是它发出的起点")
                 .exec((n, c) -> switch (eval(n.arg(0), c)) {
                     case SpellObject o -> new Place(o.level(), o.position());

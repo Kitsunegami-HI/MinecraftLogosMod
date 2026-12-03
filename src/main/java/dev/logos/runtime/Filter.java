@@ -1,7 +1,9 @@
 package dev.logos.runtime;
 
 import java.util.List;
+import java.util.function.BiPredicate;
 
+import dev.logos.lang.Status;
 import dev.logos.lang.TargetKind;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -78,6 +80,26 @@ public interface Filter {
             @Override
             public boolean test(SpellInstance inst, Entity e) {
                 return e.getType() == type;
+            }
+
+            @Override
+            public boolean testBlock(BlockState state) {
+                return false;
+            }
+        };
+    }
+
+    /** {@code (marked-with …)}: bearing a status or mark, at least {@code atLeast} of it as {@code stacks} counts; never a block. */
+    static Filter markedWith(Status status, double atLeast) {
+        return entitiesOnly((inst, e) -> atLeast <= 1 ? StatusData.has(e, status) : StatusData.stacks(e, status) >= atLeast);
+    }
+
+    /** A filter that admits the entities {@code test} takes, and no block. */
+    private static Filter entitiesOnly(BiPredicate<SpellInstance, Entity> test) {
+        return new Filter() {
+            @Override
+            public boolean test(SpellInstance inst, Entity e) {
+                return test.test(inst, e);
             }
 
             @Override
