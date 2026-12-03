@@ -580,7 +580,7 @@ public final class Compiler {
     }
 
     /** Filters that only ever describe entities, whatever they are given. */
-    private static final Set<String> ENTITY_FILTERS = Set.of("marked-with");
+    private static final Set<String> ENTITY_FILTERS = Set.of("marked-with", "among");
 
     /** Blocks are only told apart by id or #tag; entity kinds such as {@code enemies} cannot pick blocks. */
     private static void blockFilter(Node f, SExpr at) {

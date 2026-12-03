@@ -76,6 +76,22 @@ final class SelectionGameTests {
         h.succeed();
     }
 
+    /** among lets a group into any filter: the marked enemies into entities' filter, and, with except, everyone but the one remembered. */
+    static void among(GameTestHelper h) {
+        ServerPlayer p = caster(h);
+        var marked = mob(h, EntityType.HUSK, 2.5, 4.5);
+        var near = mob(h, EntityType.HUSK, 4.5, 6.0);
+        var far = mob(h, EntityType.HUSK, 7.5, 7.5);
+        StatusData.mark(marked, new Status("#star"), 1);
+
+        cast(h, p, "(spell :mana 100 (each (entities :radius 8 :filter (among (marked #star :radius 8))) (mark target #in)))");
+        h.assertTrue(has(marked, "#in") && !has(near, "#in") && !has(far, "#in") && !has(p, "#in"), "only the marked husk is among the marked");
+
+        cast(h, p, "(spell :mana 100 (let $first (nearest :radius 8) (each (enemies :radius 8 :filter (except (kind all) (among $first))) (mark target #rest))))");
+        h.assertTrue(!has(near, "#rest") && has(marked, "#rest") && has(far, "#rest"), "everyone but the nearest husk should be taken");
+        h.succeed();
+    }
+
     /** (kind allies) takes the caster's pet and familiar and nobody else; familiars only the familiar; caster only the caster. */
     static void kindSides(GameTestHelper h) {
         ServerPlayer p = caster(h);
