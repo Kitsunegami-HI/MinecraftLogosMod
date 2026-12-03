@@ -73,7 +73,9 @@ import net.neoforged.neoforge.transfer.transaction.TransactionContext;
  */
 public final class AlchemyTableUI {
     /** The board cards lie on; the screen shows as much of it as fits, and it scrolls and pans. */
-    public static final int CANVAS_W = 600, CANVAS_H = 400, CARD_W = 140, CARD_H = 136;
+    public static final int CANVAS_W = 600, CANVAS_H = 400, CARD_W = 140;
+    /** The room a card takes on the board, down: 136, and 17 for its recipe selector's row (the selector and the gap above it). */
+    public static final int CARD_H = 153;
     /** A card's width in the overview, where the board is drawn at half size. */
     private static final int COMPACT_W = 72;
     /** The product-area node on the canvas's right edge, which products can be wired to. */
