@@ -25,11 +25,36 @@ public final class Rune {
 
     /**
      * Keyword slot. {@code defaultSrc == null} means absent unless written. Flags take no value. A choice takes
-     * one of {@code choices}, written bare (:mode up); the first is its default.
+     * one of {@code choices}, written bare (:mode up); the first is its default. A pick ({@link #pick}) takes one of the
+     * words its {@code words} list holds when the spell is compiled, written bare like a choice.
      */
-    public record Kw(String name, Type type, String defaultSrc, boolean flag, List<String> choices) {
+    public record Kw(String name, Type type, String defaultSrc, boolean flag, List<String> choices, @Nullable WordList words) {
         public boolean choice() {
-            return !choices.isEmpty();
+            return !choices.isEmpty() || words != null;
+        }
+
+        /** The words it may take: its fixed choices, or what its word list holds now. */
+        public List<String> options() {
+            return words != null ? words.words() : choices;
+        }
+    }
+
+    /**
+     * The words a pick keyword takes ({@link #pick}), kept by the mod that adds them: read each time a spell is compiled
+     * or a node drawn, so they may follow a registry or a config. Each word may be one to learn before writing it.
+     */
+    public interface WordList {
+        /** The words it holds now, in the order the editor lists them. */
+        List<String> words();
+
+        /** The {@link Unlocks} key a player learns before writing {@code word} ({@link Unlocks#lock}), or null if anyone may. */
+        default @Nullable String key(String word) {
+            return null;
+        }
+
+        /** The translation key the editor names {@code word} by, or null to show the word itself. */
+        default @Nullable String nameKey(String word) {
+            return null;
         }
     }
 
@@ -92,6 +117,8 @@ public final class Rune {
     public @Nullable Profile profile;
     /** The element a call counts as when a spell's look is inferred ({@link #element(Function)}); null for none. */
     public @Nullable Function<Node, @Nullable Element> element;
+    /** More words a call writes, to learn before writing it ({@link #unlocks(Function)}); null for none. */
+    public @Nullable Function<Node, java.util.Collection<String>> unlocks;
 
     public Rune(String name, Category category, Type returns) {
         this.name = name;
@@ -133,18 +160,28 @@ public final class Rune {
     }
 
     public Rune kw(String name, Type type, String def) {
-        keywords.put(name, new Kw(name, type, def, false, List.of()));
+        keywords.put(name, new Kw(name, type, def, false, List.of(), null));
         return this;
     }
 
     public Rune flag(String name) {
-        keywords.put(name, new Kw(name, Type.BOOL, null, true, List.of()));
+        keywords.put(name, new Kw(name, Type.BOOL, null, true, List.of(), null));
         return this;
     }
 
     /** A keyword picked from a fixed list of words, shown as a dropdown on the node; the first word is the default. */
     public Rune choice(String name, String... words) {
-        keywords.put(name, new Kw(name, Type.TEXT, words[0], false, List.of(words)));
+        keywords.put(name, new Kw(name, Type.TEXT, words[0], false, List.of(words), null));
+        return this;
+    }
+
+    /**
+     * A keyword picked from {@code words}, a list another mod keeps (its spells, say), shown as a dropdown on the node:
+     * written bare, refused when compiled if the list does not hold it then. {@code def} is the word left unwritten; null
+     * makes it one to write. A word may be one to learn ({@link WordList#key}); the default is not counted as written.
+     */
+    public Rune pick(String name, WordList words, @Nullable String def) {
+        keywords.put(name, new Kw(name, Type.TEXT, def, false, List.of(), words));
         return this;
     }
 
@@ -204,6 +241,15 @@ public final class Rune {
         return this;
     }
 
+    /**
+     * Counts each key {@code keys} gives for a call as a word it writes, to learn before writing it ({@link Unlocks#lock}):
+     * what a call asks beyond its rune and words, such as the level of another mod's spell.
+     */
+    public Rune unlocks(Function<Node, java.util.Collection<String>> keys) {
+        this.unlocks = keys;
+        return this;
+    }
+
     public boolean hasRequiredParams() {
         return params.stream().anyMatch(p -> p.defaultSrc() == null);
     }
@@ -217,7 +263,7 @@ public final class Rune {
             sb.append(p.defaultSrc() == null ? t : "[" + t + "]");
         }
         for (Kw k : keywords.values()) {
-            sb.append(" [:").append(k.name()).append(k.flag() ? "" : k.choice() ? " " + String.join("|", k.choices()) : " " + k.type().glyph).append(']');
+            sb.append(" [:").append(k.name()).append(k.flag() ? "" : k.words() != null ? " 词" : k.choice() ? " " + String.join("|", k.choices()) : " " + k.type().glyph).append(']');
         }
         for (EventSpec e : events.values()) sb.append(" (").append(e.name()).append(" …)");
         if (body) sb.append(" 行动…");

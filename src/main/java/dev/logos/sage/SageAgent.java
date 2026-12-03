@@ -225,7 +225,10 @@ public final class SageAgent {
         for (Rune.Kw k : r.keywords.values()) {
             sb.append("\n· :").append(k.name()).append(' ');
             if (k.flag()) sb.append("开关");
-            else if (k.choice()) sb.append(String.join("|", k.choices()));
+            else if (k.words() != null) {
+                // Another mod's list: the words the player may write, as the prompt's runes are.
+                sb.append(String.join("|", k.options().stream().filter(w -> k.words().key(w) == null || available.contains(k.words().key(w))).toList()));
+            } else if (k.choice()) sb.append(String.join("|", k.choices()));
             else sb.append(k.type().label());
             if (k.defaultSrc() != null && !k.flag()) sb.append("（默认 ").append(k.defaultSrc()).append('）');
         }

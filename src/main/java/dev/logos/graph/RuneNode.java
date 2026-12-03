@@ -153,7 +153,7 @@ public abstract class RuneNode extends LogosNode {
                 context.addOption(flag(k.name()), Boolean.class).withDefaultValue(false).withDisplayName(NodeTerms.parameter(word(), k.name()));
             }
             if (k.choice()) {
-                context.addOption(choice(k.name()), String.class).withDefaultValue(k.defaultSrc())
+                context.addOption(choice(k.name()), String.class).withDefaultValue(k.defaultSrc() != null ? k.defaultSrc() : "")
                         .withConfigurable(Choices.selector(word(), k)).withDisplayName(NodeTerms.parameter(word(), k.name()));
             }
         }

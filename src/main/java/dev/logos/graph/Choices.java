@@ -7,7 +7,10 @@ import com.lowdragmc.lowdraglib2.nodegraphtookit.api.type.ITypeConfigurable;
 import dev.logos.lang.Rune;
 import net.minecraft.network.chat.Component;
 
-/** The dropdown for a rune's choice keyword ({@code :mode up}): one of its fixed words, named per rune. */
+/**
+ * The dropdown for a rune's choice keyword ({@code :mode up}): one of its fixed words, named per rune, or of the words
+ * another mod's list holds ({@link Rune#pick}), named as that mod says and drawn garbled while unlearned.
+ */
 public final class Choices {
     private Choices() {}
 
@@ -16,11 +19,21 @@ public final class Choices {
         return Component.translatableWithFallback("logos.choice." + rune + "." + keyword + "." + word, word).getString();
     }
 
+    /** How {@code word} of {@code k} is listed: a picked word by its mod's name for it, garbled while unlearned. */
+    public static String label(String rune, Rune.Kw k, String word) {
+        if (k.words() == null) return label(rune, k.name(), word);
+        String key = k.words().nameKey(word);
+        String name = key == null ? word : Component.translatableWithFallback(key, word).getString();
+        return Sealed.word(k, word) ? Sealed.garble(name) : name;
+    }
+
     public static ITypeConfigurable selector(String rune, Rune.Kw k) {
         return (value, type) -> IConfigurable.create(group -> {
-            String initial = value.getValue() instanceof String s && k.choices().contains(s) ? s : k.defaultSrc();
+            java.util.List<String> words = k.options();
+            String fallback = k.defaultSrc() != null ? k.defaultSrc() : words.isEmpty() ? "" : words.getFirst();
+            String initial = value.getValue() instanceof String s && words.contains(s) ? s : fallback;
             group.addConfigurator(new SelectorConfigurator<>("", () -> value.getValue() instanceof String s ? s : initial,
-                    value::setValue, initial, value.forceUpdate(), k.choices(), w -> label(rune, k.name(), w)));
+                    value::setValue, initial, value.forceUpdate(), words, w -> label(rune, k, w)));
         });
     }
 }
