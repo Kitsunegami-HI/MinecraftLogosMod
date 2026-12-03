@@ -34,6 +34,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.effect.MobEffectCategory;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
@@ -77,6 +78,35 @@ final class EffectRunes {
             if (!stack.isEmpty() && stack.is(item)) return stack;
         }
         return ItemStack.EMPTY;
+    }
+
+    /** Dispel's price for each second taken off an effect, at each level: a little dearer than laying it on (0.8). */
+    static final double DISPEL_PER_SECOND = 1.0;
+    /** How long dispel reckons an endless effect: taking this much off removes it, less leaves it this long minus that. */
+    static final int DISPEL_ENDLESS_TICKS = 600 * 20;
+
+    /**
+     * The effect dispel takes when none is named: from the kind it leans to, then a neutral one, then the other kind;
+     * within a kind the one the status list shows first (the soonest to run out, a beacon's after the rest).
+     */
+    private static MobEffectInstance dispelPick(LivingEntity t, boolean harmfulFirst) {
+        var lean = harmfulFirst ? MobEffectCategory.HARMFUL : MobEffectCategory.BENEFICIAL;
+        var other = harmfulFirst ? MobEffectCategory.BENEFICIAL : MobEffectCategory.HARMFUL;
+        for (MobEffectCategory kind : List.of(lean, MobEffectCategory.NEUTRAL, other)) {
+            MobEffectInstance pick = null;
+            for (MobEffectInstance e : t.getActiveEffects()) {
+                if (e.getEffect().value().getCategory() == kind && (pick == null || e.compareTo(pick) < 0)) pick = e;
+            }
+            if (pick != null) return pick;
+        }
+        return null;
+    }
+
+    /** {@code e} with {@code ticks} left, keeping the weaker one it hides underneath (the copy constructor drops it). */
+    private static MobEffectInstance withDuration(MobEffectInstance e, int ticks) {
+        var tag = (net.minecraft.nbt.CompoundTag) MobEffectInstance.CODEC.encodeStart(net.minecraft.nbt.NbtOps.INSTANCE, e).getOrThrow();
+        tag.putInt("duration", ticks);
+        return MobEffectInstance.CODEC.parse(net.minecraft.nbt.NbtOps.INSTANCE, tag).getOrThrow();
     }
 
     /**
@@ -286,6 +316,35 @@ final class EffectRunes {
                         t.addEffect(new MobEffectInstance(effect, ticks, level - 1), c.inst().caster);
                         c.inst().affected.add(t.getUUID());
                         Vfx.burst(lv(t), t, null, Element.ARCANE, Vfx.potion(effect));
+                    }
+                    return null;
+                });
+        def("dispel", EFFECT, ACTION).each("target").kw("effect", Type.MOB_EFFECT, null).kw("seconds", NUM, "600")
+                .choice("first", "auto", "harmful", "beneficial").stab(2)
+                .doc("驱散：去掉目标身上一个药水效果的 :seconds 秒（默认 600，药水效果能给的最长时间；剩下的不够这么多时整个去掉）。"
+                        + "写了 :effect 只驱散那一种；不写时每次只驱散一个：先在 :first 偏向的那类里找（auto 对施法者自己先找负面效果、"
+                        + "对别的生物先找增益效果；harmful 负面优先，beneficial 增益优先），没有就找中性效果，再没有找另一类；"
+                        + "同一类里取最先到期的那个（信标这类环境效果排在后面）。无限时长的效果按 " + DISPEL_ENDLESS_TICKS / 20 + " 秒算。"
+                        + "每秒每级 " + Node.fmt(DISPEL_PER_SECOND) + " 魔力，按实际去掉的秒数算；目标身上没有可驱散的效果时不消耗")
+                .exec((n, c) -> {
+                    Node named = kw(n, "effect");
+                    var effect = named == null ? null
+                            : net.minecraft.core.registries.BuiltInRegistries.MOB_EFFECT.getHolder(ResourceLocation.parse((String) named.value)).orElse(null);
+                    if (named != null && effect == null) return null;
+                    int wanted = (int) Math.round(clamp(num(kw(n, "seconds"), c), 0, 1e6) * 20);
+                    String first = choice(n, "first");
+                    for (LivingEntity t : living(n.arg(0), c)) {
+                        boolean harmfulFirst = first.equals("auto") ? t == c.inst().caster : first.equals("harmful");
+                        MobEffectInstance e = effect != null ? t.getEffect(effect) : dispelPick(t, harmfulFirst);
+                        if (e == null) continue;
+                        int left = e.isInfiniteDuration() ? DISPEL_ENDLESS_TICKS : e.getDuration();
+                        int cut = Math.min(wanted, left);
+                        if (cut <= 0) continue;
+                        if (!c.inst().spend(cut / 20.0 * (e.getAmplifier() + 1) * DISPEL_PER_SECOND, "dispel")) return null;
+                        if (cut >= left) t.removeEffect(e.getEffect());
+                        else t.forceAddEffect(withDuration(e, left - cut), c.inst().caster);
+                        c.inst().affected.add(t.getUUID());
+                        Vfx.burst(lv(t), t, null, Element.ARCANE, Vfx.potion(e.getEffect()));
                     }
                     return null;
                 });

@@ -57,6 +57,7 @@ final class GraphGameTests {
         constructSizesFollowShape(h);
         veinKeywordsFollowPath(h);
         creatureLookRoundtrip(h);
+        dispelEffectRoundtrip(h);
         speciesRoundtrip(h);
         notesDrawn(h);
         h.succeed();
@@ -165,6 +166,19 @@ final class GraphGameTests {
                 "a creature look folds below NONE and unfolds to the same type");
         h.assertTrue(dev.logos.runtime.Vfx.creatureOf(dev.logos.runtime.Vfx.lookId("minecraft:mace")) == -1 && dev.logos.runtime.Vfx.creatureOf(-1) == -1,
                 "item looks and none are not creatures");
+    }
+
+    /** Dispel's :effect is an effect card wired in, and nothing when it is left unwired. */
+    private static void dispelEffectRoundtrip(GameTestHelper h) {
+        SpellGraph graph = GraphBuilder.build(Compiler.compile("(spell :mana 40 (dispel caster :effect poison :seconds 5 :first beneficial))"));
+        h.assertTrue(graph.getNodes().stream().anyMatch(n -> n instanceof dev.logos.graph.EnumValues.Effect e && e.value().equals("minecraft:poison")),
+                "the dispelled effect should become an effect card");
+        GraphCompiler.Result r = GraphCompiler.compile(graph);
+        h.assertTrue(r.ok() && r.source().contains(":effect minecraft:poison") && r.source().contains(":seconds 5") && r.source().contains(":first beneficial"),
+                "dispel's keywords must survive: " + r.error() + " " + r.source());
+        GraphCompiler.Result bare = GraphCompiler.compile(GraphBuilder.build(Compiler.compile("(spell :mana 40 (dispel caster))")));
+        h.assertTrue(bare.ok() && !bare.source().contains(":effect") && !bare.source().contains(":seconds") && !bare.source().contains(":first"),
+                "an unwired dispel names no effect: " + bare.error() + " " + bare.source());
     }
 
     /** A construct node shows only the sizes its shape uses (and the shield its circle face), and keeps them through the graph. */
@@ -289,6 +303,7 @@ final class GraphGameTests {
                 new Case(dev.logos.graph.EnumValues.Kind.CREATURE, "(summon zombie)", "summon", "creature", "minecraft:skeleton"),
                 new Case(dev.logos.graph.EnumValues.Kind.DIMENSION, "(blink (in-dimension @minecraft:the_nether))", "in-dimension", "dimension", "minecraft:the_end"),
                 new Case(dev.logos.graph.EnumValues.Kind.EFFECT, "(potion caster speed 2)", "potion", "effect", "minecraft:regeneration"),
+                new Case(dev.logos.graph.EnumValues.Kind.EFFECT, "(dispel caster)", "dispel", RuneNode.kw("effect"), "minecraft:poison"),
                 new Case(dev.logos.graph.EnumValues.Kind.KIND, "(glow (entities :filter (kind all)) 1)", "kind", "kind", "hostile"),
                 new Case(dev.logos.graph.EnumValues.Kind.ITEM, "(equip caster &minecraft:stone)", "equip", "item", "minecraft:diamond_sword"),
                 new Case(dev.logos.graph.EnumValues.Kind.ITEM, "(projectile)", "projectile", RuneNode.kw("look"), "minecraft:diamond_sword"),
