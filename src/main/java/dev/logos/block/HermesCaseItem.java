@@ -31,7 +31,8 @@ import net.neoforged.neoforge.transfer.transaction.TransactionContext;
 /**
  * 赫尔墨斯之匣 in hand: sneak and use it (at the air or at a block) to open it where one stands; use it
  * at a block to set it down. Its contents ride on it ({@code logos:case_contents}), and it goes inside no
- * other container, itself included.
+ * other container, itself included. Like netherite it does not burn, so a full case dropped in lava or
+ * fire does not burst into thousands of items.
  */
 public class HermesCaseItem extends BlockItem implements HeldItemUIMenuType.HeldItemUI {
     public HermesCaseItem(Block block, Properties properties) {
@@ -70,7 +71,7 @@ public class HermesCaseItem extends BlockItem implements HeldItemUIMenuType.Held
         return false;
     }
 
-    /** Burnt, blown up or otherwise destroyed as an item, it spills what it held, in ordinary stacks. */
+    /** Blown up, pricked by a cactus or otherwise destroyed as an item (fire and lava cannot), it spills what it held, in ordinary stacks. */
     @Override
     public void onDestroyed(ItemEntity entity) {
         HermesCaseContents contents = entity.getItem().remove(LogosMod.CASE_CONTENTS.get());

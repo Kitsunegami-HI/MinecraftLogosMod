@@ -571,7 +571,7 @@ public class LogosMod {
             p -> p.mapColor(net.minecraft.world.level.material.MapColor.COLOR_BROWN).strength(2f).noOcclusion()
                     .sound(net.minecraft.world.level.block.SoundType.WOOD));
     public static final DeferredItem<dev.logos.block.HermesCaseItem> HERMES_CASE_ITEM = ITEMS.registerItem("hermes_case",
-            p -> new dev.logos.block.HermesCaseItem(HERMES_CASE.get(), p), p -> p.useBlockDescriptionPrefix().stacksTo(1));
+            p -> new dev.logos.block.HermesCaseItem(HERMES_CASE.get(), p), p -> p.useBlockDescriptionPrefix().stacksTo(1).fireResistant());
     public static final Supplier<net.minecraft.world.level.block.entity.BlockEntityType<dev.logos.block.HermesCaseBlockEntity>> HERMES_CASE_BE =
             BLOCK_ENTITIES.register("hermes_case", () -> new net.minecraft.world.level.block.entity.BlockEntityType<>(
                     dev.logos.block.HermesCaseBlockEntity::new, HERMES_CASE.get()));

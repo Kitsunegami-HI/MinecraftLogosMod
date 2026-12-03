@@ -46,7 +46,7 @@ import net.neoforged.neoforge.transfer.transaction.Transaction;
 
 /**
  * In-world tests of the Hermes case: its compartments and general slots, clicks on its screen, a hopper under it,
- * keeping its contents (broken, blown up, destroyed as an item), the case in hand, and the alchemy table beside it.
+ * keeping its contents (broken, blown up, not burnt, destroyed as an item), the case in hand, and the alchemy table beside it.
  */
 final class HermesCaseGameTests {
     private HermesCaseGameTests() {}
@@ -163,7 +163,10 @@ final class HermesCaseGameTests {
         h.succeed();
     }
 
-    /** Destroyed as an item (in lava, say), the case spills what it held in ordinary stacks, no more and no less. */
+    /**
+     * Lava does not burn the case, as it does not burn netherite. Destroyed as an item another way (blown up,
+     * say), the case spills what it held in ordinary stacks, no more and no less.
+     */
     static void spillsWhenDestroyed(GameTestHelper h) {
         ItemStack held = new ItemStack(LogosMod.HERMES_CASE_ITEM.get());
         held.set(LogosMod.CASE_CONTENTS.get(), HermesCaseContents.EMPTY
@@ -173,7 +176,9 @@ final class HermesCaseGameTests {
         ItemEntity dropped = new ItemEntity(h.getLevel(), at.x, at.y, at.z, held);
         h.getLevel().addFreshEntity(dropped);
         dropped.hurtServer(h.getLevel(), h.getLevel().damageSources().lava(), 100);
-        h.assertTrue(dropped.isRemoved(), "the case did not burn");
+        h.assertTrue(!dropped.isRemoved() && dropped.getItem().has(LogosMod.CASE_CONTENTS.get()), "the case burnt in lava");
+        dropped.hurtServer(h.getLevel(), h.getLevel().damageSources().explosion(null, null), 100);
+        h.assertTrue(dropped.isRemoved(), "the case was not blown up");
         List<ItemStack> spilled = h.getLevel().getEntitiesOfClass(ItemEntity.class, new AABB(h.absolutePos(AT)).inflate(2), ItemEntity::isAlive)
                 .stream().map(ItemEntity::getItem).toList();
         h.assertTrue(spilled.stream().allMatch(s -> s.getCount() <= s.getMaxStackSize()), "it spilled oversized stacks: " + spilled);
