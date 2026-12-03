@@ -799,7 +799,7 @@ public class LogosMod {
             .icon(() -> new ItemStack(PHILOSOPHERS_MERCURY.get()))
             .withTabsBefore(EXAMPLES_TAB.getKey())
             .displayItems((params, out) -> {
-                for (var section : dev.logos.alchemy.GreatWork.SECTIONS) section.items().forEach(out::accept);
+                out.acceptAll(dev.logos.alchemy.GreatWork.stacks(params.holders()));
             }).build());
     /** 刷怪蛋: the colossus, the mana leech and the five lifeform levels. */
     public static final DeferredHolder<net.minecraft.world.item.CreativeModeTab, net.minecraft.world.item.CreativeModeTab> SPAWN_EGGS_TAB = TABS.register("logos_spawn_eggs",

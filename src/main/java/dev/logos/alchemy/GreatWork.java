@@ -2,16 +2,20 @@ package dev.logos.alchemy;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Stream;
 
 import dev.logos.LogosMod;
 import dev.logos.block.JarHerb;
 import dev.logos.block.JarMetal;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ItemLike;
 
 /**
  * 伟大功业: every alchemy item, in four sections, in the order the creative tab of that name lists
  * them. The tab and the Hermes case (a compartment for each item) both read this list, so an
- * alchemy item is added here once and shows up in both.
+ * alchemy item is added here once and shows up in both. The emerald tablet stands here once, so the
+ * case gives it one compartment; the tab shows every tablet in its place ({@link #stacks}).
  */
 public final class GreatWork {
     /** A run of the list: its name ({@code logos.great_work.<key>}), the item that stands for it, and its items. */
@@ -24,7 +28,7 @@ public final class GreatWork {
     public static final List<Section> SECTIONS = List.of(
             new Section("apparatus", LogosMod.ALCHEMY_TABLE_ITEM, List.of(
                     LogosMod.ALCHEMY_TABLE_ITEM, LogosMod.APPARATUS_RACK_ITEM, LogosMod.HERMES_CASE_ITEM, LogosMod.DIVIDERS_ITEM, LogosMod.ANCHOR_NAIL,
-                    LogosMod.ALCHEMY_MANUSCRIPT,
+                    LogosMod.ALCHEMY_MANUSCRIPT, LogosMod.EMERALD_TABLET_ITEM,
                     LogosMod.COLOSSUS_HEART, LogosMod.DISORDER_CRYSTAL, LogosMod.MAINTENANCE_KIT,
                     LogosMod.TAINTED_MANA_SHARD, LogosMod.MANA_SHARD, LogosMod.MANA_CRYSTAL, LogosMod.MANA_GEMSTONE,
                     LogosMod.EMPTY_COPPER_CASKET, LogosMod.EMPTY_IRON_CASKET, LogosMod.EMPTY_GOLD_CASKET, LogosMod.EMPTY_NETHERITE_CASKET,
@@ -46,6 +50,15 @@ public final class GreatWork {
     /** Every item of the list, section after section. */
     public static List<ItemLike> items() {
         return SECTIONS.stream().flatMap(s -> s.items().stream()).toList();
+    }
+
+    /**
+     * The creative tab's stacks: each item of the list once, but in the emerald tablet's place every tablet
+     * {@code registries} hold, by tier, since the tablet is one item with a kind for each line.
+     */
+    public static List<ItemStack> stacks(HolderLookup.Provider registries) {
+        return items().stream().flatMap(item -> item.asItem() instanceof EmeraldTabletItem
+                ? EmeraldTabletItem.byTier(registries).stream() : Stream.of(new ItemStack(item))).toList();
     }
 
     /** The jar and what grows in it: the metals (embryos, seeds, pods), living ingots, then the herbs, each seed by its plant. */
