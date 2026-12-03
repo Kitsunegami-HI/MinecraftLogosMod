@@ -387,7 +387,9 @@ public final class Compiler {
                 continue;
             }
             // An appearance written bare (:look zombie) is a creature's model; &id is an item or block.
+            // An effect is written bare too (:effect poison), as in its positional slot.
             Node v = raw instanceof Atom la && k.type() == Type.LOOK && la.text().matches("[a-z0-9_.:/-]+") ? creature(raw)
+                    : raw != null && k.type() == Type.MOB_EFFECT ? effect(raw)
                     : raw != null ? expr(raw, s) : k.defaultSrc() != null ? expr(Reader.read(k.defaultSrc()).getFirst(), s) : null;
             if (v == null) continue;
             n.kw.put(k.name(), check(r, ":" + k.name(), k.type(), false, v, raw != null ? raw : at));

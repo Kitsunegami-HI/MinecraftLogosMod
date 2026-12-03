@@ -308,6 +308,13 @@ public final class RuneNodes {
         }
     }
 
+    @NodeAttribute(name = "dispel", group = EFFECT, graphTypes = SpellGraph.class)
+    public static class Dispel extends RuneNode {
+        public Dispel() {
+            super("dispel");
+        }
+    }
+
     @NodeAttribute(name = "resize", group = EFFECT, graphTypes = SpellGraph.class)
     public static class Resize extends RuneNode {
         public Resize() {
@@ -1082,6 +1089,7 @@ public final class RuneNodes {
         BY_RUNE.put("equip", Equip::new);
         BY_RUNE.put("potion", Potion::new);
         BY_RUNE.put("imbue", Imbue::new);
+        BY_RUNE.put("dispel", Dispel::new);
         BY_RUNE.put("resize", Resize::new);
         BY_RUNE.put("water-walk", WaterWalk::new);
         BY_RUNE.put("possess", Possess::new);

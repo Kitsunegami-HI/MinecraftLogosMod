@@ -317,6 +317,17 @@ final class RuneEmblems {
                 "#+++++++#",
                 "#+++++++#",
                 ".#######."}, "heal", "potion");
+        // The same flask, emptying: what it held drifts off.
+        put(new String[]{
+                "+.......+",
+                "..+.#.+..",
+                "....#....",
+                "...#.#...",
+                "..#.+.#..",
+                ".#.....#.",
+                "#.......#",
+                "#+++++++#",
+                ".#######."}, "dispel");
         // A small figure and its large twin.
         put(new String[]{
                 ".....###.",
