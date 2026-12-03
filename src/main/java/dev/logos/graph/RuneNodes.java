@@ -133,6 +133,20 @@ public final class RuneNodes {
         }
     }
 
+    @NodeAttribute(name = "pick", group = BINDING, graphTypes = SpellGraph.class)
+    public static class Pick extends RuneNode {
+        public Pick() {
+            super("pick");
+        }
+    }
+
+    @NodeAttribute(name = "take", group = BINDING, graphTypes = SpellGraph.class)
+    public static class Take extends RuneNode {
+        public Take() {
+            super("take");
+        }
+    }
+
     @NodeAttribute(name = "pos_of", group = BINDING, graphTypes = SpellGraph.class)
     public static class PosOf extends RuneNode {
         public PosOf() {
@@ -1043,6 +1057,8 @@ public final class RuneNodes {
         BY_RUNE.put("marked", Marked::new);
         BY_RUNE.put("marked-with", MarkedWith::new);
         BY_RUNE.put("among", Among::new);
+        BY_RUNE.put("pick", Pick::new);
+        BY_RUNE.put("take", Take::new);
         BY_RUNE.put("pos-of", PosOf::new);
         BY_RUNE.put("above", Above::new);
         BY_RUNE.put("ahead", Ahead::new);
