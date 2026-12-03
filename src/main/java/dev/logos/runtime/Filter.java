@@ -63,6 +63,9 @@ public interface Filter {
                     case ITEMS -> e instanceof ItemEntity;
                     case PROJECTILES -> e instanceof Projectile;
                     case NOT_CASTER -> e != inst.caster;
+                    case ALLIES -> e != inst.caster && Targeting.touches(inst, e) && !Targeting.isEnemy(inst, e);
+                    case FAMILIARS -> e instanceof LivingEntity && inst.caster.getUUID().equals(Familiars.masterOf(e));
+                    case CASTER -> e == inst.caster;
                     case NONE -> false;
                 };
             }

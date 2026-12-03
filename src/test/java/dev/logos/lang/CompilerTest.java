@@ -639,6 +639,19 @@ class CompilerTest {
     }
 
     @Test
+    void kindsNameTheCasterAndItsSide() {
+        for (String word : List.of("allies", "familiars", "caster")) {
+            Node f = Compiler.compile("(glow (entities :filter (kind " + word + ")) 1)").body().getFirst().arg(0).kw.get("filter");
+            assertEquals(TargetKind.parse(word), f.arg(0).value);
+        }
+        // A heal over allies or familiars reaches a group, never the caster; any-of the caster as well takes them in.
+        assertEquals(java.util.Set.of(Reach.GROUP), reach("(spell :mana 50 (heal (entities :filter (kind allies)) 2))"));
+        assertEquals(java.util.Set.of(Reach.GROUP), reach("(spell :mana 50 (heal (entities :filter (kind familiars)) 2))"));
+        assertEquals(java.util.Set.of(Reach.GROUP, Reach.SELF), reach("(spell :mana 50 (heal (entities :filter (any-of (kind allies) (kind caster))) 2))"));
+        assertError("(blocks :filter (kind allies))", "方块筛选不能用实体种类");
+    }
+
+    @Test
     void constructsTakeShapesAndFilters() {
         Node c = Compiler.compile("(construct :shape dome :radius 4 :solid (except (kind all) (kind not-caster)) :one-way)").body().getFirst();
         assertEquals(ConstructShape.DOME, c.kw.get("shape").value);
