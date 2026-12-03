@@ -1,0 +1,51 @@
+{
+  "target": "logos:red_lion",
+  "tier": 4,
+  "line": {
+    "steps": [
+      {
+        "process": "distill",
+        "x": 0,
+        "y": 0,
+        "recipe": "logos:alchemy/mercury_from_redstone",
+        "designations": [{"id": "minecraft:redstone"}, {"id": "minecraft:glass_bottle"}],
+        "products": [{"id": "logos:mercury_bottle"}, {"id": "logos:sulfur_powder"}],
+        "routes": [
+          {"product": {"id": "logos:mercury_bottle"}, "target": -1},
+          {"product": {"id": "logos:sulfur_powder"}, "target": 2}
+        ],
+        "default_route": -1
+      },
+      {
+        "process": "calcine",
+        "x": 150,
+        "y": 0,
+        "recipe": "logos:alchemy/incandescent_white_stone",
+        "designations": [{"id": "logos:chalk"}, {"id": "logos:rebis"}],
+        "products": [{"id": "logos:incandescent_white_stone"}],
+        "routes": [{"product": {"id": "logos:incandescent_white_stone"}, "target": 2}],
+        "default_route": -1
+      },
+      {
+        "process": "calcine",
+        "x": 0,
+        "y": 140,
+        "recipe": "logos:alchemy/reddening_stone",
+        "designations": [{"id": "logos:incandescent_white_stone"}, {"id": "logos:gold_pod"}, {"id": "logos:sulfur_powder"}],
+        "products": [{"id": "logos:reddening_stone"}],
+        "routes": [{"product": {"id": "logos:reddening_stone"}, "target": 3}],
+        "default_route": -1
+      },
+      {
+        "process": "purify",
+        "x": 150,
+        "y": 140,
+        "recipe": "logos:alchemy/red_lion",
+        "designations": [{"id": "logos:reddening_stone"}, {"id": "logos:philosophers_mercury"}],
+        "products": [{"id": "logos:red_lion"}],
+        "routes": [{"product": {"id": "logos:red_lion"}, "target": -1}],
+        "default_route": -1
+      }
+    ]
+  }
+}

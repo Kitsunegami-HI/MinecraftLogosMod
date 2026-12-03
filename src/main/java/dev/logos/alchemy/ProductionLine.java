@@ -1,7 +1,10 @@
 package dev.logos.alchemy;
 
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
@@ -34,6 +37,8 @@ public record ProductionLine(List<Step> steps) {
      * apparatus rack over each half). A line of more could never be laid out.
      */
     public static final int MOST_STEPS = AlchemyTableBlockEntity.MOST_CARDS;
+    /** The cards each apparatus rack on a table makes room for. */
+    private static final int RACK_CARDS = 2;
 
     public static final Codec<ProductionLine> CODEC = RecordCodecBuilder.create(i -> i.group(
             Step.CODEC.listOf(1, MOST_STEPS).fieldOf("steps").forGetter(ProductionLine::steps)).apply(i, ProductionLine::new));
@@ -41,6 +46,27 @@ public record ProductionLine(List<Step> steps) {
 
     public ProductionLine {
         steps = List.copyOf(steps);
+    }
+
+    /** What the line starts from: whatever its cards designate that none of them makes, in the order designated. */
+    public List<ItemResource> startingItems() {
+        Set<ItemResource> made = new HashSet<>();
+        for (Step step : steps) made.addAll(step.products());
+        List<ItemResource> out = new ArrayList<>();
+        for (Step step : steps) {
+            for (ItemResource d : step.designations()) if (!d.isEmpty() && !made.contains(d) && !out.contains(d)) out.add(d);
+        }
+        return out;
+    }
+
+    /** The apparatus racks a table needs to hold every card of the line. */
+    public int racks() {
+        return racksFor(steps.size());
+    }
+
+    /** The apparatus racks a table needs to hold {@code cards} cards: it has room for four, and two more for each rack. */
+    public static int racksFor(int cards) {
+        return Math.max(0, cards - AlchemyTableBlockEntity.MAX_CARDS + RACK_CARDS - 1) / RACK_CARDS;
     }
 
     /**

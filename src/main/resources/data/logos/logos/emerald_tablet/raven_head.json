@@ -1,0 +1,51 @@
+{
+  "target": "logos:raven_head",
+  "tier": 2,
+  "line": {
+    "steps": [
+      {
+        "process": "distill",
+        "x": 0,
+        "y": 0,
+        "recipe": "logos:alchemy/mercury_from_redstone",
+        "designations": [{"id": "minecraft:redstone"}, {"id": "minecraft:glass_bottle"}],
+        "products": [{"id": "logos:mercury_bottle"}, {"id": "logos:sulfur_powder"}],
+        "routes": [
+          {"product": {"id": "logos:mercury_bottle"}, "target": 1},
+          {"product": {"id": "logos:sulfur_powder"}, "target": 1}
+        ],
+        "default_route": -1
+      },
+      {
+        "process": "dissolve",
+        "x": 150,
+        "y": 0,
+        "recipe": "logos:alchemy/philosophers_mercury",
+        "designations": [{"id": "logos:mercury_bottle"}, {"id": "logos:saltpeter"}, {"id": "logos:sulfur_powder"}],
+        "products": [{"id": "logos:philosophers_mercury"}],
+        "routes": [{"product": {"id": "logos:philosophers_mercury"}, "target": 3}],
+        "default_route": -1
+      },
+      {
+        "process": "calcine",
+        "x": 0,
+        "y": 140,
+        "recipe": "logos:alchemy/caput_mortuum",
+        "designations": [{"id": "minecraft:blackstone"}],
+        "products": [{"id": "logos:caput_mortuum"}],
+        "routes": [{"product": {"id": "logos:caput_mortuum"}, "target": 3}],
+        "default_route": -1
+      },
+      {
+        "process": "ferment",
+        "x": 150,
+        "y": 140,
+        "recipe": "logos:alchemy/raven_head",
+        "designations": [{"id": "logos:caput_mortuum"}, {"id": "logos:philosophers_mercury"}],
+        "products": [{"id": "logos:raven_head"}],
+        "routes": [{"product": {"id": "logos:raven_head"}, "target": -1}],
+        "default_route": -1
+      }
+    ]
+  }
+}

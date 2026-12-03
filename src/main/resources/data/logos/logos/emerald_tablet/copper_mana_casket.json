@@ -1,0 +1,46 @@
+{
+  "target": "logos:copper_mana_casket",
+  "tier": 4,
+  "line": {
+    "steps": [
+      {
+        "process": "settle",
+        "x": 0,
+        "y": 0,
+        "recipe": "logos:alchemy/empty_copper_casket",
+        "designations": [{"id": "logos:living_copper_ingot"}, {"id": "logos:adhesive"}],
+        "products": [{"id": "logos:empty_copper_casket"}],
+        "routes": [{"product": {"id": "logos:empty_copper_casket"}, "target": 2}],
+        "default_route": -1
+      },
+      {
+        "process": "distill",
+        "x": 150,
+        "y": 0,
+        "recipe": "logos:alchemy/mercury_from_redstone",
+        "designations": [{"id": "minecraft:redstone"}, {"id": "minecraft:glass_bottle"}],
+        "products": [{"id": "logos:mercury_bottle"}, {"id": "logos:sulfur_powder"}],
+        "routes": [
+          {"product": {"id": "logos:mercury_bottle"}, "target": 2},
+          {"product": {"id": "logos:sulfur_powder"}, "target": 2}
+        ],
+        "default_route": -1
+      },
+      {
+        "process": "distill",
+        "x": 0,
+        "y": 140,
+        "recipe": "logos:alchemy/copper_mana_casket",
+        "designations": [
+          {"id": "logos:empty_copper_casket"},
+          {"id": "logos:sulfur_powder"},
+          {"id": "logos:saltpeter"},
+          {"id": "logos:mercury_bottle"}
+        ],
+        "products": [{"id": "logos:copper_mana_casket"}],
+        "routes": [{"product": {"id": "logos:copper_mana_casket"}, "target": -1}],
+        "default_route": -1
+      }
+    ]
+  }
+}

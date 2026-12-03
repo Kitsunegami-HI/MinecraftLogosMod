@@ -1,0 +1,65 @@
+{
+  "target": "logos:gold_mana_casket",
+  "tier": 5,
+  "line": {
+    "steps": [
+      {
+        "process": "calcine",
+        "x": 0,
+        "y": 0,
+        "recipe": "logos:alchemy/caput_mortuum",
+        "designations": [{"id": "minecraft:blackstone"}],
+        "products": [{"id": "logos:caput_mortuum"}],
+        "routes": [{"product": {"id": "logos:caput_mortuum"}, "target": 1}],
+        "default_route": -1
+      },
+      {
+        "process": "settle",
+        "x": 150,
+        "y": 0,
+        "recipe": "logos:alchemy/empty_gold_casket",
+        "designations": [{"id": "logos:living_gold_ingot"}, {"id": "logos:adhesive"}, {"id": "logos:caput_mortuum"}],
+        "products": [{"id": "logos:empty_gold_casket"}],
+        "routes": [{"product": {"id": "logos:empty_gold_casket"}, "target": 4}],
+        "default_route": -1
+      },
+      {
+        "process": "sublime",
+        "x": 0,
+        "y": 140,
+        "recipe": "logos:alchemy/solar_blossom",
+        "designations": [{"id": "logos:solar_amalgam"}],
+        "products": [{"id": "logos:solar_blossom"}, {"id": "logos:mercury_bottle"}],
+        "routes": [
+          {"product": {"id": "logos:solar_blossom"}, "target": 4},
+          {"product": {"id": "logos:mercury_bottle"}, "target": -1}
+        ],
+        "default_route": -1
+      },
+      {
+        "process": "calcine",
+        "x": 150,
+        "y": 140,
+        "recipe": "logos:alchemy/incandescent_white_stone",
+        "designations": [{"id": "logos:chalk"}, {"id": "logos:rebis"}],
+        "products": [{"id": "logos:incandescent_white_stone"}],
+        "routes": [{"product": {"id": "logos:incandescent_white_stone"}, "target": 4}],
+        "default_route": -1
+      },
+      {
+        "process": "distill",
+        "x": 300,
+        "y": 0,
+        "recipe": "logos:alchemy/gold_mana_casket",
+        "designations": [
+          {"id": "logos:empty_gold_casket"},
+          {"id": "logos:solar_blossom"},
+          {"id": "logos:incandescent_white_stone"}
+        ],
+        "products": [{"id": "logos:gold_mana_casket"}],
+        "routes": [{"product": {"id": "logos:gold_mana_casket"}, "target": -1}],
+        "default_route": -1
+      }
+    ]
+  }
+}

@@ -1,0 +1,51 @@
+{
+  "target": "logos:philosophers_stone",
+  "tier": 5,
+  "line": {
+    "steps": [
+      {
+        "process": "ferment",
+        "x": 0,
+        "y": 0,
+        "recipe": "logos:alchemy/vital_mash",
+        "designations": [{"id": "logos:mandrake_root"}, {"id": "logos:raven_head"}, {"id": "logos:raw_mash"}],
+        "products": [{"id": "logos:vital_mash"}],
+        "routes": [{"product": {"id": "logos:vital_mash"}, "target": 1}],
+        "default_route": -1
+      },
+      {
+        "process": "distill",
+        "x": 150,
+        "y": 0,
+        "recipe": "logos:alchemy/tincture_of_life",
+        "designations": [{"id": "logos:vital_mash"}],
+        "products": [{"id": "logos:tincture_of_life"}, {"id": "logos:caput_mortuum"}],
+        "routes": [
+          {"product": {"id": "logos:tincture_of_life"}, "target": 3},
+          {"product": {"id": "logos:caput_mortuum"}, "target": -1}
+        ],
+        "default_route": -1
+      },
+      {
+        "process": "sublime",
+        "x": 0,
+        "y": 140,
+        "recipe": "logos:alchemy/quintessence",
+        "designations": [{"id": "logos:aether"}],
+        "products": [{"id": "logos:quintessence"}],
+        "routes": [{"product": {"id": "logos:quintessence"}, "target": 3}],
+        "default_route": -1
+      },
+      {
+        "process": "settle",
+        "x": 150,
+        "y": 140,
+        "recipe": "logos:alchemy/philosophers_stone",
+        "designations": [{"id": "logos:tincture_of_life"}, {"id": "logos:red_lion"}, {"id": "logos:quintessence"}],
+        "products": [{"id": "logos:philosophers_stone"}],
+        "routes": [{"product": {"id": "logos:philosophers_stone"}, "target": -1}],
+        "default_route": -1
+      }
+    ]
+  }
+}

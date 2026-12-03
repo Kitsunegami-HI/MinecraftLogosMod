@@ -1,0 +1,58 @@
+{
+  "target": "logos:chalk",
+  "tier": 3,
+  "line": {
+    "steps": [
+      {
+        "process": "calcine",
+        "x": 0,
+        "y": 0,
+        "recipe": "logos:alchemy/caput_mortuum",
+        "designations": [{"id": "minecraft:blackstone"}],
+        "products": [{"id": "logos:caput_mortuum"}],
+        "routes": [{"product": {"id": "logos:caput_mortuum"}, "target": 2}],
+        "default_route": -1
+      },
+      {
+        "process": "ferment",
+        "x": 150,
+        "y": 0,
+        "recipe": "logos:alchemy/starter_culture_from_mushroom",
+        "designations": [
+          {"id": "minecraft:sugar"},
+          {"id": "minecraft:brown_mushroom"},
+          {"id": "minecraft:red_mushroom"},
+          {"id": "minecraft:wheat"}
+        ],
+        "products": [{"id": "logos:starter_culture"}],
+        "routes": [{"product": {"id": "logos:starter_culture"}, "target": 2}],
+        "default_route": -1
+      },
+      {
+        "process": "ferment",
+        "x": 0,
+        "y": 140,
+        "recipe": "logos:alchemy/soul_humus",
+        "designations": [{"id": "logos:caput_mortuum"}, {"id": "minecraft:soul_soil"}, {"id": "logos:starter_culture"}],
+        "products": [{"id": "logos:soul_humus"}],
+        "routes": [{"product": {"id": "logos:soul_humus"}, "target": 3}],
+        "default_route": -1
+      },
+      {
+        "process": "purify",
+        "x": 150,
+        "y": 140,
+        "recipe": "logos:alchemy/chalk",
+        "designations": [
+          {"id": "logos:soul_humus"},
+          {"id": "logos:rebis"},
+          {"id": "logos:philosophers_mercury"},
+          {"id": "minecraft:ghast_tear"}
+        ],
+        "products": [{"id": "logos:chalk"}],
+        "routes": [{"product": {"id": "logos:chalk"}, "target": -1}],
+        "default_route": -1
+      }
+    ]
+  }
+}

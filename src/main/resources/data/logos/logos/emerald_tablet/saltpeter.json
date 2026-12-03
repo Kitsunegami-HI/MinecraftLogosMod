@@ -1,0 +1,64 @@
+{
+  "target": "logos:saltpeter",
+  "tier": 1,
+  "line": {
+    "steps": [
+      {
+        "process": "ferment",
+        "x": 0,
+        "y": 0,
+        "recipe": "logos:alchemy/starter_culture_from_mushroom",
+        "designations": [
+          {"id": "minecraft:sugar"},
+          {"id": "minecraft:brown_mushroom"},
+          {"id": "minecraft:red_mushroom"},
+          {"id": "minecraft:wheat"}
+        ],
+        "products": [{"id": "logos:starter_culture"}],
+        "routes": [{"product": {"id": "logos:starter_culture"}, "target": 1}],
+        "default_route": -1
+      },
+      {
+        "process": "ferment",
+        "x": 150,
+        "y": 0,
+        "recipe": "logos:alchemy/foul_brine",
+        "designations": [
+          {"id": "minecraft:rotten_flesh"},
+          {"id": "minecraft:egg"},
+          {"id": "minecraft:brown_egg"},
+          {"id": "minecraft:blue_egg"},
+          {"id": "logos:starter_culture"},
+          {"id": "minecraft:sugar"},
+          {"id": "minecraft:glass_bottle"}
+        ],
+        "products": [{"id": "logos:foul_brine"}],
+        "routes": [{"product": {"id": "logos:foul_brine"}, "target": 2}],
+        "default_route": -1
+      },
+      {
+        "process": "distill",
+        "x": 0,
+        "y": 140,
+        "recipe": "logos:alchemy/sulfur_from_foul_brine",
+        "designations": [{"id": "logos:foul_brine"}],
+        "products": [{"id": "logos:sulfur_powder"}, {"id": "logos:niter_mother_liquor"}],
+        "routes": [
+          {"product": {"id": "logos:sulfur_powder"}, "target": -1},
+          {"product": {"id": "logos:niter_mother_liquor"}, "target": 3}
+        ],
+        "default_route": -1
+      },
+      {
+        "process": "settle",
+        "x": 150,
+        "y": 140,
+        "recipe": "logos:alchemy/saltpeter_from_niter_mother_liquor",
+        "designations": [{"id": "logos:niter_mother_liquor"}],
+        "products": [{"id": "logos:saltpeter"}],
+        "routes": [{"product": {"id": "logos:saltpeter"}, "target": -1}],
+        "default_route": -1
+      }
+    ]
+  }
+}

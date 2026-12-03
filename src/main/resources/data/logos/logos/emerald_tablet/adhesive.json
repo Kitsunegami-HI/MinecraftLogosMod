@@ -1,0 +1,43 @@
+{
+  "target": "logos:adhesive",
+  "tier": 1,
+  "line": {
+    "steps": [
+      {
+        "process": "ferment",
+        "x": 0,
+        "y": 0,
+        "recipe": "logos:alchemy/starter_culture_from_mushroom",
+        "designations": [
+          {"id": "minecraft:sugar"},
+          {"id": "minecraft:brown_mushroom"},
+          {"id": "minecraft:red_mushroom"},
+          {"id": "minecraft:wheat"}
+        ],
+        "products": [{"id": "logos:starter_culture"}],
+        "routes": [{"product": {"id": "logos:starter_culture"}, "target": 1}],
+        "default_route": -1
+      },
+      {
+        "process": "dissolve",
+        "x": 150,
+        "y": 0,
+        "recipe": "logos:alchemy/raw_mash",
+        "designations": [{"id": "logos:starter_culture"}, {"id": "minecraft:glass_bottle"}],
+        "products": [{"id": "logos:raw_mash"}],
+        "routes": [{"product": {"id": "logos:raw_mash"}, "target": 2}],
+        "default_route": -1
+      },
+      {
+        "process": "dissolve",
+        "x": 0,
+        "y": 140,
+        "recipe": "logos:alchemy/adhesive",
+        "designations": [{"id": "minecraft:clay_ball"}, {"id": "logos:raw_mash"}],
+        "products": [{"id": "logos:adhesive"}],
+        "routes": [{"product": {"id": "logos:adhesive"}, "target": -1}],
+        "default_route": -1
+      }
+    ]
+  }
+}

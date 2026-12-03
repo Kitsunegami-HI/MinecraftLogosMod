@@ -1,0 +1,41 @@
+{
+  "target": "logos:living_netherite_ingot",
+  "tier": 6,
+  "line": {
+    "steps": [
+      {
+        "process": "ferment",
+        "x": 0,
+        "y": 0,
+        "recipe": "logos:alchemy/vital_mash",
+        "designations": [{"id": "logos:mandrake_root"}, {"id": "logos:raven_head"}, {"id": "logos:raw_mash"}],
+        "products": [{"id": "logos:vital_mash"}],
+        "routes": [{"product": {"id": "logos:vital_mash"}, "target": 1}],
+        "default_route": -1
+      },
+      {
+        "process": "distill",
+        "x": 150,
+        "y": 0,
+        "recipe": "logos:alchemy/tincture_of_life",
+        "designations": [{"id": "logos:vital_mash"}],
+        "products": [{"id": "logos:tincture_of_life"}, {"id": "logos:caput_mortuum"}],
+        "routes": [
+          {"product": {"id": "logos:tincture_of_life"}, "target": 2},
+          {"product": {"id": "logos:caput_mortuum"}, "target": -1}
+        ],
+        "default_route": -1
+      },
+      {
+        "process": "ferment",
+        "x": 0,
+        "y": 140,
+        "recipe": "logos:alchemy/living_netherite_ingot",
+        "designations": [{"id": "logos:netherite_pod"}, {"id": "logos:tincture_of_life"}],
+        "products": [{"id": "logos:living_netherite_ingot"}],
+        "routes": [{"product": {"id": "logos:living_netherite_ingot"}, "target": -1}],
+        "default_route": -1
+      }
+    ]
+  }
+}
