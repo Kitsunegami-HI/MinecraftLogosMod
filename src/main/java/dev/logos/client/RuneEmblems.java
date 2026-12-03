@@ -698,7 +698,7 @@ final class RuneEmblems {
                 "...#.#...",
                 "....#....",
                 "....#....",
-                "........."}, "kind", "any-of", "all-of", "except", "marked-with");
+                "........."}, "kind", "any-of", "all-of", "except", "marked-with", "among");
         // A compass rose, for bearings.
         put(new String[]{
                 "....#....",

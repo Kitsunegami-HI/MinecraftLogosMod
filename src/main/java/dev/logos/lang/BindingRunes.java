@@ -175,6 +175,10 @@ final class BindingRunes {
                 .doc("印记筛选：只收带着某状态或印记（burning / frozen / #印记）的实体，接到任何 :filter 上，如 (entities :filter (marked-with #star))。"
                         + ":stacks 要求至少几层（燃烧、冻结按剩余秒数）。只看印记、不分敌我，施法者带着也会被选上；要选没带的，接进 except 的后一项。只能筛实体。免费")
                 .exec((n, c) -> Filter.markedWith(status(n.arg(0), c), num(kw(n, "stacks"), c)));
+        def("among", BINDING, FILTER).p("group", ENTITIES)
+                .doc("属于此群：只收这个实体群（或单个实体）里的成员，名单在筛选求值的那一刻记下。如 (enemies :filter (except (kind all) (among target))) 排除主目标，"
+                        + "(is caster (among (entities))) 判断在不在群里。群里写的选择器照付自己的魔力。只能筛实体。免费")
+                .exec((n, c) -> Filter.among(entities(n.arg(0), c)));
         def("pos-of", BINDING, POS).p("entity", BODY).doc("实体的中心位置；接形体（此形）时是它所在处，光柱是它发出的起点")
                 .exec((n, c) -> switch (eval(n.arg(0), c)) {
                     case SpellObject o -> new Place(o.level(), o.position());
