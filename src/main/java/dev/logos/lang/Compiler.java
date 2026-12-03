@@ -571,6 +571,8 @@ public final class Compiler {
             case "block-is" -> blockFilter(n.arg(1), at);
             default -> {}
         }
+        // Another mod's rune checks its own calls (Rune.check).
+        if (n.rune.check != null) n.rune.check.check(n);
         if (n.rune.category == Category.FORM) {
             n.element = inferElement(n);
             n.hitDamage = hitDamage(n);
@@ -612,7 +614,7 @@ public final class Compiler {
                 case "drain", "execute" -> Element.VOID;
                 case "heal", "shield" -> Element.LIFE;
                 case "infuse", "infuse-block" -> Element.ARCANE;
-                default -> null;
+                default -> n.rune.element != null ? n.rune.element.apply(n) : null;
             };
             if (e != null) counts.merge(e, 1, Integer::sum);
         }

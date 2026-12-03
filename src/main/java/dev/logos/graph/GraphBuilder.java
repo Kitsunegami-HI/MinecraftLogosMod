@@ -329,7 +329,7 @@ public final class GraphBuilder {
     }
 
     private RuneNode statement(Node s, float x) {
-        RuneNode n = create(RuneNodes.BY_RUNE.get(s.rune.name).get(), x, y);
+        RuneNode n = create(RuneNodes.node(s), x, y);
         right = Math.max(right, x + NODE_W);
         float top = y;
         float valuesBottom;
@@ -478,7 +478,7 @@ public final class GraphBuilder {
                 return vy + height(cv) + VALUE_GAP_Y;
             }
             case CALL -> {
-                RuneNode n = create(RuneNodes.BY_RUNE.get(v.rune.name).get(), x, vy);
+                RuneNode n = create(RuneNodes.node(v), x, vy);
                 float childBottom = arguments(n, v, x, vy);
                 wire(n.out(RuneNode.OUT), input);
                 return Math.max(vy + height(n), childBottom) + VALUE_GAP_Y;

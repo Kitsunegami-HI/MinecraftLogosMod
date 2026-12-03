@@ -444,7 +444,7 @@ public record SpellProfile(Intent primary, List<Intent> intents, boolean declare
                 case "set-fire" -> own = 2 * count(n.arg(0));
                 case "break-block" -> own = 4 * count(n.arg(0));
                 case "if", "switch", "each-block", "delay" -> own = 0.5;
-                default -> own = 0;
+                default -> own = n.rune.profile != null ? external(n, n.rune.profile.estimate(n)) : 0;
             }
             switch (r) {
                 case "each" -> {
@@ -478,6 +478,15 @@ public record SpellProfile(Intent primary, List<Intent> intents, boolean declare
                     return own + children + body;
                 }
             }
+        }
+
+        /** Files what another mod's rune says of a call ({@link Rune#profile}); returns its price. */
+        private double external(Node n, Rune.Estimate e) {
+            if (e.intent() == Intent.HEAL || e.intent() == Intent.WARD || e.intent() == Intent.EMPOWER) friendly(e.intent(), e.target());
+            else if (e.intent() != null) found.add(e.intent());
+            reach(e.range());
+            lasting = Math.max(lasting, e.lasting());
+            return Math.max(0, e.mana());
         }
 
         private static boolean priced(String rune) {
