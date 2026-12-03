@@ -623,6 +623,22 @@ class CompilerTest {
     }
 
     @Test
+    void markedWithIsAFilterOfEntities() {
+        Node f = Compiler.compile("(glow (entities :radius 5 :filter (marked-with #star :stacks 2)) 1)").body().getFirst().arg(0).kw.get("filter");
+        assertEquals("marked-with", f.rune.name);
+        assertEquals(new Status("#star"), f.arg(0).value);
+        // Wherever a filter goes: selectors, combinations, is, a wall's solid, a familiar's hunt; free to write.
+        Compiler.compile("(glow (nearest :filter (marked-with burning)) 1)");
+        Compiler.compile("(glow (enemies :filter (except (kind all) (marked-with #star))) 1)");
+        Compiler.compile("(if (is caster (marked-with frozen)) (heal caster 1))");
+        Compiler.compile("(construct :solid (marked-with #key))");
+        Compiler.compile("(stance :hunt (all-of (kind hostile) (marked-with #prey)))");
+        assertEquals(Compiler.compile("(spell :mana 10 (heal (entities) 1))").profile().estimate(),
+                Compiler.compile("(spell :mana 10 (heal (entities :filter (marked-with #star)) 1))").profile().estimate(), 1e-6);
+        assertError("(blocks :filter (marked-with #star))", "方块筛选不能用 marked-with");
+    }
+
+    @Test
     void constructsTakeShapesAndFilters() {
         Node c = Compiler.compile("(construct :shape dome :radius 4 :solid (except (kind all) (kind not-caster)) :one-way)").body().getFirst();
         assertEquals(ConstructShape.DOME, c.kw.get("shape").value);
