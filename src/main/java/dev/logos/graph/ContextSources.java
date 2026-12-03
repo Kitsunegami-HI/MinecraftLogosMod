@@ -30,7 +30,7 @@ public final class ContextSources {
         VEIN_HEAD, VEIN_CONTACT, VEIN_STEP, VEIN_AIM,
         CONSTRUCT_POSITION, CONSTRUCT_CONTACT, CONSTRUCT_SELF, CONSTRUCT_NORMAL,
         CONSTRUCT_TARGET, PASS_POSITION, PASS_AIM, KILLED_TARGET, FORM_SELF, NO_FORM,
-        WRAP_SELF, WRAP_POSITION, WRAP_CONTACT, WRAP_AIM, UNKNOWN
+        WRAP_SELF, WRAP_POSITION, WRAP_CONTACT, WRAP_AIM, FILTER_CANDIDATE, NO_CANDIDATE, UNKNOWN
     }
 
     public record Binding(Meaning meaning, LogosNode source) {}
@@ -58,6 +58,7 @@ public final class ContextSources {
         put(scope, root, "target", Meaning.CAST_TARGET);
         put(scope, root, "self", Meaning.NO_SELF);
         put(scope, root, "form", Meaning.NO_FORM);
+        put(scope, root, "it", Meaning.NO_CANDIDATE);
         put(scope, root, "i", Meaning.ZERO_INDEX);
         put(scope, root, "up", Meaning.UP);
         put(scope, root, "down", Meaning.DOWN);
@@ -178,6 +179,11 @@ public final class ContextSources {
                 LogosNode node = LogosNode.of(pending.removeFirst());
                 if (node == null || !seen.add(node)) continue;
                 if (seen.size() > 4096) { incomplete = true; return; }
+                // A where asks its condition of each candidate: there it is that candidate, wherever the where is used.
+                if (context.equals("it") && node instanceof RuneNode r && r.word().equals("where")) {
+                    uses.add(new Use(node, new Binding(Meaning.FILTER_CANDIDATE, node), List.of()));
+                    continue;
+                }
                 if (node instanceof SpecialNodes.Remember || node instanceof RuneNode r && r.rune().returns == Type.ACTION) {
                     consumers.add(node);
                     continue;

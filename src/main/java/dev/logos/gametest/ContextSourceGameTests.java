@@ -26,7 +26,41 @@ final class ContextSourceGameTests {
         rememberedValue(h);
         inheritedBindings(h);
         branchOverrides(h);
+        candidate(h);
         h.succeed();
+    }
+
+    /** it is the candidate the where it feeds is asking, wherever that where goes; target in the condition keeps the outer meaning. */
+    private static void candidate(GameTestHelper h) {
+        SpellGraph g = new SpellGraph();
+        var root = add(g, new SpecialNodes.SpellRoot());
+        var each = add(g, new RuneNodes.Each());
+        var group = add(g, new RuneNodes.Entities());
+        var it = add(g, new SpecialNodes.It());
+        var target = add(g, new SpecialNodes.Target());
+        wire(g, each.in(RuneNode.IN), root.out(SpecialNodes.SpellRoot.START));
+        wire(g, each.in("targets"), group.out(RuneNode.OUT));
+        var asked = new RuneNodes.Has[2];
+        var wheres = new RuneNodes.Where[2];
+        for (int k = 0; k < 2; k++) {
+            var glow = add(g, new RuneNodes.Glow());
+            var picked = add(g, new RuneNodes.Entities());
+            wheres[k] = add(g, new RuneNodes.Where());
+            asked[k] = add(g, new RuneNodes.Has());
+            wire(g, glow.in(RuneNode.IN), each.out(RuneNode.BODY));
+            wire(g, glow.in("target"), picked.out(RuneNode.OUT));
+            wire(g, picked.in(RuneNode.kw("filter")), wheres[k].out(RuneNode.OUT));
+            wire(g, wheres[k].in("cond"), asked[k].out(RuneNode.OUT));
+        }
+        var candidate = ContextSources.analyze(g, wire(g, asked[0].in("entity"), it.out(RuneNode.OUT)));
+        h.assertTrue(candidate.uses().size() == 1 && candidate.uses().getFirst().consumer() == wheres[0], "it stops at the where it feeds");
+        h.assertTrue(meanings(candidate).equals(Set.of(Meaning.FILTER_CANDIDATE)), "it is the candidate the where asks");
+        var outer = ContextSources.analyze(g, wire(g, asked[1].in("entity"), target.out(RuneNode.OUT)));
+        h.assertTrue(meanings(outer).equals(Set.of(Meaning.EACH_TARGET)), "target in a where's condition is still the each's");
+        var stray = add(g, new RuneNodes.Glow());
+        wire(g, stray.in(RuneNode.IN), each.out(RuneNode.NEXT));
+        h.assertTrue(meanings(ContextSources.analyze(g, wire(g, stray.in("target"), it.out(RuneNode.OUT)))).equals(Set.of(Meaning.NO_CANDIDATE)),
+                "outside a where's condition there is no candidate");
     }
 
     private static void sharedUses(GameTestHelper h) {

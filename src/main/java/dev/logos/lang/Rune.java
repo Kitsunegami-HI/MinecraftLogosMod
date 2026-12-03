@@ -69,6 +69,8 @@ public final class Rune {
     public final Map<String, EventSpec> events = new LinkedHashMap<>();
     public boolean body;
     public boolean bodyBindsTarget;
+    /** Its arguments are asked once for each candidate, and {@code it} names the one being asked there ({@code where}). */
+    public boolean bindsCandidate;
     /**
      * What an action hands back besides acting: the body a form made (🜔) or the familiar summon called (○).
      * {@code (let $x (projectile …) …)} keeps it; on the node it is an extra output. Null for none.
@@ -161,6 +163,11 @@ public final class Rune {
     public Rune body(boolean bindsTarget) {
         this.body = true;
         this.bodyBindsTarget = bindsTarget;
+        return this;
+    }
+
+    public Rune candidate() {
+        this.bindsCandidate = true;
         return this;
     }
 

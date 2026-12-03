@@ -141,6 +141,27 @@ final class SelectionGameTests {
         });
     }
 
+    /** where asks its condition of each candidate, it naming that one, while target and here keep their outer meaning. */
+    static void where(GameTestHelper h) {
+        ServerPlayer p = caster(h);
+        var hurt = mob(h, EntityType.HUSK, 2.5, 4.5);
+        var hale = mob(h, EntityType.HUSK, 6.5, 4.5);
+        var far = mob(h, EntityType.HUSK, 4.5, 8.5);
+        hurt.setHealth(5);
+
+        cast(h, p, "(spell :mana 100 (each (enemies :radius 8 :filter (where (< (hp-ratio it) 0.5))) (mark target #low)))");
+        h.assertTrue(has(hurt, "#low") && !has(hale, "#low") && !has(far, "#low"), "only the wounded husk is below half health");
+
+        cast(h, p, "(spell :mana 100 (each (enemies :radius 8 :filter (where (> (distance (pos-of it) here) 3))) (mark target #far)))");
+        h.assertTrue(has(far, "#far") && !has(hurt, "#far") && !has(hale, "#far"), "here is still the caster's place, so only the far husk is past 3");
+
+        // Inside each, target is the wounded husk; the inner where keeps it, so everyone but it is taken.
+        cast(h, p, "(spell :mana 100 (each (enemies :radius 8 :filter (where (< (hp-ratio it) 0.5)))"
+                + " (each (enemies :radius 8 :filter (where (not (is it (among target))))) (mark target #other))))");
+        h.assertTrue(has(hale, "#other") && has(far, "#other") && !has(hurt, "#other"), "target in the condition should be the outer one");
+        h.succeed();
+    }
+
     /** (kind allies) takes the caster's pet and familiar and nobody else; familiars only the familiar; caster only the caster. */
     static void kindSides(GameTestHelper h) {
         ServerPlayer p = caster(h);

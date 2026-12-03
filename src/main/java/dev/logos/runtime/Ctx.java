@@ -32,6 +32,7 @@ public record Ctx(SpellInstance inst, ServerLevel level, Vec3 here, Vec3 aim, @N
             case "i" -> index;
             case "self" -> vars.get("self");
             case "form" -> vars.get("form");
+            case "it" -> vars.get("it");
             default -> null;
         };
     }
