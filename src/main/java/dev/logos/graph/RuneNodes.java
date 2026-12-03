@@ -133,6 +133,13 @@ public final class RuneNodes {
         }
     }
 
+    @NodeAttribute(name = "where", group = BINDING, graphTypes = SpellGraph.class)
+    public static class Where extends RuneNode {
+        public Where() {
+            super("where");
+        }
+    }
+
     @NodeAttribute(name = "pick", group = BINDING, graphTypes = SpellGraph.class)
     public static class Pick extends RuneNode {
         public Pick() {
@@ -1064,6 +1071,7 @@ public final class RuneNodes {
         BY_RUNE.put("marked", Marked::new);
         BY_RUNE.put("marked-with", MarkedWith::new);
         BY_RUNE.put("among", Among::new);
+        BY_RUNE.put("where", Where::new);
         BY_RUNE.put("pick", Pick::new);
         BY_RUNE.put("take", Take::new);
         BY_RUNE.put("pos-of", PosOf::new);

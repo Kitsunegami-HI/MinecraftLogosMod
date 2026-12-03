@@ -644,7 +644,7 @@ final class RuneEmblems {
                 ".#..#..#.",
                 "..#####..",
                 "....#...."}, "nearest", "enemies", "players", "nearest-player", "entities", "items", "hit-list", "marked",
-                "master", "foe", "familiar", "target", "pick", "take");
+                "master", "foe", "familiar", "target", "pick", "take", "it");
         // A surveyor's stake, for places.
         put(new String[]{
                 "....###..",
@@ -709,7 +709,7 @@ final class RuneEmblems {
                 "...#.#...",
                 "....#....",
                 "....#....",
-                "........."}, "kind", "any-of", "all-of", "except", "marked-with", "among");
+                "........."}, "kind", "any-of", "all-of", "except", "marked-with", "among", "where");
         // A compass rose, for bearings.
         put(new String[]{
                 "....#....",
