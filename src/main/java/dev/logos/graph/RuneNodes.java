@@ -126,6 +126,13 @@ public final class RuneNodes {
         }
     }
 
+    @NodeAttribute(name = "among", group = BINDING, graphTypes = SpellGraph.class)
+    public static class Among extends RuneNode {
+        public Among() {
+            super("among");
+        }
+    }
+
     @NodeAttribute(name = "pos_of", group = BINDING, graphTypes = SpellGraph.class)
     public static class PosOf extends RuneNode {
         public PosOf() {
@@ -1035,6 +1042,7 @@ public final class RuneNodes {
         BY_RUNE.put("hit-list", HitList::new);
         BY_RUNE.put("marked", Marked::new);
         BY_RUNE.put("marked-with", MarkedWith::new);
+        BY_RUNE.put("among", Among::new);
         BY_RUNE.put("pos-of", PosOf::new);
         BY_RUNE.put("above", Above::new);
         BY_RUNE.put("ahead", Ahead::new);

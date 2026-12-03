@@ -639,6 +639,17 @@ class CompilerTest {
     }
 
     @Test
+    void amongTurnsAGroupIntoAFilter() {
+        // A group or a single entity: (marked …) wired into a search's filter, or the target left out of the rest.
+        Node f = Compiler.compile("(glow (entities :filter (among (marked #star))) 1)").body().getFirst().arg(0).kw.get("filter");
+        assertEquals("among", f.rune.name);
+        Compiler.compile("(spell :trigger attack (damage (enemies :radius 3 :filter (except (kind all) (among target))) 2))");
+        Compiler.compile("(if (is caster (among (entities :radius 4))) (heal caster 1))");
+        assertError("(blocks :filter (among caster))", "方块筛选不能用 among");
+        assertError("(glow (entities :filter (among here)) 1)", "插槽形状不符");
+    }
+
+    @Test
     void kindsNameTheCasterAndItsSide() {
         for (String word : List.of("allies", "familiars", "caster")) {
             Node f = Compiler.compile("(glow (entities :filter (kind " + word + ")) 1)").body().getFirst().arg(0).kw.get("filter");

@@ -1,7 +1,10 @@
 package dev.logos.runtime;
 
 import java.util.List;
+import java.util.Set;
+import java.util.UUID;
 import java.util.function.BiPredicate;
+import java.util.stream.Collectors;
 
 import dev.logos.lang.Status;
 import dev.logos.lang.TargetKind;
@@ -95,6 +98,15 @@ public interface Filter {
     /** {@code (marked-with …)}: bearing a status or mark, at least {@code atLeast} of it as {@code stacks} counts; never a block. */
     static Filter markedWith(Status status, double atLeast) {
         return entitiesOnly((inst, e) -> atLeast <= 1 ? StatusData.has(e, status) : StatusData.stacks(e, status) >= atLeast);
+    }
+
+    /**
+     * {@code (among …)}: one of {@code group}, as it stood when the filter was made. Known by UUID, so a filter kept
+     * past its spell (a construct's solid, a familiar's hunt) holds no entity and still knows one that reloads.
+     */
+    static Filter among(List<? extends Entity> group) {
+        Set<UUID> ids = group.stream().map(Entity::getUUID).collect(Collectors.toUnmodifiableSet());
+        return entitiesOnly((inst, e) -> ids.contains(e.getUUID()));
     }
 
     /** A filter that admits the entities {@code test} takes, and no block. */
