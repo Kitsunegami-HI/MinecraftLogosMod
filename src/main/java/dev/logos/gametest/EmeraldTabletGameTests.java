@@ -4,8 +4,6 @@ import static dev.logos.gametest.AlchemyGameTests.MAIN;
 import static dev.logos.gametest.AlchemyGameTests.SIDE;
 import static dev.logos.gametest.AlchemyGameTests.count;
 
-import java.io.IOException;
-import java.io.Reader;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -13,11 +11,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.TreeMap;
+import java.util.TreeSet;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
-
-import com.google.gson.JsonParser;
 
 import dev.logos.LogosMod;
 import dev.logos.alchemy.AlchemyRecipe;
@@ -74,38 +70,24 @@ final class EmeraldTabletGameTests {
     private static final String FOLDER = "data/" + LogosMod.MODID + "/" + LogosMod.MODID + "/emerald_tablet";
     /** The longest lines craft one card after another for most of a minute. */
     static final int TICKS = 1200;
-    private static final Identifier RACK = Identifier.fromNamespaceAndPath(LogosMod.MODID, "apparatus_rack");
-    /** The apparatus racks each tablet's test needs, by test name. */
-    private static final Map<String, Integer> RACKS = new HashMap<>();
+    /** The tablets the mod ships, by id: one test each. */
+    private static final Set<String> SHIPPED = new TreeSet<>();
 
     private EmeraldTabletGameTests() {}
 
     /** Registers one test per tablet file the mod ships; returns their names. */
     static List<String> register(DeferredRegister<Consumer<GameTestHelper>> functions) {
-        Map<String, Integer> steps = new TreeMap<>();
         ModList.get().getModFileById(LogosMod.MODID).getFile().getContents().visitContent(FOLDER, (path, resource) -> {
-            if (!path.endsWith(".json")) return;
-            try (Reader in = resource.bufferedReader()) {
-                steps.put(path.substring(path.lastIndexOf('/') + 1, path.length() - ".json".length()),
-                        JsonParser.parseReader(in).getAsJsonObject().getAsJsonObject("line").getAsJsonArray("steps").size());
-            } catch (IOException e) {
-                throw new IllegalStateException("Could not read " + path, e);
-            }
+            if (path.endsWith(".json")) SHIPPED.add(path.substring(path.lastIndexOf('/') + 1, path.length() - ".json".length()));
         });
         List<String> names = new ArrayList<>();
-        steps.forEach((id, cards) -> {
+        for (String id : SHIPPED) {
             String name = "emerald_tablet_makes_" + id;
             ResourceKey<EmeraldTablet> key = ResourceKey.create(EmeraldTablet.REGISTRY, Identifier.fromNamespaceAndPath(LogosMod.MODID, id));
             functions.register(name, () -> h -> makes(h, key));
-            RACKS.put(name, ProductionLine.racksFor(cards));
             names.add(name);
-        });
+        }
         return names;
-    }
-
-    /** Whether test {@code name} can run here: a tablet that needs apparatus racks only where the game has them. */
-    static boolean runnable(String name) {
-        return RACKS.getOrDefault(name, 0) == 0 || BuiltInRegistries.BLOCK.containsKey(RACK);
     }
 
     private static void makes(GameTestHelper h, ResourceKey<EmeraldTablet> key) {
@@ -121,7 +103,7 @@ final class EmeraldTabletGameTests {
             for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) h.setBlock(MAIN.north().offset(x, -1, z), Blocks.IRON_BLOCK);
             h.setBlock(MAIN.north(), Blocks.BEACON);
         }
-        for (BlockPos half : List.of(MAIN, SIDE).subList(0, line.racks())) h.setBlock(half.above(), BuiltInRegistries.BLOCK.getValue(RACK));
+        for (BlockPos half : List.of(MAIN, SIDE).subList(0, line.racks())) h.setBlock(half.above(), LogosMod.APPARATUS_RACK.get());
 
         @SuppressWarnings("removal")
         ServerPlayer p = h.makeMockServerPlayerInLevel();
@@ -195,7 +177,7 @@ final class EmeraldTabletGameTests {
     static void startFromLowerTiers(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         List<EmeraldTablet> tablets = level.registryAccess().lookupOrThrow(EmeraldTablet.REGISTRY).listElements().map(Holder::value).toList();
-        h.assertTrue(tablets.size() == RACKS.size(), tablets.size() + " tablets loaded, " + RACKS.size() + " tested");
+        h.assertTrue(tablets.size() == SHIPPED.size(), tablets.size() + " tablets loaded, " + SHIPPED.size() + " tested");
         Set<Item> grown = grownInJars(level, h.absolutePos(MAIN));
         for (EmeraldTablet tablet : tablets) {
             ProductionLine line = tablet.line(level.registryAccess());

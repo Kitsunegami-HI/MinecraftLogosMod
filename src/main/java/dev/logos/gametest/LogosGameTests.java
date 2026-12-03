@@ -672,7 +672,6 @@ public final class LogosGameTests {
         // A tablet's line crafts card after card, so these may take longer than the others.
         Holder<TestEnvironmentDefinition<?>> tablets = event.registerEnvironment(id("emerald_tablets"), new TestEnvironmentDefinition.AllOf());
         for (String name : TABLET_TESTS) {
-            if (!EmeraldTabletGameTests.runnable(name)) continue;
             event.registerTest(id(name), new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, id(name)),
                     new TestData<>(tablets, Identifier.withDefaultNamespace("empty"), EmeraldTabletGameTests.TICKS, 0, true, Rotation.NONE, false, 1, 1, false, 16)));
         }

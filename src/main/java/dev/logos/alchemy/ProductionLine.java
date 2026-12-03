@@ -37,8 +37,6 @@ public record ProductionLine(List<Step> steps) {
      * apparatus rack over each half). A line of more could never be laid out.
      */
     public static final int MOST_STEPS = AlchemyTableBlockEntity.MOST_CARDS;
-    /** The cards each apparatus rack on a table makes room for. */
-    private static final int RACK_CARDS = 2;
 
     public static final Codec<ProductionLine> CODEC = RecordCodecBuilder.create(i -> i.group(
             Step.CODEC.listOf(1, MOST_STEPS).fieldOf("steps").forGetter(ProductionLine::steps)).apply(i, ProductionLine::new));
@@ -66,7 +64,7 @@ public record ProductionLine(List<Step> steps) {
 
     /** The apparatus racks a table needs to hold {@code cards} cards: it has room for four, and two more for each rack. */
     public static int racksFor(int cards) {
-        return Math.max(0, cards - AlchemyTableBlockEntity.MAX_CARDS + RACK_CARDS - 1) / RACK_CARDS;
+        return Math.max(0, cards - AlchemyTableBlockEntity.MAX_CARDS + AlchemyTableBlockEntity.RACK_CARDS - 1) / AlchemyTableBlockEntity.RACK_CARDS;
     }
 
     /**
