@@ -665,6 +665,17 @@ class CompilerTest {
     }
 
     @Test
+    void selectorsLookInsideAForm() {
+        // A field's or construct's own events hand it over as form; a kept body comes by its name.
+        Node e = Compiler.compile("(field :radius 4 (on-tick (damage-all (entities :in form :filter (kind not-caster)) 3)))")
+                .body().getFirst().events.get("on-tick").getFirst().arg(0);
+        assertEquals("form", e.kw.get("in").value);
+        Compiler.compile("(construct :shape dome :radius 4 (on-tick (damage-all (enemies :in form) 2)))");
+        Compiler.compile("(let $dome (construct :shape dome :radius 4) (each (entities :in $dome) (mark target #in)))");
+        assertError("(damage-all (enemies :in here) 2)", "插槽形状不符");
+    }
+
+    @Test
     void kindsNameTheCasterAndItsSide() {
         for (String word : List.of("allies", "familiars", "caster")) {
             Node f = Compiler.compile("(glow (entities :filter (kind " + word + ")) 1)").body().getFirst().arg(0).kw.get("filter");

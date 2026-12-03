@@ -9,8 +9,11 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
+import java.util.function.Predicate;
 
+import dev.logos.runtime.ConstructObj;
 import dev.logos.runtime.Ctx;
+import dev.logos.runtime.FieldObj;
 import dev.logos.runtime.Group;
 import dev.logos.runtime.Filter;
 import dev.logos.runtime.Place;
@@ -54,15 +57,15 @@ final class BindingRunes {
                             .stream().filter(e -> f.test(c.inst(), e)).toList();
                     return l.isEmpty() ? null : l.getFirst();
                 });
-        def("enemies", BINDING, ENTITIES).kw("at", POS, "here").kw("radius", NUM, "5").kw("filter", FILTER, null).flag("fresh")
-                .stab(1).doc("范围内所有敌人（生物；开启 :players 的术式也包括其他玩家）。:filter 按实体 id 或 #标签 筛选，如 #minecraft:undead。2 魔力")
+        def("enemies", BINDING, ENTITIES).kw("at", POS, "here").kw("radius", NUM, "5").kw("in", Type.FORM, null).kw("filter", FILTER, null).flag("fresh")
+                .stab(1).doc("范围内所有敌人（生物；开启 :players 的术式也包括其他玩家）。:filter 按实体 id 或 #标签 筛选，如 #minecraft:undead。"
+                        + ":in 接领域或炼成体时只选它里面的，范围和计价按它的大小。2 魔力")
                 .exec((n, c) -> {
                     if (!c.inst().spend(2, "enemies")) return List.of();
-                    Place at = place(kw(n, "at"), c);
+                    Search s = search(n, c);
                     Filter f = filter(kw(n, "filter"), c);
-                    double r = groupRadius(n, c);
-                    return new Group(r, Targeting.enemiesNear(c.inst(), at.level(), at.pos(), r, n.flags.contains("fresh"))
-                            .stream().filter(e -> f.test(c.inst(), e)).toList());
+                    return new Group(s.radius(), Targeting.enemiesNear(c.inst(), s.at().level(), s.at().pos(), s.radius(), n.flags.contains("fresh"))
+                            .stream().filter(e -> s.inside().test(e) && f.test(c.inst(), e)).toList());
                 });
         def("players", BINDING, ENTITIES).kw("at", POS, "here").kw("radius", NUM, "8")
                 .stab(1).doc("范围内的其他玩家（不含施法者）。只有在启式中开启 :players 的术式才能使用。1 魔力")
@@ -99,17 +102,17 @@ final class BindingRunes {
                 .doc("你的一只使魔：叫这个名字的（召唤时用 :name 起名），不写名字就是最后召唤的那只；没有则为空。免费")
                 .exec((n, c) -> c.inst().caster instanceof net.minecraft.world.entity.player.Player p
                         ? dev.logos.runtime.Familiars.latest(p, text(n.arg(0), c)) : null);
-        def("entities", BINDING, ENTITIES).kw("at", POS, "here").kw("radius", NUM, "6").kw("filter", FILTER, "(kind all)")
+        def("entities", BINDING, ENTITIES).kw("at", POS, "here").kw("radius", NUM, "6").kw("in", Type.FORM, null).kw("filter", FILTER, "(kind all)")
                 .stab(1).doc("范围内符合筛选的任意实体（含施法者），如 :filter (kind projectiles) 选出飞行中的箭矢。"
-                        + "其他玩家仍然需要 :players true。2 魔力")
+                        + ":in 接领域或炼成体时只选它里面的，范围和计价按它的大小。其他玩家仍然需要 :players true。2 魔力")
                 .exec((n, c) -> {
                     if (!c.inst().spend(2, "entities")) return List.of();
-                    Place at = place(kw(n, "at"), c);
+                    Search s = search(n, c);
                     Filter f = filter(kw(n, "filter"), c);
-                    double r = groupRadius(n, c);
-                    return new Group(r, Targeting.withCaster(c.inst(), Targeting.near(c.inst(), at.level(), at.pos(), r, false,
-                            e -> e.isAlive() && !e.isSpectator() && Targeting.mayAffect(c.inst(), e) && f.test(c.inst(), e)),
-                            at, r, e -> f.test(c.inst(), e)));
+                    Predicate<Entity> admits = e -> s.inside().test(e) && f.test(c.inst(), e);
+                    return new Group(s.radius(), Targeting.withCaster(c.inst(), Targeting.near(c.inst(), s.at().level(), s.at().pos(), s.radius(), false,
+                            e -> e.isAlive() && !e.isSpectator() && Targeting.mayAffect(c.inst(), e) && admits.test(e)),
+                            s.at(), s.radius(), admits));
                 });
         def("species", BINDING, KIND).p("entity", ENTITY)
                 .doc("族属：读取实体的生物注册 ID，输出种类。接入种类筛选后只匹配相同 ID 的实体，也支持其他模组的生物；不判断阵营。实体为空时不匹配任何对象。免费")
@@ -296,6 +299,21 @@ final class BindingRunes {
                     var r = c.level().getRandom();
                     return new Vec3(r.nextGaussian(), r.nextGaussian() * 0.5, r.nextGaussian()).normalize();
                 });
+    }
+
+    /** Where a group selector looks: within :radius of :at, or, given :in, inside that field or construct, priced by its size. */
+    private record Search(Place at, double radius, Predicate<Entity> inside) {}
+
+    private static Search search(Node n, Ctx c) {
+        if (kw(n, "in") == null) return new Search(place(kw(n, "at"), c), groupRadius(n, c), e -> true);
+        return switch (eval(kw(n, "in"), c)) {
+            // A field's ball is the search's own, measured as the field measures whoever enters it.
+            case FieldObj f -> new Search(new Place(f.level(), f.pos()), Group.clampRadius(f.radius()), e -> true);
+            case ConstructObj k -> new Search(new Place(k.level(), k.geometry().center), Group.clampRadius(k.geometry().reach()),
+                    e -> k.geometry().holds(e.getBoundingBox()));
+            // Any other form has no inside.
+            case null, default -> new Search(c.place(), 0, e -> false);
+        };
     }
 
     /** The ways pick and take choose, the first being the default. */
