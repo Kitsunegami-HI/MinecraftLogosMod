@@ -14,8 +14,9 @@ import net.minecraft.world.level.block.entity.BeaconBlockEntity;
 
 /**
  * The alchemical processes an alchemy table works, each with its alchemical sign. The first four are
- * worked by the table's own apparatus; calcination needs a blast furnace beside it, purification a
- * cauldron, and sublimation a lit beacon, whose beam carries the vapour up to the sky.
+ * worked by the table's own apparatus; calcination needs a blast furnace beside it (in which it burns
+ * whatever a furnace, blast furnace or smoker cooks), purification a cauldron, and sublimation a lit
+ * beacon, whose beam carries the vapour up to the sky.
  */
 public enum Process implements StringRepresentable {
     FERMENT("🝤"), DISSOLVE("🝡"), DISTILL("🝠"), SETTLE("🝟"), CALCINE("🜂"), PURIFY("🝣"), SUBLIME("🝞");
