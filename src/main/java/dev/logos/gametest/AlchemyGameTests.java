@@ -566,8 +566,10 @@ final class AlchemyGameTests {
     }
 
     /**
-     * An enchanted book holding only curses purifies into a plain book that stacks with others; one
-     * holding Mending as well stays an enchanted book of just Mending. Ten mana for each curse.
+     * Left with no enchantment, a thing loses its repair cost: an enchanted book holding only curses
+     * purifies into a plain book, and a carved pumpkin holding only a curse into a plain one, each
+     * stacking with fresh ones. A book holding Mending as well stays an enchanted book of just Mending,
+     * its repair cost kept. Ten mana for each curse.
      */
     static void purifyTurnsCursedBookPlain(GameTestHelper h) {
         AlchemyTableBlockEntity table = placeTable(h);
@@ -580,21 +582,28 @@ final class AlchemyGameTests {
         book.set(DataComponents.REPAIR_COST, 1);
         ItemStack mending = new ItemStack(Items.ENCHANTED_BOOK);
         mending.enchant(h.getLevel().registryAccess().getOrThrow(Enchantments.MENDING), 1);
+        mending.set(DataComponents.REPAIR_COST, 1);
         ItemStack cursedMending = mending.copy();
         cursedMending.enchant(h.getLevel().registryAccess().getOrThrow(Enchantments.BINDING_CURSE), 1);
+        ItemStack pumpkin = new ItemStack(Items.CARVED_PUMPKIN);
+        pumpkin.enchant(h.getLevel().registryAccess().getOrThrow(Enchantments.BINDING_CURSE), 1);
+        pumpkin.set(DataComponents.REPAIR_COST, 1);
         put(card.inputs(), book);
         put(card.inputs(), cursedMending);
-        put(card.inputs(), new ItemStack(LogosMod.PHILOSOPHERS_MERCURY.get(), 2));
+        put(card.inputs(), pumpkin);
+        put(card.inputs(), new ItemStack(LogosMod.PHILOSOPHERS_MERCURY.get(), 3));
         h.succeedWhen(() -> {
-            ItemStack plain = ItemStack.EMPTY, kept = ItemStack.EMPTY;
+            ItemStack plain = ItemStack.EMPTY, kept = ItemStack.EMPTY, carved = ItemStack.EMPTY;
             for (int i = 0; i < ProcessCard.SLOTS; i++) {
                 if (card.outputs().getResource(i).is(Items.BOOK)) plain = card.outputs().getResource(i).toStack();
                 if (card.outputs().getResource(i).is(Items.ENCHANTED_BOOK)) kept = card.outputs().getResource(i).toStack();
+                if (card.outputs().getResource(i).is(Items.CARVED_PUMPKIN)) carved = card.outputs().getResource(i).toStack();
             }
             h.assertTrue(ItemStack.isSameItemSameComponents(plain, new ItemStack(Items.BOOK)), "the cursed book came out as " + plain + " " + plain.getComponentsPatch());
             h.assertTrue(ItemStack.isSameItemSameComponents(kept, mending), "the book of Mending came out as " + kept + " " + kept.getComponentsPatch());
-            h.assertTrue(count(card.inputs(), Items.ENCHANTED_BOOK) == 0, "a cursed book is still in the card");
-            h.assertTrue(table.mana() == 20, "washing off three curses left " + table.mana() + " mana, not 20");
+            h.assertTrue(ItemStack.isSameItemSameComponents(carved, new ItemStack(Items.CARVED_PUMPKIN)), "the cursed pumpkin came out as " + carved + " " + carved.getComponentsPatch());
+            h.assertTrue(count(card.inputs(), Items.ENCHANTED_BOOK) == 0 && count(card.inputs(), Items.CARVED_PUMPKIN) == 0, "a cursed thing is still in the card");
+            h.assertTrue(table.mana() == 10, "washing off four curses left " + table.mana() + " mana, not 10");
         });
     }
 
