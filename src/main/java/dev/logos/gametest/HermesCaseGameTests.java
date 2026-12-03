@@ -1,6 +1,9 @@
 package dev.logos.gametest;
 
 import java.util.List;
+import java.util.function.IntSupplier;
+
+import com.lowdragmc.lowdraglib2.gui.factory.BlockUIMenuType;
 
 import dev.logos.LogosMod;
 import dev.logos.alchemy.Process;
@@ -12,26 +15,39 @@ import dev.logos.block.HermesCaseContents;
 import dev.logos.block.HermesCaseItem;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemStackTemplate;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.BundleContents;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.HopperBlockEntity;
+import net.minecraft.world.level.storage.loot.LootParams;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.transfer.ResourceHandler;
 import net.neoforged.neoforge.transfer.item.ItemResource;
+import net.neoforged.neoforge.transfer.item.ResourceHandlerSlot;
 import net.neoforged.neoforge.transfer.transaction.Transaction;
 
-/** In-world tests of the Hermes case: its compartments and general slots, keeping its contents, the case in hand, and the alchemy table beside it. */
+/**
+ * In-world tests of the Hermes case: its compartments and general slots, clicks on its screen, a hopper under it,
+ * keeping its contents (broken, blown up, destroyed as an item), the case in hand, and the alchemy table beside it.
+ */
 final class HermesCaseGameTests {
     private HermesCaseGameTests() {}
 
@@ -89,7 +105,20 @@ final class HermesCaseGameTests {
         h.succeed();
     }
 
-    /** Broken, the case drops itself with all it holds, counts beyond vanilla's included, and placed again it holds them still. */
+    /** A hopper under the case draws out what it holds, from the compartments too. */
+    static void feedsAHopper(GameTestHelper h) {
+        HermesCaseBlockEntity box = placeCase(h, AT);
+        h.setBlock(AT.below(), Blocks.HOPPER);
+        put(box.storage(), -1, LogosMod.SALTPETER.get(), 3);
+        h.succeedWhen(() -> h.assertTrue(count(box.storage(), LogosMod.SALTPETER.get()) == 0
+                && h.getBlockEntity(AT.below(), HopperBlockEntity.class).countItem(LogosMod.SALTPETER.get()) == 3, "the hopper has not drawn the saltpeter out"));
+    }
+
+    /**
+     * Broken, the case drops itself with all it holds, counts beyond vanilla's included, and placed again it holds them
+     * still. Its old slots then hold and take nothing: a screen left open on them (as one is when another case is set
+     * down in its place) cannot reach what went with the case.
+     */
     static void keepsContentsWhenBroken(GameTestHelper h) {
         for (int x = 0; x < 5; x++) for (int z = 0; z < 5; z++) h.setBlock(x, 1, z, Blocks.STONE);
         HermesCaseBlockEntity box = placeCase(h, AT);
@@ -97,6 +126,8 @@ final class HermesCaseGameTests {
         put(box.storage(), -1, Items.COBBLESTONE, 300);
         BlockPos pos = h.absolutePos(AT);
         h.getLevel().destroyBlock(pos, true);
+        h.assertTrue(count(box.storage(), LogosMod.SALTPETER.get()) == 0 && put(box.storage(), -1, Items.COBBLESTONE, 1) == 0,
+                "the broken case's slots still hold or take things");
         List<ItemEntity> drops = h.getLevel().getEntitiesOfClass(ItemEntity.class, new AABB(pos).inflate(3), e -> e.getItem().is(LogosMod.HERMES_CASE_ITEM.get()));
         h.assertTrue(drops.size() == 1, "the case dropped " + drops.size() + " cases");
         ItemStack dropped = drops.getFirst().getItem();
@@ -119,13 +150,100 @@ final class HermesCaseGameTests {
         h.succeed();
     }
 
+    /** Blown up, even by a creeper whose blast lets most drops decay, the case drops itself with what it holds, as a shulker box does. */
+    static void survivesExplosions(GameTestHelper h) {
+        HermesCaseBlockEntity box = placeCase(h, AT);
+        put(box.storage(), -1, LogosMod.SALTPETER.get(), 700);
+        // A blast this wide would let one drop in a thousand survive its decay.
+        LootParams.Builder blast = new LootParams.Builder(h.getLevel()).withParameter(LootContextParams.ORIGIN, Vec3.atCenterOf(h.absolutePos(AT)))
+                .withParameter(LootContextParams.TOOL, ItemStack.EMPTY).withParameter(LootContextParams.BLOCK_ENTITY, box)
+                .withParameter(LootContextParams.EXPLOSION_RADIUS, 1000f);
+        List<ItemStack> drops = h.getBlockState(AT).getDrops(blast);
+        h.assertTrue(drops.size() == 1 && box.contents().equals(drops.getFirst().get(LogosMod.CASE_CONTENTS.get())), "the blown-up case dropped " + drops);
+        h.succeed();
+    }
+
+    /** Destroyed as an item (in lava, say), the case spills what it held in ordinary stacks, no more and no less. */
+    static void spillsWhenDestroyed(GameTestHelper h) {
+        ItemStack held = new ItemStack(LogosMod.HERMES_CASE_ITEM.get());
+        held.set(LogosMod.CASE_CONTENTS.get(), HermesCaseContents.EMPTY
+                .with(compartment(LogosMod.SALTPETER.get()), ItemResource.of(LogosMod.SALTPETER.get()), 130)
+                .with(HermesCaseContents.firstGeneral(), ItemResource.of(Items.DIAMOND_SWORD), 3));
+        Vec3 at = h.absoluteVec(Vec3.atCenterOf(AT));
+        ItemEntity dropped = new ItemEntity(h.getLevel(), at.x, at.y, at.z, held);
+        h.getLevel().addFreshEntity(dropped);
+        dropped.hurtServer(h.getLevel(), h.getLevel().damageSources().lava(), 100);
+        h.assertTrue(dropped.isRemoved(), "the case did not burn");
+        List<ItemStack> spilled = h.getLevel().getEntitiesOfClass(ItemEntity.class, new AABB(h.absolutePos(AT)).inflate(2), ItemEntity::isAlive)
+                .stream().map(ItemEntity::getItem).toList();
+        h.assertTrue(spilled.stream().allMatch(s -> s.getCount() <= s.getMaxStackSize()), "it spilled oversized stacks: " + spilled);
+        int saltpeter = spilled.stream().filter(s -> s.is(LogosMod.SALTPETER.get())).mapToInt(ItemStack::getCount).sum();
+        int swords = spilled.stream().filter(s -> s.is(Items.DIAMOND_SWORD)).mapToInt(ItemStack::getCount).sum();
+        h.assertTrue(saltpeter == 130 && swords == 3, "it spilled " + saltpeter + " saltpeter of 130 and " + swords + " swords of 3");
+        h.succeed();
+    }
+
+    /** The case's screen as the server builds it for {@code p}, clicked here the way a client's clicks arrive. */
+    private static AbstractContainerMenu screen(GameTestHelper h, ServerPlayer p, BlockPos at) {
+        BlockPos pos = h.absolutePos(at);
+        AbstractContainerMenu menu = new BlockUIMenuType.BlockUIHolder(LogosMod.HERMES_CASE.get(), p, pos, h.getLevel().getBlockState(pos))
+                .createMenu(1, p.getInventory(), p);
+        p.containerMenu = menu;
+        return menu;
+    }
+
+    /** The screen's slot showing the case's slot {@code index}. */
+    private static int slotFor(AbstractContainerMenu menu, int index) {
+        for (Slot slot : menu.slots) if (slot instanceof ResourceHandlerSlot shown && shown.getSlotIndex() == index) return slot.index;
+        throw new IllegalArgumentException("no slot shows the case's slot " + index);
+    }
+
+    /**
+     * Clicked, a slot holding more than a hand can gives one stack at a time (picked up, or by a number key onto an
+     * empty hotbar slot), a drag splits a stack across slots, and nothing is made or lost. A bundle in a slot is neither
+     * emptied nor filled where it lies: the click would change only a copy of it.
+     */
+    static void clicksKeepCounts(GameTestHelper h) {
+        HermesCaseBlockEntity box = placeCase(h, AT);
+        @SuppressWarnings("removal")
+        ServerPlayer p = h.makeMockServerPlayerInLevel();
+        int g = HermesCaseContents.firstGeneral();
+        box.storage().set(g, ItemResource.of(Items.COBBLESTONE), 1024);
+        AbstractContainerMenu menu = screen(h, p, AT);
+        IntSupplier cobblestone = () -> count(box.storage(), Items.COBBLESTONE) + p.getInventory().countItem(Items.COBBLESTONE)
+                + (menu.getCarried().is(Items.COBBLESTONE) ? menu.getCarried().getCount() : 0);
+        menu.clicked(slotFor(menu, g), 0, ContainerInput.PICKUP, p);
+        h.assertTrue(menu.getCarried().getCount() == 64 && box.storage().getAmountAsInt(g) == 960, "a click took " + menu.getCarried().getCount());
+        menu.clicked(-999, AbstractContainerMenu.getQuickcraftMask(0, 0), ContainerInput.QUICK_CRAFT, p);
+        for (int i = 1; i <= 2; i++) menu.clicked(slotFor(menu, g + i), AbstractContainerMenu.getQuickcraftMask(1, 0), ContainerInput.QUICK_CRAFT, p);
+        menu.clicked(-999, AbstractContainerMenu.getQuickcraftMask(2, 0), ContainerInput.QUICK_CRAFT, p);
+        h.assertTrue(menu.getCarried().isEmpty() && box.storage().getAmountAsInt(g + 1) == 32 && box.storage().getAmountAsInt(g + 2) == 32,
+                "a drag over two slots left " + box.storage().getAmountAsInt(g + 1) + " and " + box.storage().getAmountAsInt(g + 2));
+        menu.clicked(slotFor(menu, g), 0, ContainerInput.SWAP, p);
+        h.assertTrue(p.getInventory().getItem(0).getCount() == 64 && box.storage().getAmountAsInt(g) == 896, "the number key took " + p.getInventory().getItem(0).getCount());
+        h.assertTrue(cobblestone.getAsInt() == 1024, "the clicks left " + cobblestone.getAsInt() + " cobblestone of 1024");
+
+        ItemStack bundle = new ItemStack(Items.BUNDLE);
+        bundle.set(DataComponents.BUNDLE_CONTENTS, new BundleContents(List.of(new ItemStackTemplate(Items.DIAMOND, 10))));
+        box.storage().set(g + 3, ItemResource.of(bundle), 1);
+        menu.clicked(slotFor(menu, g + 3), 1, ContainerInput.PICKUP, p);
+        h.assertTrue(menu.getCarried().isEmpty(), "a right-click took " + menu.getCarried() + " out of the bundle in the case");
+        menu.setCarried(new ItemStack(Items.EMERALD, 16));
+        menu.clicked(slotFor(menu, g + 3), 0, ContainerInput.PICKUP, p);
+        h.assertTrue(menu.getCarried().getCount() == 16, "a click put emeralds into the bundle in the case, where they were lost");
+        BundleContents kept = box.storage().getResource(g + 3).get(DataComponents.BUNDLE_CONTENTS);
+        h.assertTrue(kept != null && kept.itemCopyStream().mapToInt(ItemStack::getCount).sum() == 10, "the bundle in the case holds " + kept);
+        p.containerMenu = p.inventoryMenu;
+        h.succeed();
+    }
+
     /** Held, the case's slots write onto the very stack in hand; once the case leaves the hand, the handler holds and takes nothing. */
     static void heldWritesTheItem(GameTestHelper h) {
         @SuppressWarnings("removal")
         ServerPlayer p = h.makeMockServerPlayerInLevel();
         ItemStack held = new ItemStack(LogosMod.HERMES_CASE_ITEM.get());
         p.setItemInHand(InteractionHand.MAIN_HAND, held);
-        HermesCaseItem.Held box = HermesCaseItem.held(p, InteractionHand.MAIN_HAND);
+        HermesCaseItem.Held box = HermesCaseItem.held(p, p.getInventory().getSelectedSlot());
         int saltpeter = compartment(LogosMod.SALTPETER.get());
         h.assertTrue(put(box, saltpeter, LogosMod.SALTPETER.get(), 300) == 300, "the held case refused saltpeter");
         h.assertTrue(p.getMainHandItem() == held, "the stack in hand was replaced, which closes its open screen");

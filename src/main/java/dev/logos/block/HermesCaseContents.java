@@ -96,7 +96,7 @@ public record HermesCaseContents(Map<Item, ResourceStack<ItemResource>> compartm
         return slot < firstGeneral() ? resource.is(Roster.ITEMS.get(slot)) : resource.toStack().canFitInsideContainerItems();
     }
 
-    /** How much of {@code resource} fits in {@code slot}: sixteen of its stacks (for nothing in particular, sixteen of what lies there or of 64). */
+    /** How much of {@code resource} fits in {@code slot}: sixteen of its stacks (for nothing in particular, of the compartment's item, or of 64). */
     public static int capacity(int slot, ItemResource resource) {
         if (!resource.isEmpty()) return resource.getMaxStackSize() * STACKS;
         return (slot < firstGeneral() ? Roster.ITEMS.get(slot).getDefaultMaxStackSize() : Item.DEFAULT_MAX_STACK_SIZE) * STACKS;

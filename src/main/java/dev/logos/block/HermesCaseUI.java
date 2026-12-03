@@ -27,8 +27,6 @@ import dev.vfyjxf.taffy.style.FlexWrap;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
-import net.minecraft.world.InteractionHand;
-import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.Item;
@@ -63,8 +61,8 @@ public final class HermesCaseUI {
 
     static ModularUI held(HeldItemUIMenuType.HeldItemUIHolder holder) {
         Player player = holder.player;
-        int slot = holder.hand == InteractionHand.MAIN_HAND ? player.getInventory().getSelectedSlot() : Inventory.SLOT_OFFHAND;
-        return create(player, HermesCaseItem.held(player, holder.hand), slot);
+        int slot = HermesCaseItem.slotOf(player, holder.hand);
+        return create(player, HermesCaseItem.held(player, slot), slot);
     }
 
     /** The screen over {@code storage}, the inventory slot {@code locked} (if any) kept where it is. */
@@ -190,7 +188,10 @@ public final class HermesCaseUI {
     /**
      * A case slot as vanilla's clicks see it. It holds more than a hand can: a click takes at most one
      * stack, another thing is swapped in only while what lies here fits in a hand, and a number key
-     * swapping it into an empty hotbar slot leaves all but one stack behind.
+     * swapping it into an empty hotbar slot leaves all but one stack behind. A click sees a copy of what
+     * lies here, so a thing that does not stack may not change itself in place (a bundle filled or
+     * emptied in the slot): only the copy would change, and what went in or came out would be lost or
+     * doubled.
      */
     private static final class CaseSlot extends ResourceHandlerSlot {
         CaseSlot(HermesCaseContents.Slots storage, int index) {
@@ -200,6 +201,11 @@ public final class HermesCaseUI {
         @Override
         public ItemStack remove(int amount) {
             return super.remove(Math.min(amount, getItem().getMaxStackSize()));
+        }
+
+        @Override
+        public boolean allowModification(Player player) {
+            return getItem().isStackable() && super.allowModification(player);
         }
 
         @Override

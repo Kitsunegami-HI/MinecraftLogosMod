@@ -32,9 +32,10 @@ import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 /**
- * 赫尔墨斯之匣 set down: a case lying open, its lid standing at the back. Right-click opens it; broken, it
- * drops itself with everything it holds ({@link HermesCaseBlockEntity}). Beside an alchemy table, the
- * table takes designated materials from it and puts its products into it.
+ * 赫尔墨斯之匣 set down: a case lying open, its lid standing at the back. Right-click opens it; broken,
+ * even by an explosion (as a shulker box), it drops itself with everything it holds
+ * ({@link HermesCaseBlockEntity}). Beside an alchemy table, the table takes designated materials from it
+ * and puts its products into it.
  */
 public class HermesCaseBlock extends HorizontalDirectionalBlock implements EntityBlock, BlockUIMenuType.BlockUI {
     public static final MapCodec<HermesCaseBlock> CODEC = simpleCodec(HermesCaseBlock::new);

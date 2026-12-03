@@ -70,7 +70,7 @@ public class HermesCaseItem extends BlockItem implements HeldItemUIMenuType.Held
         return false;
     }
 
-    /** Burnt or lost in the void, it spills what it held, in ordinary stacks. */
+    /** Burnt, blown up or otherwise destroyed as an item, it spills what it held, in ordinary stacks. */
     @Override
     public void onDestroyed(ItemEntity entity) {
         HermesCaseContents contents = entity.getItem().remove(LogosMod.CASE_CONTENTS.get());
@@ -82,9 +82,14 @@ public class HermesCaseItem extends BlockItem implements HeldItemUIMenuType.Held
         builder.accept(Component.translatable("logos.hermes_case.use_hint").withStyle(ChatFormatting.DARK_GRAY));
     }
 
-    /** The case in {@code player}'s {@code hand}, as a handler over the same slots as a case set down. */
-    public static Held held(Player player, InteractionHand hand) {
-        return new Held(ItemAccess.forPlayerSlot(player, hand == InteractionHand.MAIN_HAND ? player.getInventory().getSelectedSlot() : Inventory.SLOT_OFFHAND));
+    /** The inventory slot behind {@code player}'s {@code hand}. */
+    static int slotOf(Player player, InteractionHand hand) {
+        return hand == InteractionHand.MAIN_HAND ? player.getInventory().getSelectedSlot() : Inventory.SLOT_OFFHAND;
+    }
+
+    /** The case in {@code player}'s inventory slot {@code slot}, as a handler over the same slots as a case set down. */
+    public static Held held(Player player, int slot) {
+        return new Held(ItemAccess.forPlayerSlot(player, slot));
     }
 
     /**

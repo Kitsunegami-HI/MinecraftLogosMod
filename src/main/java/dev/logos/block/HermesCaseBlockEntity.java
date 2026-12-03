@@ -9,6 +9,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import net.neoforged.neoforge.transfer.item.ItemResource;
+import net.neoforged.neoforge.transfer.resource.ResourceStack;
 import net.neoforged.neoforge.transfer.transaction.SnapshotJournal;
 import net.neoforged.neoforge.transfer.transaction.TransactionContext;
 
@@ -59,7 +60,11 @@ public class HermesCaseBlockEntity extends BlockEntity {
         contents = components.getOrDefault(LogosMod.CASE_CONTENTS.get(), HermesCaseContents.EMPTY);
     }
 
-    /** The contents as a transactional handler: a change is kept once its outermost transaction commits, and then saved. */
+    /**
+     * The contents as a transactional handler: a change is kept once its outermost transaction commits, and then saved.
+     * Once the case is broken its slots hold and take nothing, so a screen still open on them cannot reach what went
+     * with the case (another case set down in its place keeps that screen open).
+     */
     public final class Storage extends SnapshotJournal<HermesCaseContents> implements HermesCaseContents.Slots {
         private Storage() {}
 
@@ -68,14 +73,19 @@ public class HermesCaseBlockEntity extends BlockEntity {
             return HermesCaseContents.size();
         }
 
+        /** What lies in slot {@code index}, nothing once the case is broken. */
+        private ResourceStack<ItemResource> at(int index) {
+            return (isRemoved() ? HermesCaseContents.EMPTY : contents).get(index);
+        }
+
         @Override
         public ItemResource getResource(int index) {
-            return contents.get(index).resource();
+            return at(index).resource();
         }
 
         @Override
         public long getAmountAsLong(int index) {
-            return contents.get(index).amount();
+            return at(index).amount();
         }
 
         @Override
@@ -85,12 +95,12 @@ public class HermesCaseBlockEntity extends BlockEntity {
 
         @Override
         public boolean isValid(int index, ItemResource resource) {
-            return HermesCaseContents.isValid(index, resource);
+            return !isRemoved() && HermesCaseContents.isValid(index, resource);
         }
 
         @Override
         public int insert(int index, ItemResource resource, int amount, TransactionContext transaction) {
-            var held = contents.get(index);
+            var held = at(index);
             if (!held.resource().isEmpty() && !held.resource().equals(resource) || !isValid(index, resource)) return 0;
             int in = Math.min(amount, HermesCaseContents.capacity(index, resource) - held.amount());
             if (in <= 0) return 0;
@@ -106,7 +116,7 @@ public class HermesCaseBlockEntity extends BlockEntity {
 
         @Override
         public int extract(int index, ItemResource resource, int amount, TransactionContext transaction) {
-            var held = contents.get(index);
+            var held = at(index);
             int out = held.resource().equals(resource) ? Math.min(amount, held.amount()) : 0;
             if (out <= 0) return 0;
             updateSnapshots(transaction);
@@ -116,6 +126,7 @@ public class HermesCaseBlockEntity extends BlockEntity {
 
         @Override
         public void set(int index, ItemResource resource, int amount) {
+            if (isRemoved()) return;
             contents = contents.with(index, resource, amount);
             setChanged();
         }
