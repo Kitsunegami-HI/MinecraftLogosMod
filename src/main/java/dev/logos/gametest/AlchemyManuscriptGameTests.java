@@ -192,6 +192,21 @@ final class AlchemyManuscriptGameTests {
     }
 
     /**
+     * A table with an apparatus rack lays a line of six, the cards past the fourth going to the rack's places on the
+     * canvas; a line of more than the racks make room for is refused.
+     */
+    static void laysAsManyAsTheRacksHold(GameTestHelper h) {
+        AlchemyTableBlockEntity table = AlchemyGameTests.placeTable(h);
+        h.setBlock(AlchemyGameTests.SIDE.above(), LogosMod.APPARATUS_RACK.get());
+        Step unplaced = new Step(Process.SETTLE, Optional.empty(), Optional.empty(), List.of(), List.of(), List.of(), ProcessCard.KEEP);
+        h.assertFalse(table.lay(new ProductionLine(Collections.nCopies(7, unplaced))), "a line of seven was laid with one rack");
+        h.assertTrue(table.lay(new ProductionLine(Collections.nCopies(6, unplaced))) && table.cards().size() == 6, "a line of six was not laid with one rack");
+        ProcessCard sixth = table.cards().get(5);
+        h.assertTrue(sixth.x() == AlchemyTableUI.defaultX(5) && sixth.y() == AlchemyTableUI.defaultY(5), "the sixth card lies at " + sixth.x() + ", " + sixth.y());
+        h.succeed();
+    }
+
+    /**
      * A line survives JSON, the network and a saved manuscript unchanged; written by hand it needs only its processes, one to eight
      * of them; a card with more products and routes than a line holds (saved before routes were bounded) still writes one that saves.
      */

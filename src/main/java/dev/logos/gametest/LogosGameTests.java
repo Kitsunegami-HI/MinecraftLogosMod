@@ -64,7 +64,7 @@ public final class LogosGameTests {
             "alchemy_table_halves", "alchemy_table_automation", "alchemy_table_tank", "alchemy_table_mana", "alchemy_table_bottles", "alchemy_table_free_mana", "apparatus_racks_raise_the_card_cap", "apparatus_rack_refuses_a_seventh_card", "apparatus_rack_cards_past_the_cap_wait", "apparatus_rack_fits_the_table_below",
             "hermes_case_compartments_take_their_own", "hermes_case_general_takes_most_things", "hermes_case_clicks_keep_counts", "hermes_case_feeds_a_hopper", "hermes_case_keeps_contents_when_broken", "hermes_case_survives_explosions", "hermes_case_spills_when_destroyed", "hermes_case_held_writes_the_item", "hermes_case_sneaking_opens_instead_of_placing", "hermes_case_feeds_the_alchemy_table",
             "alchemy_manuscript_copies_the_line", "alchemy_manuscript_lays_a_line_that_crafts", "alchemy_manuscript_otherwise_changes_nothing",
-            "alchemy_manuscript_lay_puts_right_a_forged_line", "alchemy_manuscript_lays_unplaced_cards_by_default", "production_line_codec_round_trip", "alchemy_crafts_manuscript",
+            "alchemy_manuscript_lay_puts_right_a_forged_line", "alchemy_manuscript_lays_unplaced_cards_by_default", "alchemy_manuscript_lays_as_many_as_the_racks_hold", "production_line_codec_round_trip", "alchemy_crafts_manuscript",
             "edit_inscribe_checks_before_compiling", "edit_oversized_graph_refused", "edit_route_takes_only_made_products", "edit_packets_throttled", "edit_deep_spell_runs",
             "spell_modifier_element_power", "spell_modifier_resistance", "spell_modifier_fire_is_vanilla_fire", "spell_modifier_arcane_damage", "spell_modifier_creature_life_damage",
             "staff_fill_no_item_sync", "staff_fill_switching_staffs", "staff_fill_spends_only_its_own", "staff_fill_thrown", "staff_fill_moved_as_copy", "staff_fill_death", "staff_fill_logout", "staff_fill_saved_midway",
@@ -489,6 +489,7 @@ public final class LogosGameTests {
         FUNCTIONS.register("alchemy_manuscript_otherwise_changes_nothing", () -> AlchemyManuscriptGameTests::otherwiseChangesNothing);
         FUNCTIONS.register("alchemy_manuscript_lay_puts_right_a_forged_line", () -> AlchemyManuscriptGameTests::layPutsRightAForgedLine);
         FUNCTIONS.register("alchemy_manuscript_lays_unplaced_cards_by_default", () -> AlchemyManuscriptGameTests::laysUnplacedCardsByDefault);
+        FUNCTIONS.register("alchemy_manuscript_lays_as_many_as_the_racks_hold", () -> AlchemyManuscriptGameTests::laysAsManyAsTheRacksHold);
         FUNCTIONS.register("production_line_codec_round_trip", () -> AlchemyManuscriptGameTests::codecRoundTrip);
         FUNCTIONS.register("alchemy_crafts_manuscript", () -> AlchemyManuscriptGameTests::craftsManuscript);
         FUNCTIONS.register("caput_mortuum_rots_into_raven_head", () -> AlchemyGameTests::caputMortuumRotsIntoRavenHead);

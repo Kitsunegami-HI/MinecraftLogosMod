@@ -220,13 +220,13 @@ public class AlchemyTableBlockEntity extends BlockEntity implements GeoBlockEnti
     }
 
     /**
-     * Lays out {@code line}'s cards, empty, on a table that has none and room for them all; returns
+     * Lays out {@code line}'s cards, empty, on a table that has none and room for them all ({@link #cardCap}); returns
      * whether it did. Their blocks are not asked for: a card whose block is not beside the table waits,
      * saying so. A line comes from an item, whose data can be forged, so it is put right as it is laid.
      */
     public boolean lay(ProductionLine line) {
         int count = line.steps().size();
-        if (!cards.isEmpty() || count > MAX_CARDS) return false;
+        if (!cards.isEmpty() || count > cardCap()) return false;
         for (int i = 0; i < count; i++) {
             ProcessCard card = ProcessCard.of(fitted(line.steps().get(i), i, count));
             card.onChange(this::changed);

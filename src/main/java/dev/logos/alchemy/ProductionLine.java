@@ -6,6 +6,7 @@ import java.util.Optional;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 
+import dev.logos.block.AlchemyTableBlockEntity;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
@@ -25,10 +26,10 @@ import net.neoforged.neoforge.transfer.item.ItemResource;
  */
 public record ProductionLine(List<Step> steps) {
     /**
-     * The most steps a line has: the most cards a table can hold, four of its own and two more for each of
-     * the two apparatus racks that fit on it. A line of more could never be laid out.
+     * The most steps a line has: the most cards a table can hold ({@link AlchemyTableBlockEntity#MOST_CARDS}, with an
+     * apparatus rack over each half). A line of more could never be laid out.
      */
-    public static final int MOST_STEPS = 8;
+    public static final int MOST_STEPS = AlchemyTableBlockEntity.MOST_CARDS;
 
     public static final Codec<ProductionLine> CODEC = RecordCodecBuilder.create(i -> i.group(
             Step.CODEC.listOf(1, MOST_STEPS).fieldOf("steps").forGetter(ProductionLine::steps)).apply(i, ProductionLine::new));
