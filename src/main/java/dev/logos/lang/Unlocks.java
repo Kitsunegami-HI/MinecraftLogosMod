@@ -42,6 +42,23 @@ public final class Unlocks {
 
     private static @Nullable List<String> all;
     private static @Nullable Set<String> lockable;
+    /** Prefixes other mods lock their own keys under ({@link #lock}). */
+    private static final List<String> LOCKED = new java.util.concurrent.CopyOnWriteArrayList<>();
+
+    /**
+     * Locks every key starting with {@code prefix} (such as {@code iss:}) for another mod: words it says a call writes
+     * ({@link Rune.WordList#key}, {@link Rune#unlocks}) are learned before they are written, like a rune. They are not in
+     * {@link #all}, so no book, random source or command's {@code all} teaches them: the mod teaches them itself
+     * ({@code RuneKnowledge.learn}). Call it from the mod's constructor, on both sides.
+     *
+     * @param prefix lower case, ending in {@code :}, not one of Logos's own ({@code rune:}, {@code element:}, {@code motion:})
+     */
+    public static void lock(String prefix) {
+        if (!prefix.matches("[a-z0-9_]+:") || List.of("rune:", "element:", "motion:").contains(prefix)) {
+            throw new IllegalArgumentException("'" + prefix + "' is not a prefix another mod can lock");
+        }
+        if (!LOCKED.contains(prefix)) LOCKED.add(prefix);
+    }
 
     /** Every key a player can learn: the runes family by family, then the elements, then the motions. */
     public static synchronized List<String> all() {
@@ -69,7 +86,9 @@ public final class Unlocks {
     /** Whether {@code key} is one a player must learn (a word that is not locked is always known). */
     public static boolean lockable(String key) {
         all();
-        return lockable.contains(key);
+        if (lockable.contains(key)) return true;
+        for (String prefix : LOCKED) if (key.startsWith(prefix)) return true;
+        return false;
     }
 
     /**
@@ -112,7 +131,15 @@ public final class Unlocks {
                     Rune.Param p = r.params.isEmpty() ? null : r.params.get(Math.min(i, r.params.size() - 1));
                     walk(a, p != null && p.type() == Type.ACTION && a.kind == Node.Kind.CALL && a.rune.name.equals("do"), into);
                 }
-                for (var e : n.kw.entrySet()) if (!n.defaulted.contains(e.getKey())) walk(e.getValue(), false, into);
+                for (var e : n.kw.entrySet()) {
+                    if (n.defaulted.contains(e.getKey())) continue;
+                    walk(e.getValue(), false, into);
+                    // A word picked from another mod's list may be one to learn.
+                    Rune.Kw k = r.keywords.get(e.getKey());
+                    String key = k != null && k.words() != null && e.getValue().value instanceof String w ? k.words().key(w) : null;
+                    if (key != null) into.merge(key, 1, Integer::sum);
+                }
+                if (r.unlocks != null) for (String key : r.unlocks.apply(n)) into.merge(key, 1, Integer::sum);
                 for (Node b : n.body) walk(b, false, into);
                 for (List<Node> handler : n.events.values()) for (Node b : handler) walk(b, false, into);
             }

@@ -275,7 +275,8 @@ public final class GraphCompiler {
             }
             if (k.choice()) {
                 String word = n.option(RuneNode.choice(k.name()), String.class);
-                if (word != null && !word.equals(k.defaultSrc()) && k.choices().contains(word)) {
+                // A word another mod's list no longer holds is still written, for the compiler to name.
+                if (word != null && !word.isEmpty() && !word.equals(k.defaultSrc()) && (k.words() != null || k.choices().contains(word))) {
                     items.add(atom(n, ":" + k.name()));
                     items.add(atom(n, word));
                 }
