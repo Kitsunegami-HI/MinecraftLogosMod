@@ -3,6 +3,9 @@ package dev.logos.gametest;
 import dev.logos.alchemy.BuffPotions;
 import dev.logos.runtime.SpellModifiers;
 import java.util.List;
+import java.util.function.IntSupplier;
+
+import com.lowdragmc.lowdraglib2.gui.factory.BlockUIMenuType;
 
 import dev.logos.LogosMod;
 import dev.logos.alchemy.Process;
@@ -22,10 +25,15 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemStackTemplate;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.alchemy.PotionContents;
 import net.minecraft.world.item.alchemy.Potions;
+import net.minecraft.world.item.component.BundleContents;
 import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.item.crafting.SingleRecipeInput;
@@ -43,6 +51,8 @@ import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.transfer.ResourceHandler;
 import net.neoforged.neoforge.transfer.fluid.FluidResource;
 import net.neoforged.neoforge.transfer.item.ItemResource;
+import net.neoforged.neoforge.transfer.item.ItemStacksResourceHandler;
+import net.neoforged.neoforge.transfer.item.ResourceHandlerSlot;
 import net.neoforged.neoforge.transfer.transaction.Transaction;
 
 /** In-world tests for alchemy materials and how they plug into vanilla brewing and crafting. */
@@ -241,6 +251,61 @@ final class AlchemyGameTests {
             h.assertTrue(Math.abs(table.mana() - 50 * 0.8) < 0.01, "the table gathered " + table.mana() + " of 40");
             h.assertFalse(orb.isAlive(), "the gathered orb is still there");
         });
+    }
+
+    /**
+     * Clicked on the table's screen, a bundle of ten diamonds in the storage or in a card's inputs is neither emptied
+     * nor filled where it lies (the screen's slots hand out a copy of it, so a right-click would give the diamonds and
+     * keep them too, and a click with a stack would swallow the stack), and it can still be taken out whole.
+     */
+    static void tableSlotsKeepBundles(GameTestHelper h) {
+        AlchemyTableBlockEntity table = placeTable(h);
+        ProcessCard card = table.addCard(Process.FERMENT);
+        @SuppressWarnings("removal")
+        ServerPlayer p = h.makeMockServerPlayerInLevel();
+        MockClientChannels.knowChannelsOf(p, "ldlib2");
+        BlockPos pos = h.absolutePos(MAIN);
+        AbstractContainerMenu menu = new BlockUIMenuType.BlockUIHolder(LogosMod.ALCHEMY_TABLE.get(), p, pos, h.getLevel().getBlockState(pos))
+                .createMenu(1, p.getInventory(), p);
+        p.containerMenu = menu;
+        clickBundle(h, p, menu, table.items(), "the storage");
+        clickBundle(h, p, menu, card.inputs(), "a card's inputs");
+        p.containerMenu = p.inventoryMenu;
+        h.succeed();
+    }
+
+    private static void clickBundle(GameTestHelper h, ServerPlayer p, AbstractContainerMenu menu, ItemStacksResourceHandler handler, String where) {
+        ItemStack bundle = new ItemStack(Items.BUNDLE);
+        bundle.set(DataComponents.BUNDLE_CONTENTS, new BundleContents(List.of(new ItemStackTemplate(Items.DIAMOND, 10))));
+        handler.set(0, ItemResource.of(bundle), 1);
+        int slot = -1;
+        for (Slot s : menu.slots) if (s instanceof ResourceHandlerSlot shown && shown.getItem().is(Items.BUNDLE)) slot = s.index;
+        h.assertTrue(slot >= 0, "no slot of the screen shows the bundle in " + where);
+        IntSupplier diamonds = () -> diamonds(handler.getResource(0).toStack()) + diamonds(menu.getCarried()) + p.getInventory().countItem(Items.DIAMOND);
+
+        menu.clicked(slot, 1, ContainerInput.PICKUP, p);
+        h.assertTrue(menu.getCarried().isEmpty(), "a right-click took " + menu.getCarried() + " out of the bundle in " + where);
+        h.assertTrue(diamonds.getAsInt() == 10, "a right-click on the bundle in " + where + " left " + diamonds.getAsInt() + " diamonds of 10");
+
+        menu.setCarried(new ItemStack(Items.EMERALD, 16));
+        menu.clicked(slot, 0, ContainerInput.PICKUP, p);
+        h.assertTrue(menu.getCarried().is(Items.EMERALD) && menu.getCarried().getCount() == 16,
+                "a click with 16 emeralds on the bundle in " + where + " left " + menu.getCarried() + " in hand");
+        h.assertTrue(diamonds.getAsInt() == 10 && diamonds(handler.getResource(0).toStack()) == 10,
+                "a click with emeralds on the bundle in " + where + " left " + diamonds.getAsInt() + " diamonds of 10");
+
+        menu.setCarried(ItemStack.EMPTY);
+        menu.clicked(slot, 0, ContainerInput.PICKUP, p);
+        h.assertTrue(menu.getCarried().is(Items.BUNDLE) && diamonds(menu.getCarried()) == 10 && handler.getResource(0).isEmpty(),
+                "a click did not take the bundle out of " + where + " whole: " + menu.getCarried() + " in hand");
+        menu.setCarried(ItemStack.EMPTY);
+    }
+
+    /** Diamonds in {@code stack}: the stack itself, or what a bundle holds. */
+    private static int diamonds(ItemStack stack) {
+        if (stack.is(Items.DIAMOND)) return stack.getCount();
+        BundleContents held = stack.get(DataComponents.BUNDLE_CONTENTS);
+        return held == null ? 0 : held.itemCopyStream().filter(s -> s.is(Items.DIAMOND)).mapToInt(ItemStack::getCount).sum();
     }
 
     // ---- process cards ---------------------------------------------------------------------------

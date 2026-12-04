@@ -18,6 +18,7 @@ import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvents;
 import com.lowdragmc.lowdraglib2.gui.ui.style.StylesheetManager;
 
 import dev.logos.alchemy.GreatWork;
+import dev.logos.runtime.BundleSafeSlot;
 import dev.logos.ui.AlchemyArt;
 import dev.logos.ui.CountedSlot;
 import dev.vfyjxf.taffy.style.AlignContent;
@@ -32,7 +33,6 @@ import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ItemLike;
-import net.neoforged.neoforge.transfer.item.ResourceHandlerSlot;
 
 /**
  * The Hermes case's screen: the case lying open (see {@code ui.AlchemyArt.hermesCase}). On the lid, a
@@ -188,12 +188,10 @@ public final class HermesCaseUI {
     /**
      * A case slot as vanilla's clicks see it. It holds more than a hand can: a click takes at most one
      * stack, another thing is swapped in only while what lies here fits in a hand, and a number key
-     * swapping it into an empty hotbar slot leaves all but one stack behind. A click sees a copy of what
-     * lies here, so a thing that does not stack may not change itself in place (a bundle filled or
-     * emptied in the slot): only the copy would change, and what went in or came out would be lost or
-     * doubled.
+     * swapping it into an empty hotbar slot leaves all but one stack behind. A bundle is not filled or
+     * emptied where it lies ({@link BundleSafeSlot}).
      */
-    private static final class CaseSlot extends ResourceHandlerSlot {
+    private static final class CaseSlot extends BundleSafeSlot {
         CaseSlot(HermesCaseContents.Slots storage, int index) {
             super(storage, storage, index, 0, 0);
         }
@@ -201,11 +199,6 @@ public final class HermesCaseUI {
         @Override
         public ItemStack remove(int amount) {
             return super.remove(Math.min(amount, getItem().getMaxStackSize()));
-        }
-
-        @Override
-        public boolean allowModification(Player player) {
-            return getItem().isStackable() && super.allowModification(player);
         }
 
         @Override

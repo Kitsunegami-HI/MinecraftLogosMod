@@ -15,6 +15,7 @@ import com.lowdragmc.lowdraglib2.gui.ui.elements.ProgressBar;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.inventory.InventorySlots;
 import com.lowdragmc.lowdraglib2.gui.ui.style.StylesheetManager;
 
+import dev.logos.runtime.BundleSafeSlot;
 import dev.logos.runtime.ManaField;
 import dev.logos.runtime.ManaVessel;
 import dev.vfyjxf.taffy.style.AlignItems;
@@ -31,7 +32,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.transfer.item.ItemStacksResourceHandler;
-import net.neoforged.neoforge.transfer.item.ResourceHandlerSlot;
 
 /**
  * The screens of the mana spreader and the mana collector: a ledger page on the bench, as the alchemy
@@ -182,7 +182,7 @@ public final class ManaDeviceUI {
     static ItemSlot slot(ItemStacksResourceHandler handler, int index, String id) {
         ItemSlot slot = new ItemSlot();
         slot.setId(id);
-        slot.bind(new ResourceHandlerSlot(handler, handler::set, index, 0, 0));
+        slot.bind(new BundleSafeSlot(handler, handler::set, index, 0, 0));
         return slot;
     }
 
@@ -190,7 +190,7 @@ public final class ManaDeviceUI {
     static ItemSlot shownSlot(ItemStacksResourceHandler handler, String id) {
         ItemSlot slot = new ItemSlot();
         slot.setId(id);
-        slot.bind(new ResourceHandlerSlot(handler, handler::set, 0, 0, 0) {
+        slot.bind(new BundleSafeSlot(handler, handler::set, 0, 0, 0) {
             @Override
             public boolean mayPlace(net.minecraft.world.item.ItemStack stack) {
                 return false;
