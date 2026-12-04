@@ -11,6 +11,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 
 import dev.logos.lang.Element;
+import net.minecraft.client.renderer.OrderedSubmitNodeCollector;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
@@ -157,8 +158,7 @@ final class ArcaneLingeringVeinVisual extends CrystalVeinVisual {
         VfxParts.View view = VfxParts.View.of(camera);
         // All after the crystals, so the crystals hide what is behind them; in layers, as vanilla draws one order's custom
         // geometry in no set order: the ground's shade, its glow, then the runes and the rest over it, deep copies first.
-        SubmitNodeCollector shade = ArcaneRuneVeinVisual.layer(out, 1), ground = ArcaneRuneVeinVisual.layer(out, 2),
-                ink = ArcaneRuneVeinVisual.layer(out, 3), glow = ArcaneRuneVeinVisual.layer(out, 4);
+        OrderedSubmitNodeCollector shade = out.order(1), ground = out.order(2), ink = out.order(3), glow = out.order(4);
         Vec3 n = vein.normal();
         Vec3 a = Math.abs(n.y) < .9 ? new Vec3(0, 1, 0).cross(n).normalize() : new Vec3(1, 0, 0), b = n.cross(a);
         pose.pushPose();

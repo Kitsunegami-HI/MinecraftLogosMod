@@ -9,12 +9,14 @@ import dev.logos.client.VeinVisuals;
 import dev.logos.lang.Element;
 import dev.logos.runtime.Casting;
 import dev.logos.runtime.PlayerMagic;
+import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerPlayer;
 
 /**
  * The arcane vein (VEIN_VFX.md) through the whole {@link VeinTour}, and then more of its passing look, which the tour
- * shows only twice: the band of runes it leaves just after the head ran out, seen from above; a passing ring from above;
- * and a passing vein by night. Between them, a lingering vein just after it stopped on the wall, which the tour leaves out.
+ * shows only twice: the band of runes it leaves just after the head ran out, seen from above; a passing vein as the
+ * caster sees it, from behind; one climbing the wall; a passing ring from above; and a passing vein by night. Between
+ * them, a lingering vein just after it stopped on the wall, which the tour leaves out.
  */
 @LDLRegisterClient(name = "logos_arcane_vein", group = "logos", registry = UIScenario.REGISTRY,
         environment = RegistrationEnvironment.DEV_ONLY)
@@ -46,6 +48,23 @@ public class ArcaneVeinScenario extends VeinTour {
                 .waitUntil("its head ran out", ctx -> VeinVisuals.all().stream().anyMatch(v -> v.sinceEnd() >= 2));
         shot(s, "arcane_vein_pass_trail");
         s.waitUntil("the trail faded", ctx -> gone());
+
+        // As the caster sees it, from behind.
+        s.teleportPlayer(.5, 101, .5, 0, 25).ticks(2)
+                .server("a passing vein seen from behind", sc -> cast(sc.player(), vein(":range 12")))
+                .teleportPlayer(.5, 101, -2.5, 0, 14)
+                .waitUntil("its head is past half way", ctx -> VeinVisuals.all().stream().anyMatch(v -> v.pos().z > 7));
+        shot(s, "arcane_vein_pass_behind");
+        s.waitUntil("it faded behind", ctx -> gone());
+
+        // Climbing the wall.
+        s.teleportPlayer(.5, 101, .5, 0, 25).ticks(2)
+                .server("a passing climb", sc -> cast(sc.player(), vein(":climb :range 22")))
+                .teleportPlayer(7, 105, 9, 55, 15)
+                .waitUntil("it climbs the wall's face", ctx -> VeinVisuals.all().stream().anyMatch(v -> !v.ended()
+                        && v.face() == Direction.NORTH && v.pos().y > 103));
+        shot(s, "arcane_vein_pass_climb");
+        s.waitUntil("the passing climb faded", ctx -> gone());
 
         // A passing ring, from above.
         s.teleportPlayer(.5, 101, .5, 0, 25).ticks(2)
