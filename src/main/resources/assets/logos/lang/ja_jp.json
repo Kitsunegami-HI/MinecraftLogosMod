@@ -1649,6 +1649,7 @@
   "logos.editor.reach": "回復・守護・強化の対象範囲（すべて未選択時は自動推測）",
   "logos.editor.no_dividers": "計測済みのディバイダを所持していない：始点ブロックを右クリック後、目標ブロックを右クリックして計測する",
   "logos.editor.invalid": "✗ 術式が不成立：%s",
+  "logos.editor.unreadable": "✗ ページの術式を読み取れない：%s",
   "logos.wheel.voice_slot": "🗣 言霊詠唱",
   "logos.wheel.voice": "言霊詠唱",
   "logos.wheel.voice_how": "右クリック長押しで呪文を唱えて発動",

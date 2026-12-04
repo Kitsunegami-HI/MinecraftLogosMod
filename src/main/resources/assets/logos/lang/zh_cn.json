@@ -1649,6 +1649,7 @@
   "logos.editor.reach": "治疗、守护、强化的作用对象（都不勾时自动推测）",
   "logos.editor.no_dividers": "身上没有量好的两脚规：先右键起点方块，再右键目标方块",
   "logos.editor.invalid": "✗ 术式无法成立：%s",
+  "logos.editor.unreadable": "✗ 载页上的术式读不出来：%s",
   "logos.wheel.voice_slot": "🗣 言出法随",
   "logos.wheel.voice": "言出法随",
   "logos.wheel.voice_how": "按住右键，念出咒语即施放",

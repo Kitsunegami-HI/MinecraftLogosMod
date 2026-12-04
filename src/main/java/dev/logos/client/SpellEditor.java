@@ -45,6 +45,7 @@ import dev.logos.graph.GraphCompiler;
 import dev.logos.graph.ContextSources;
 import dev.logos.graph.SpecialNodes;
 import dev.logos.graph.LogosNode;
+import dev.logos.graph.PageDrawing;
 import dev.logos.graph.RuneNodes;
 import dev.logos.graph.Sealed;
 import dev.logos.item.DividersItem;
@@ -216,6 +217,8 @@ public final class SpellEditor {
 
     /** What the page said when opened: its words stay writable on it, learned or not (符文解锁). */
     private final @javax.annotation.Nullable dev.logos.lang.Spell before;
+    /** Why the page's source no longer compiles, while it opened as its text; the page holds that text until something is written over it. */
+    private @javax.annotation.Nullable String unreadable;
 
     private SpellEditor(BlockPos table, PageTier tier, @javax.annotation.Nullable SpellEmitterBlockEntity emitter, ItemStack page) {
         this.table = table;
@@ -241,7 +244,7 @@ public final class SpellEditor {
         PageTier tier = SpellPages.tier(page);
         SpellEditor e = new SpellEditor(table, tier == null ? PageTier.BASIC : tier, null, page);
         e.voice = page.get(LogosMod.VOICE.get());
-        e.load(initialGraph(page));
+        e.load(e.initialGraph(page));
         Minecraft.getInstance().setScreen(new ModularUIScreen(e.createUI(), Component.literal("Logos")));
     }
 
@@ -249,31 +252,51 @@ public final class SpellEditor {
     public static void openEmitter(BlockPos pos, SpellEmitterBlockEntity emitter) {
         PageTier tier = SpellPages.tier(emitter.page());
         SpellEditor e = new SpellEditor(pos, tier == null ? PageTier.BASIC : tier, emitter, emitter.page());
-        e.load(initialGraph(emitter.page()));
+        e.load(e.initialGraph(emitter.page()));
         Minecraft.getInstance().setScreen(new ModularUIScreen(e.createUI(), Component.translatable("block.logos.spell_emitter")));
     }
 
-    private static SpellGraph initialGraph(ItemStack wand) {
+    /**
+     * The page's drawing, or one rebuilt from its source ({@link PageDrawing}): a drawing that lost nodes gives way to
+     * the source, and a source that no longer compiles opens as its text with its error in the status, so nothing the
+     * page holds is written over unseen.
+     */
+    private SpellGraph initialGraph(ItemStack wand) {
+        SpellGraph drawn = null;
+        PageDrawing.Drawing drawing = PageDrawing.Drawing.NONE;
         CompoundTag tag = wand.get(LogosMod.SPELL_GRAPH.get());
         if (tag != null) {
             try {
                 SpellGraph g = new SpellGraph();
                 dev.logos.port.Persisted.deserialize(g.graphModel, TagValueInput.create(ProblemReporter.DISCARDING, Platform.getFrozenRegistry(), tag));
-                return g;
+                drawn = g;
+                drawing = PageDrawing.lossy(g, tag) ? PageDrawing.Drawing.LOSSY : PageDrawing.Drawing.WHOLE;
+                if (drawing == PageDrawing.Drawing.LOSSY) LogosMod.LOGGER.warn("Spell graph came back without some of its nodes (their classes are gone)");
             } catch (RuntimeException ex) {
                 LogosMod.LOGGER.warn("Could not restore spell graph, rebuilding from source", ex);
             }
         }
         String src = wand.get(LogosMod.SPELL_SOURCE.get());
+        dev.logos.lang.Spell spell = null;
+        String error = null;
         if (src != null) {
             try {
-                // The source's ;; notes come back as regions and sticky notes.
-                return GraphBuilder.build(Compiler.compile(src), SourceNotes.read(src));
-            } catch (LogosError ignored) {
-                // fall through to an empty graph
+                spell = Compiler.compile(src);
+            } catch (LogosError ex) {
+                error = ex.describe();
             }
         }
-        return GraphBuilder.empty();
+        PageDrawing.Source source = src == null ? PageDrawing.Source.NONE : spell != null ? PageDrawing.Source.COMPILES : PageDrawing.Source.BROKEN;
+        return switch (PageDrawing.open(drawing, source)) {
+            case DRAWING -> drawn;
+            // The source's ;; notes come back as regions and sticky notes.
+            case SOURCE -> GraphBuilder.build(spell, SourceNotes.read(src));
+            case TEXT -> {
+                unreadable = error;
+                yield GraphBuilder.text(src);
+            }
+            case BLANK -> GraphBuilder.empty();
+        };
     }
 
     private void load(SpellGraph g) {
@@ -581,6 +604,8 @@ public final class SpellEditor {
     private void refresh() {
         refreshSelection();
         GraphCompiler.Result r = graph.result();
+        // What the page itself holds comes first while it is not on the canvas as a spell.
+        String page = unreadable == null ? "" : I18n.get("logos.editor.unreadable", unreadable) + "\n\n";
         if (r.ok()) {
             var s = r.spell();
             StringBuilder sb = new StringBuilder(I18n.get("logos.editor.status.holds", s.name())).append('\n');
@@ -592,9 +617,9 @@ public final class SpellEditor {
             for (String note : s.notes()) sb.append("∴ ").append(note).append('\n');
             int sealed = unlearned(s);
             if (sealed > 0) sb.append("⚠ ").append(Component.translatable("logos.unlock.editor", sealed).getString()).append('\n');
-            status.setText(Component.literal(sb.toString().strip()));
+            status.setText(Component.literal(page + sb.toString().strip()));
         } else {
-            status.setText(Component.literal("✗ " + r.error()));
+            status.setText(Component.literal(page + "✗ " + r.error()));
         }
         String emitterInfo = emitter == null ? "" : emitterInfo(r.ok() ? r.spell() : null);
         String voiceLine = emitter == null && r.ok() ? "\n" + voiceLine(r.spell().name()) : "";
@@ -732,7 +757,15 @@ public final class SpellEditor {
         }
         PacketDistributor.sendToServer(new InscribePayload(table, r.source(), graphTag,
                 r.spell().name().equals(voice) ? voice : ""));
+        written();
+    }
+
+    /** The page now holds the canvas's spell: the seal is pressed, and an unreadable page's text is no longer what it holds. */
+    private void written() {
         seal.stamp();
+        if (unreadable == null) return;
+        unreadable = null;
+        refresh();
     }
 
     /** The page gets its invocation back (cast by hand) before it is written; the emitter keeps the trigger from its node. */
@@ -751,6 +784,6 @@ public final class SpellEditor {
         TagValueOutput out = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, Platform.getFrozenRegistry());
         dev.logos.port.Persisted.serialize(page.graphModel, out);
         PacketDistributor.sendToServer(new EmitterEditPayload(table, r.source(), out.buildResult(), node.mode(), node.interval(), fireOnSave));
-        seal.stamp();
+        written();
     }
 }

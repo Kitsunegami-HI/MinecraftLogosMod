@@ -44,6 +44,8 @@ public final class GraphBuilder {
     /** A sticky note's width inside a region, and the overview note's above the root; its type size. */
     private static final float NOTE_W = NODE_W - 2 * PAD, OVERVIEW_W = 420;
     private static final int NOTE_FONT = 11;
+    /** The largest a note holding a page's whole text is drawn; past this its text box scrolls. */
+    private static final float TEXT_MAX_W = 640, TEXT_MAX_H = 480;
 
     private final SpellGraph graph = new SpellGraph();
     private final Map<String, PortModel> vars = new HashMap<>();
@@ -62,6 +64,26 @@ public final class GraphBuilder {
     public static SpellGraph empty() {
         GraphBuilder b = new GraphBuilder(SourceNotes.NONE);
         b.create(new SpellRoot(), 0, 0);
+        return b.graph;
+    }
+
+    /**
+     * A fresh root with {@code text} beside it on a sticky note, exactly as written: how a page whose source no longer
+     * compiles opens, so its words stay in view. The note fits the text up to a size, past which it scrolls; its lines
+     * are not wrapped as {@link #wrap} would, since a break inside a comment or a string would change the source.
+     */
+    public static SpellGraph text(String text) {
+        GraphBuilder b = new GraphBuilder(SourceNotes.NONE);
+        b.create(new SpellRoot(), 0, 0);
+        float widest = 0;
+        for (String line : text.split("\n", -1)) {
+            float w = 0;
+            for (int i = 0; i < line.length(); i++) w += line.charAt(i) < 0x2E80 ? NOTE_FONT * 0.6f : NOTE_FONT;
+            widest = Math.max(widest, w);
+        }
+        // The widths as wrap() counts them, with the text box's margins.
+        float width = Math.clamp(widest / 0.92f + 24, OVERVIEW_W, TEXT_MAX_W);
+        b.sticky(text, NODE_W + GAP_X, 0, width, Math.min(noteHeight(text), TEXT_MAX_H));
         return b.graph;
     }
 
