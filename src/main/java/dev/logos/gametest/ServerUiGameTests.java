@@ -59,7 +59,7 @@ final class ServerUiGameTests {
         ServerPlayer p = player(h);
         int x = 2;
         for (Block block : new Block[] {LogosMod.COPY_TABLE.get(), LogosMod.CULTIVATION_JAR.get(), LogosMod.MANA_COLLECTOR.get(),
-                LogosMod.MANA_SPREADER.get(), LogosMod.MANA_STORAGE_TANK.get()}) {
+                LogosMod.MANA_SPREADER.get(), LogosMod.MANA_STORAGE_TANK.get(), LogosMod.HERMES_CASE.get()}) {
             BlockPos at = new BlockPos(x++, 2, 2);
             h.setBlock(at, block);
             assertBuilds(h, block.getDescriptionId(), () -> BlockUIMenuType.openUI(p, h.absolutePos(at)));
@@ -69,7 +69,7 @@ final class ServerUiGameTests {
 
     static void heldItems(GameTestHelper h) {
         ServerPlayer p = player(h);
-        for (ItemStack held : new ItemStack[] {new ItemStack(LogosMod.WAND.get()), new ItemStack(LogosMod.SPELL_CODEX.get())}) {
+        for (ItemStack held : new ItemStack[] {new ItemStack(LogosMod.WAND.get()), new ItemStack(LogosMod.SPELL_CODEX.get()), new ItemStack(LogosMod.HERMES_CASE_ITEM.get())}) {
             p.setItemInHand(InteractionHand.MAIN_HAND, held);
             assertBuilds(h, held.getItem().toString(), () -> HeldItemUIMenuType.openUI(p, InteractionHand.MAIN_HAND));
         }

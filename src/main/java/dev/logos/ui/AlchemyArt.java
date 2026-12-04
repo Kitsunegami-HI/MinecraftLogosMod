@@ -24,7 +24,8 @@ import dev.logos.alchemy.Process;
  * The alchemy table's screen drawn like the table itself: a walnut bench with brass fittings,
  * each process laid on it as its own apparatus (the fermenting crock, the brass basin, the
  * alembic over its burner, the settling tray), products piped between them and into the product
- * crate. Everything is laid in whole GUI pixels, planned once for a size and replayed. The screen
+ * crate. The Hermes case, the table's companion, is drawn here too, lying open in leather and brass.
+ * Everything is laid in whole GUI pixels, planned once for a size and replayed. The screen
  * is also built on the server, where these are only created, never drawn.
  */
 public final class AlchemyArt {
@@ -675,6 +676,144 @@ public final class AlchemyArt {
         DrawerHelperClient.drawSolidRect(context, fx, fy, 3, 8, BRASS_DARK);
         DrawerHelperClient.drawSolidRect(context, fx + (facing > 0 ? 0 : 1), fy + 1, 2, 6, BRASS);
         DrawerHelperClient.drawSolidRect(context, fx + 1, fy + 1, 1, 1, BRASS_LIT);
+    }
+
+    // ---- the Hermes case -------------------------------------------------------------------------
+
+    private static final int LEATHER = 0xFF5A321E, LEATHER_LIT = 0xFF74442A, LEATHER_DARK = 0xFF3A1F12, THREAD = 0xFFC9A56C;
+    private static final int VELVET = 0xFF5E1E26, VELVET_DEEP = 0xFF3C1117, VELVET_LIT = 0xFF73303A;
+
+    /**
+     * A Hermes case lying open: two leather halves side by side, {@code gap} apart across brass hinges,
+     * each stitched round its rim, capped with brass at its corners and lined with crimson velvet. The
+     * latches sit on the outer edges, and the handle stands out from the body's (the right half's).
+     */
+    public static IGuiTexture hermesCase(float gap) {
+        return cached((w, h) -> {
+            Manuscript.Plan p = new Manuscript.Plan(53);
+            float half = Math.round((w - gap) / 2);
+            caseHalf(p, 0, half, h);
+            caseHalf(p, w - half, half, h);
+            // The spine the halves fold on, creased down its middle.
+            p.rect(half, 3, gap, h - 6, OUTLINE);
+            p.rect(half, 4, gap, h - 8, LEATHER_DARK);
+            p.rect(half + Math.round(gap / 2), 4, 1, h - 8, OUTLINE);
+            for (float y : new float[]{Math.round(h / 4) - 6, Math.round(h * 3 / 4) - 6}) {
+                p.rect(half - 3, y, gap + 6, 12, BRASS_DARK);
+                p.rect(half - 2, y + 1, gap + 4, 10, BRASS);
+                p.rect(half - 2, y + 1, gap + 4, 1, BRASS_LIT);
+                for (float k = half + 1; k < half + gap; k += 3) p.rect(k, y + 1, 1, 10, BRASS_DARK);
+                p.rect(half - 1, y + 3, 1, 1, BRASS_DARK);
+                p.rect(half + gap, y + 3, 1, 1, BRASS_DARK);
+            }
+            for (float y : new float[]{Math.round(h / 4) - 5, Math.round(h * 3 / 4) - 5}) {
+                latch(p, -1, y);
+                latch(p, w - 5, y);
+            }
+            // The handle: a leather loop between two brass mounts, standing out from the body's outer edge.
+            float cy = Math.round(h / 2);
+            p.rect(w, cy - 17, 11, 6, OUTLINE);
+            p.rect(w, cy + 11, 11, 6, OUTLINE);
+            p.rect(w + 5, cy - 17, 6, 34, OUTLINE);
+            p.rect(w, cy - 16, 10, 4, LEATHER);
+            p.rect(w, cy + 12, 10, 4, LEATHER);
+            p.rect(w + 6, cy - 16, 4, 32, LEATHER);
+            p.rect(w, cy - 16, 10, 1, LEATHER_LIT);
+            p.rect(w + 6, cy - 12, 1, 24, LEATHER_LIT);
+            p.rect(w + 9, cy - 15, 1, 30, LEATHER_DARK);
+            for (float my : new float[]{cy - 17, cy + 12}) {
+                p.rect(w - 2, my, 6, 6, BRASS_DARK);
+                p.rect(w - 2, my, 5, 5, BRASS);
+                p.rect(w - 2, my, 5, 1, BRASS_LIT);
+                p.rect(w, my + 2, 1, 1, BRASS_DARK);
+            }
+            return p;
+        });
+    }
+
+    /** One half of the case: leather in a dark outline, lit on its top and left, grained, stitched, its velvet lining sunk inside. */
+    private static void caseHalf(Manuscript.Plan p, float x0, float w, float h) {
+        p.rect(x0, 0, w, h, OUTLINE);
+        p.rect(x0 + 1, 1, w - 2, h - 2, LEATHER);
+        p.rect(x0 + 1, 1, w - 2, 1, LEATHER_LIT);
+        p.rect(x0 + 1, 1, 1, h - 2, LEATHER_LIT);
+        p.rect(x0 + 1, h - 2, w - 2, 1, LEATHER_DARK);
+        p.rect(x0 + w - 2, 1, 1, h - 2, LEATHER_DARK);
+        for (int g = 0; g < w * h / 90; g++) p.rect(x0 + 2 + p.roll(g * 2 + (int) x0, (int) w - 4), 2 + p.roll(g * 2 + 1 + (int) x0, (int) h - 4), 1, 1, 0x40000000);
+        for (float x = x0 + 5; x < x0 + w - 5; x += 3) {
+            p.rect(x, 3, 2, 1, THREAD);
+            p.rect(x, h - 4, 2, 1, THREAD);
+        }
+        for (float y = 5; y < h - 5; y += 3) {
+            p.rect(x0 + 3, y, 1, 2, THREAD);
+            p.rect(x0 + w - 4, y, 1, 2, THREAD);
+        }
+        p.rect(x0 + 5, 5, w - 10, h - 10, OUTLINE);
+        p.rect(x0 + 6, 6, w - 12, h - 12, VELVET_DEEP);
+        p.rect(x0 + 7, 7, w - 13, h - 13, VELVET);
+        for (float y = 8; y < h - 7; y += 4) p.rect(x0 + 7, y, w - 13, 1, 0x18000000);
+        for (float[] c : new float[][]{{x0, 0, 1, 1}, {x0 + w, 0, -1, 1}, {x0, h, 1, -1}, {x0 + w, h, -1, -1}}) bracket(p, c[0], c[1], (int) c[2], (int) c[3]);
+    }
+
+    /** A brass latch over an outer edge, at ({@code x}, {@code y}). */
+    private static void latch(Manuscript.Plan p, float x, float y) {
+        p.rect(x, y, 6, 10, BRASS_DARK);
+        p.rect(x, y, 5, 9, BRASS);
+        p.rect(x, y, 5, 1, BRASS_LIT);
+        p.rect(x + 2, y + 3, 1, 3, BRASS_DARK);
+    }
+
+    /** One compartment of the case's specimen box: a velvet well between oak dividers. */
+    public static IGuiTexture compartment() {
+        return cached((w, h) -> {
+            Manuscript.Plan p = new Manuscript.Plan(59);
+            p.rect(0, 0, w, h, OAK_DARK);
+            p.rect(0, 0, w, 1, OAK);
+            p.rect(0, 0, 1, h, OAK);
+            p.rect(1, 1, w - 2, h - 2, VELVET_DEEP);
+            p.rect(2, 2, w - 3, h - 3, VELVET);
+            p.rect(2, h - 2, w - 3, 1, VELVET_LIT);
+            p.rect(w - 2, 2, 1, h - 3, VELVET_LIT);
+            return p;
+        });
+    }
+
+    /** A pocket sewn into the case's velvet, for a general slot. */
+    public static IGuiTexture pocket() {
+        return cached((w, h) -> {
+            Manuscript.Plan p = new Manuscript.Plan(61);
+            p.rect(0, 0, w, h, VELVET_DEEP);
+            p.rect(1, 1, w - 1, h - 1, VELVET_LIT);
+            p.rect(1, 1, w - 2, h - 2, VELVET);
+            p.rect(1, 1, w - 2, 1, 0x40000000);
+            return p;
+        });
+    }
+
+    /** A brass tag on the case's lid that turns to one of its pages; the page shown has its tag bright and raised. */
+    public static IGuiTexture tag(BooleanSupplier shown) {
+        GuiTexture raised = cached((w, h) -> tagPlan(w, h, true)), sunk = cached((w, h) -> tagPlan(w, h, false));
+        return (GuiTexture) (context, x, y, width, height) -> (shown.getAsBoolean() ? raised : sunk).draw(context, x, y, width, height);
+    }
+
+    private static Manuscript.Plan tagPlan(float w, float h, boolean raised) {
+        Manuscript.Plan p = new Manuscript.Plan(67);
+        float top = raised ? 0 : 2;
+        p.rect(1, top, w - 2, h - top, BRASS_DARK);
+        p.rect(0, top + 1, w, h - top - 1, BRASS_DARK);
+        p.rect(1, top + 1, w - 2, h - top - 1, raised ? BRASS : 0xFF8E6420);
+        p.rect(1, top + 1, w - 2, 1, raised ? BRASS_LIT : BRASS);
+        p.rect(1, top + 1, 1, h - top - 2, raised ? BRASS_LIT : BRASS);
+        return p;
+    }
+
+    /** A plain brass plate, for a name engraved in dark ink. */
+    public static IGuiTexture nameplate() {
+        return cached((w, h) -> {
+            Manuscript.Plan p = new Manuscript.Plan(71);
+            brassPlate(p, 0, 0, w, h);
+            return p;
+        });
     }
 
     // ---- controls shared with the spell workbench ------------------------------------------------

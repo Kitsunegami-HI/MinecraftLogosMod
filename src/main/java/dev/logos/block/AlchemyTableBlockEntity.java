@@ -57,6 +57,8 @@ import dev.logos.port.TransactionContext;
  * take from the product area; the tank is open both ways. The pool fills from mana fuel, from free
  * mana that drifts onto the table, and from a wand's holder. A 魔匣 in the fuel slot is opened and
  * gives what the pool lacks ({@link OpenedCasket}); its empty casket comes out among the products.
+ * A Hermes case beside the table serves as more storage: cards take what they designate from it,
+ * and whatever lands among the products goes on into it.
  */
 public class AlchemyTableBlockEntity extends BlockEntity implements GeoBlockEntity, ManaVessel, dev.logos.port.RemovalSideEffects {
     public static final int RAW_SLOTS = 18, PRODUCT_SLOTS = 9, SLOTS = RAW_SLOTS + PRODUCT_SLOTS;
@@ -107,6 +109,8 @@ public class AlchemyTableBlockEntity extends BlockEntity implements GeoBlockEnti
     private final AnimatableInstanceCache geoCache = GeckoLibUtil.createInstanceCache(this);
     /** The process cards laid on the table, in order; routes name a card by its place here. */
     private final List<ProcessCard> cards = new ArrayList<>();
+    /** The Hermes cases touching either half, found again every tick on the server: products go on into them, and cards take from them. */
+    private List<ResourceHandler<ItemResource>> cases = List.of();
 
     private double mana;
     private boolean enabled = true;
@@ -146,6 +150,26 @@ public class AlchemyTableBlockEntity extends BlockEntity implements GeoBlockEnti
 
     public ResourceHandler<ItemResource> productArea() {
         return productArea;
+    }
+
+    /** Where cards find the items they designate: the table's own storage, then the Hermes cases beside it. */
+    public List<ResourceHandler<ItemResource>> stores() {
+        if (cases.isEmpty()) return List.of(items);
+        List<ResourceHandler<ItemResource>> stores = new ArrayList<>(cases);
+        stores.addFirst(items);
+        return stores;
+    }
+
+    /** Each kind of thing the Hermes cases beside the table hold, for the screen's designation list; known on the server. */
+    public List<ItemResource> caseStock() {
+        List<ItemResource> stock = new ArrayList<>();
+        for (ResourceHandler<ItemResource> box : cases) {
+            for (int i = 0; i < box.size(); i++) {
+                ItemResource r = box.getResource(i);
+                if (!r.isEmpty() && !stock.contains(r)) stock.add(r);
+            }
+        }
+        return stock;
     }
 
     public List<ProcessCard> cards() {
@@ -231,6 +255,7 @@ public class AlchemyTableBlockEntity extends BlockEntity implements GeoBlockEnti
 
     /** Every tick on the server: burn fuel that fits, work the process cards, take in free mana on the table, and tell clients what changed. */
     public static void serverTick(Level level, BlockPos pos, BlockState state, AlchemyTableBlockEntity table) {
+        table.cases = table.adjacentCases();
         table.casket.work(table.fuel, MAX_MANA - table.mana, table::receiveMana, table::putProduct);
         ItemStack f = table.fuel.getResource(0).toStack(table.fuel.getAmountAsInt(0));
         int value = fuelValue(f);
@@ -255,6 +280,7 @@ public class AlchemyTableBlockEntity extends BlockEntity implements GeoBlockEnti
             table.working = working;
             table.dirty = true;
         }
+        table.unloadProducts();
         if (level.getGameTime() % 10 == 0 && table.mana < MAX_MANA) {
             for (FreeManaEntity orb : level.getEntitiesOfClass(FreeManaEntity.class, table.reach())) {
                 orb.drainInto(table, FREE_MANA_EFFICIENCY);
@@ -263,6 +289,20 @@ public class AlchemyTableBlockEntity extends BlockEntity implements GeoBlockEnti
         if (table.dirty && level.getGameTime() % SYNC_INTERVAL == 0) {
             table.dirty = false;
             level.sendBlockUpdated(pos, state, state, 3);
+        }
+    }
+
+    /** What has landed in the product area goes on into the Hermes cases beside the table, as much as they take. */
+    private void unloadProducts() {
+        if (cases.isEmpty()) return;
+        for (int i = RAW_SLOTS; i < SLOTS; i++) {
+            ItemResource product = items.getResource(i);
+            if (product.isEmpty()) continue;
+            try (Transaction tx = Transaction.openRoot()) {
+                int amount = items.getAmountAsInt(i), moved = 0;
+                for (ResourceHandler<ItemResource> box : cases) if (moved < amount) moved += box.insert(product, amount - moved, tx);
+                if (moved > 0 && items.extract(i, product, moved, tx) == moved) tx.commit();
+            }
         }
     }
 
@@ -304,6 +344,17 @@ public class AlchemyTableBlockEntity extends BlockEntity implements GeoBlockEnti
             }
         }
         return false;
+    }
+
+    /** The storage of each Hermes case touching either half. */
+    private List<ResourceHandler<ItemResource>> adjacentCases() {
+        List<ResourceHandler<ItemResource>> found = new ArrayList<>();
+        for (BlockPos half : List.of(worldPosition, AlchemyTableBlock.otherHalf(worldPosition, getBlockState()))) {
+            for (Direction d : Direction.values()) {
+                if (level.getBlockEntity(half.relative(d)) instanceof HermesCaseBlockEntity box && !found.contains(box.storage())) found.add(box.storage());
+            }
+        }
+        return found;
     }
 
     /** Both halves of the table and a little above them. */

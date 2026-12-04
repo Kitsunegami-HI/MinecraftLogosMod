@@ -80,6 +80,9 @@ public class LogosMod {
     /** Fire or mana along an item's surface, seen wherever the item is drawn (FORM_VFX.md). */
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<dev.logos.runtime.SurfaceAura>> SURFACE_AURA = COMPONENTS.registerComponentType("surface_aura",
             b -> b.persistent(dev.logos.runtime.SurfaceAura.CODEC).networkSynchronized(dev.logos.runtime.SurfaceAura.STREAM_CODEC));
+    /** What a Hermes case holds, carried by the item; it changes while the case is open in hand, which is not lowered and raised again for it. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<dev.logos.block.HermesCaseContents>> CASE_CONTENTS = COMPONENTS.registerComponentType("case_contents",
+            b -> b.persistent(dev.logos.block.HermesCaseContents.CODEC).networkSynchronized(dev.logos.block.HermesCaseContents.STREAM_CODEC));
 
     public static final dev.logos.port.BlockRegister BLOCKS = new dev.logos.port.BlockRegister(MODID);
     public static final DeferredRegister<net.minecraft.world.level.block.entity.BlockEntityType<?>> BLOCK_ENTITIES =
@@ -570,6 +573,16 @@ public class LogosMod {
     public static final Supplier<net.minecraft.world.level.block.entity.BlockEntityType<dev.logos.block.AlchemyTableBlockEntity>> ALCHEMY_TABLE_BE =
             BLOCK_ENTITIES.register("alchemy_table", () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder.of(
                     dev.logos.block.AlchemyTableBlockEntity::new, ALCHEMY_TABLE.get()).build(null));
+    /** 赫尔墨斯之匣: a carrying case with a compartment for every alchemy item and a large chest's worth besides, each slot sixteen stacks deep. */
+    public static final net.neoforged.neoforge.registries.DeferredBlock<dev.logos.block.HermesCaseBlock> HERMES_CASE = BLOCKS.registerBlock(
+            "hermes_case", dev.logos.block.HermesCaseBlock::new,
+            p -> p.mapColor(net.minecraft.world.level.material.MapColor.COLOR_BROWN).strength(2f).noOcclusion()
+                    .sound(net.minecraft.world.level.block.SoundType.WOOD));
+    public static final DeferredItem<dev.logos.block.HermesCaseItem> HERMES_CASE_ITEM = ITEMS.registerItem("hermes_case",
+            p -> new dev.logos.block.HermesCaseItem(HERMES_CASE.get(), p), p -> p.stacksTo(1).fireResistant());
+    public static final Supplier<net.minecraft.world.level.block.entity.BlockEntityType<dev.logos.block.HermesCaseBlockEntity>> HERMES_CASE_BE =
+            BLOCK_ENTITIES.register("hermes_case", () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder.of(
+                    dev.logos.block.HermesCaseBlockEntity::new, HERMES_CASE.get()).build(null));
 
     // Mana in the air (dev.logos.runtime.ManaField): spreaders pour it out, collectors take it in and pass it on.
     /** 魔力散布器: burns mana fuel into the air of its chunk. */
@@ -765,71 +778,14 @@ public class LogosMod {
             .displayItems((params, out) -> {
                 for (var e : dev.logos.lang.Examples.ALL.values()) out.accept(dev.logos.item.SpellPages.fitting(e));
             }).build());
-    /** 伟大功业: the alchemy table, its materials and products, the dividers and the anchor nail. */
+    /** 伟大功业: the alchemy table, its materials and products, the dividers and the anchor nail, as {@link dev.logos.alchemy.GreatWork} lists them. */
     public static final DeferredHolder<net.minecraft.world.item.CreativeModeTab, net.minecraft.world.item.CreativeModeTab> OPUS_TAB = TABS.register("logos_opus",
             () -> net.minecraft.world.item.CreativeModeTab.builder()
             .title(Component.translatable("itemGroup.logos_opus"))
             .icon(() -> new ItemStack(PHILOSOPHERS_MERCURY.get()))
             .withTabsBefore(EXAMPLES_TAB.getKey())
             .displayItems((params, out) -> {
-                out.accept(ALCHEMY_TABLE_ITEM.get());
-                out.accept(DIVIDERS_ITEM.get());
-                out.accept(ANCHOR_NAIL.get());
-                out.accept(COLOSSUS_HEART.get());
-                out.accept(DISORDER_CRYSTAL.get());
-                out.accept(MAINTENANCE_KIT.get());
-                out.accept(TAINTED_MANA_SHARD.get());
-                out.accept(MANA_SHARD.get());
-                out.accept(MANA_CRYSTAL.get());
-                out.accept(MANA_GEMSTONE.get());
-                for (var empty : List.of(EMPTY_COPPER_CASKET, EMPTY_IRON_CASKET, EMPTY_GOLD_CASKET, EMPTY_NETHERITE_CASKET)) out.accept(empty.get());
-                for (var casket : MANA_CASKETS) out.accept(casket.get());
-                out.accept(STARTER_CULTURE.get());
-                out.accept(RAW_MASH.get());
-                out.accept(FOUL_BRINE.get());
-                out.accept(NITER_MOTHER_LIQUOR.get());
-                out.accept(SULFUR_POWDER.get());
-                out.accept(SALTPETER.get());
-                out.accept(ADHESIVE.get());
-                out.accept(ECHO_TINCTURE.get());
-                out.accept(MERCURY_BOTTLE.get());
-                out.accept(PHILOSOPHERS_MERCURY.get());
-                out.accept(REBIS.get());
-                out.accept(RAVEN_HEAD.get());
-                out.accept(VITAL_MASH.get());
-                out.accept(TINCTURE_OF_LIFE.get());
-                out.accept(CAPUT_MORTUUM.get());
-                out.accept(CAPUT_MORTUUM_BLOCK_ITEM.get());
-                out.accept(SOUL_HUMUS_ITEM.get());
-                out.accept(CULTIVATION_JAR_ITEM.get());
-                out.accept(GERMINAL_ESSENCE.get());
-                out.accept(NITER_SPROUT.get());
-                for (JarMetal metal : JarMetal.values()) out.accept(metal.embryo.get());
-                for (JarMetal metal : JarMetal.values()) out.accept(metal.seed.get());
-                for (JarMetal metal : JarMetal.values()) out.accept(metal.pod.get());
-                for (var ingot : List.of(LIVING_COPPER_INGOT, LIVING_IRON_INGOT, LIVING_GOLD_INGOT, LIVING_NETHERITE_INGOT)) out.accept(ingot.get());
-                out.accept(MANDRAKE_SEED.get());
-                out.accept(MANDRAKE_ROOT.get());
-                out.accept(MERCURY_SPORE.get());
-                out.accept(MERCURY_MUSHROOM.get());
-                out.accept(STARLIGHT_MOSS_SPORE.get());
-                out.accept(STARLIGHT_MOSS.get());
-                for (JarHerb herb : JarHerb.values()) {
-                    out.accept(herb.seed.get());
-                    out.accept(herb.plant.get());
-                    if (herb.harvest != herb.plant) out.accept(herb.harvest.get());
-                }
-                out.accept(CHALK.get());
-                out.accept(SOLAR_AMALGAM.get());
-                out.accept(SOLAR_BLOSSOM.get());
-                out.accept(INCANDESCENT_WHITE_STONE.get());
-                out.accept(FIRMAMENT_LIQUID.get());
-                out.accept(FIRMAMENT_STONE.get());
-                out.accept(REDDENING_STONE.get());
-                out.accept(RED_LION.get());
-                out.accept(AETHER.get());
-                out.accept(QUINTESSENCE.get());
-                out.accept(PHILOSOPHERS_STONE.get());
+                for (var section : dev.logos.alchemy.GreatWork.SECTIONS) section.items().forEach(out::accept);
             }).build());
     /** 刷怪蛋: the colossus, the mana leech and the five lifeform levels. */
     public static final DeferredHolder<net.minecraft.world.item.CreativeModeTab, net.minecraft.world.item.CreativeModeTab> SPAWN_EGGS_TAB = TABS.register("logos_spawn_eggs",
@@ -985,6 +941,9 @@ public class LogosMod {
             // A jar takes seeds and media from hoppers and pipes, and gives up its harvests.
             e.registerBlock(dev.logos.port.Capabilities.Item.BLOCK, (level, pos, state, be, side) ->
                     be instanceof dev.logos.block.CultivationJarBlockEntity jar ? jar.automation() : null, CULTIVATION_JAR.get());
+            // A Hermes case takes anything into its compartments and general slots, and gives up anything.
+            e.registerBlock(dev.logos.port.Capabilities.Item.BLOCK, (level, pos, state, be, side) ->
+                    be instanceof dev.logos.block.HermesCaseBlockEntity box ? box.storage() : null, HERMES_CASE.get());
             e.registerBlock(dev.logos.port.Capabilities.Fluid.BLOCK, (level, pos, state, be, side) -> {
                 var table = dev.logos.block.AlchemyTableBlock.table(level, pos, state);
                 return table == null ? null : table.tank();

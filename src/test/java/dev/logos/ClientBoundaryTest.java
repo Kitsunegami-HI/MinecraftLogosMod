@@ -64,21 +64,23 @@ class ClientBoundaryTest {
      */
     private static final Set<String> LDLIB_STAND_INS = Set.of("dev/logos/client/port/GuiTexture", "dev/logos/client/port/DrawerHelperClient");
 
-    private static final Map<String, Set<String>> KNOWN = Map.of(
+    private static final Map<String, Set<String>> KNOWN = Map.ofEntries(
             // GeckoLib's way to give an item its renderer: the provider is made on a client only.
-            "dev/logos/item/AlchemyTableItem", Set.of("dev/logos/client/AlchemyTableItemRenderer",
-                    "net/minecraft/client/renderer/BlockEntityWithoutLevelRenderer"),
+            Map.entry("dev/logos/item/AlchemyTableItem", Set.of("dev/logos/client/AlchemyTableItemRenderer",
+                    "net/minecraft/client/renderer/BlockEntityWithoutLevelRenderer")),
             // The parameter of a drawing method, which only a client's frame calls.
-            "dev/logos/ui/Manuscript", Set.of("net/minecraft/client/gui/GuiGraphics", "dev/logos/client/port/DrawerHelperClient"),
+            Map.entry("dev/logos/ui/Manuscript", Set.of("net/minecraft/client/gui/GuiGraphics", "dev/logos/client/port/DrawerHelperClient")),
             // The width of a word in the client's font, asked only after EffectiveSide says this is not a server.
-            "dev/logos/ui/ManuscriptControls", with(LDLIB_STAND_INS, "net/minecraft/client/Minecraft", "net/minecraft/client/gui/Font"),
-            "dev/logos/ui/AlchemyArt", LDLIB_STAND_INS,
-            "dev/logos/ui/CopyTableArt", LDLIB_STAND_INS,
-            "dev/logos/ui/ManaScreens", LDLIB_STAND_INS,
-            "dev/logos/block/AlchemyTableUI", Set.of("dev/logos/client/port/GuiTexture"),
-            "dev/logos/block/CopyTableBlock", Set.of("dev/logos/client/port/GuiTexture"),
+            Map.entry("dev/logos/ui/ManuscriptControls", with(LDLIB_STAND_INS, "net/minecraft/client/Minecraft", "net/minecraft/client/gui/Font")),
+            Map.entry("dev/logos/ui/AlchemyArt", LDLIB_STAND_INS),
+            Map.entry("dev/logos/ui/CopyTableArt", LDLIB_STAND_INS),
+            Map.entry("dev/logos/ui/ManaScreens", LDLIB_STAND_INS),
+            // A slot's way to draw a large count, which only a client's frame calls.
+            Map.entry("dev/logos/ui/CountedSlot", Set.of("dev/logos/client/port/DrawerHelperClient")),
+            Map.entry("dev/logos/block/AlchemyTableUI", Set.of("dev/logos/client/port/GuiTexture")),
+            Map.entry("dev/logos/block/CopyTableBlock", Set.of("dev/logos/client/port/GuiTexture")),
             // Registers the maid's screen and Jade views as event listeners after checking the dist is a client.
-            "dev/logos/compat/tlm/LogosMaidExtension", Set.of("dev/logos/compat/tlm/client/MaidManaView", "dev/logos/compat/tlm/client/MaidManaJade"));
+            Map.entry("dev/logos/compat/tlm/LogosMaidExtension", Set.of("dev/logos/compat/tlm/client/MaidManaView", "dev/logos/compat/tlm/client/MaidManaJade")));
 
     private static Set<String> with(Set<String> base, String... more) {
         Set<String> out = new TreeSet<>(base);
