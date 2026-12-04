@@ -58,7 +58,7 @@ abstract class VoidVeinVisual implements VeinVisual {
     /** A round tear onto the void: the void ray's ({@code void_ray_geometry.fsh}, {@code VOID_RAY_RIFT}). */
     static final RenderType ORB = orb();
     private static final RenderType SHEEN = VfxParts.add("void_ray/dot"), VEIL = VfxParts.add("void_beam/flow");
-    private static final RenderType SWIRL_SHADE = VfxParts.blend("void_beam/energy"), SWIRL = VfxParts.add("void_beam/energy");
+    static final RenderType SWIRL_SHADE = VfxParts.blend("void_beam/energy"), SWIRL = VfxParts.add("void_beam/energy");
     static final RenderType RING = VfxParts.add("void_ray/ring"), HALO = VfxParts.add("void_impact/glow"),
             HAZE = VfxParts.blend("void_impact/glow");
     static final RenderType MOTE = VfxParts.add("void_damage/mote"), SHADE_MOTE = VfxParts.blend("void_damage/mote");
@@ -135,8 +135,12 @@ abstract class VoidVeinVisual implements VeinVisual {
         float light = level.getMaxLocalRawBrightness(BlockPos.containing(at.add(n.scale(.5)))) / 15f;
         long born = now + r.nextInt(3);
         shards.add(new Shard(at, on, n, vein.width() * (.045f + .05f * r.nextFloat()), turn, axis, (r.nextFloat() - .5f) * .14f,
-                vein.height() * (.15f + .5f * r.nextFloat()), sprite, VfxParts.lerpColor(0, 0xFFFFFF, .3f + .7f * light), born,
-                Math.max(born + (long) LOFT, until)));
+                lift(vein, r), sprite, VfxParts.lerpColor(0, 0xFFFFFF, .3f + .7f * light), born, Math.max(born + (long) LOFT, until)));
+    }
+
+    /** How high a chunk torn loose floats over the slit. */
+    protected float lift(LiveVein vein, RandomSource r) {
+        return vein.height() * (.15f + .5f * r.nextFloat());
     }
 
     /** Draws the floating shards; {@code pose} is moved so it takes world positions. */
