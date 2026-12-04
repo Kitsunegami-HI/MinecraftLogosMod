@@ -149,6 +149,23 @@ class CompilerTest {
         assertEquals(15, Compiler.compile("(spell :mana 20 (taunt (foe) :to (familiar) :seconds 99))").profile().estimate(), 1e-6);
     }
 
+    @Test
+    void dispelProfile() {
+        // A second a level, the seconds taken as 30 when not written; cleansing is upkeep, stripping a boon is control.
+        Spell self = Compiler.compile("(spell :mana 40 (dispel caster))");
+        assertEquals(Intent.UTILITY, self.profile().primary());
+        assertEquals(30, self.profile().estimate(), 1e-6);
+        assertEquals(Intent.CONTROL, primary("(spell :mana 40 (dispel (foe)))"));
+        assertEquals(5, Compiler.compile("(spell :mana 40 (dispel (foe) :seconds 5))").profile().estimate(), 1e-6);
+        assertEquals(Intent.UTILITY, primary("(spell :mana 40 (dispel (foe) :first harmful))"));
+        assertEquals(Intent.CONTROL, primary("(spell :mana 40 (dispel caster :first beneficial))"));
+        assertEquals(Intent.CONTROL, primary("(spell :mana 40 (dispel (foe) :effect strength :seconds 4))"));
+        assertEquals(Intent.UTILITY, primary("(spell :mana 40 (dispel caster :effect minecraft:poison :seconds 4))"));
+        assertEquals(600, Compiler.compile("(spell :mana 40 (dispel caster :seconds 9999))").profile().estimate(), 1e-6);
+        assertThrows(LogosError.class, () -> Compiler.compile("(spell (dispel caster :first sideways))"));
+        assertThrows(LogosError.class, () -> Compiler.compile("(spell (dispel caster :effect \"poison\"))"));
+    }
+
     private static java.util.Set<Reach> reach(String src) {
         return Compiler.compile(src).profile().primaryReach();
     }
@@ -620,6 +637,91 @@ class CompilerTest {
         assertError("(if (block-is here (except (kind all) (kind items))) (heal caster 1))", "方块筛选不能用实体种类");
         assertError("(glow (entities :filter (kind players)) 1)", ":players true");
         Compiler.compile("(spell :players true (glow (entities :filter (kind players)) 1))");
+    }
+
+    @Test
+    void markedWithIsAFilterOfEntities() {
+        Node f = Compiler.compile("(glow (entities :radius 5 :filter (marked-with #star :stacks 2)) 1)").body().getFirst().arg(0).kw.get("filter");
+        assertEquals("marked-with", f.rune.name);
+        assertEquals(new Status("#star"), f.arg(0).value);
+        // Wherever a filter goes: selectors, combinations, is, a wall's solid, a familiar's hunt; free to write.
+        Compiler.compile("(glow (nearest :filter (marked-with burning)) 1)");
+        Compiler.compile("(glow (enemies :filter (except (kind all) (marked-with #star))) 1)");
+        Compiler.compile("(if (is caster (marked-with frozen)) (heal caster 1))");
+        Compiler.compile("(construct :solid (marked-with #key))");
+        Compiler.compile("(stance :hunt (all-of (kind hostile) (marked-with #prey)))");
+        assertEquals(Compiler.compile("(spell :mana 10 (heal (entities) 1))").profile().estimate(),
+                Compiler.compile("(spell :mana 10 (heal (entities :filter (marked-with #star)) 1))").profile().estimate(), 1e-6);
+        assertError("(blocks :filter (marked-with #star))", "方块筛选不能用 marked-with");
+    }
+
+    @Test
+    void amongTurnsAGroupIntoAFilter() {
+        // A group or a single entity: (marked …) wired into a search's filter, or the target left out of the rest.
+        Node f = Compiler.compile("(glow (entities :filter (among (marked #star))) 1)").body().getFirst().arg(0).kw.get("filter");
+        assertEquals("among", f.rune.name);
+        Compiler.compile("(spell :trigger attack (damage (enemies :radius 3 :filter (except (kind all) (among target))) 2))");
+        Compiler.compile("(if (is caster (among (entities :radius 4))) (heal caster 1))");
+        assertError("(blocks :filter (among caster))", "方块筛选不能用 among");
+        assertError("(glow (entities :filter (among here)) 1)", "插槽形状不符");
+    }
+
+    @Test
+    void pickAndTakeChooseFromAGroup() {
+        // pick gives one entity, so it fits where only one does; take gives a group.
+        Compiler.compile("(ray :to (pick (enemies :radius 12) :by most-hurt))");
+        Compiler.compile("(damage (take (enemies :radius 10) 3 :by random :from (look-point)) 5)");
+        assertError("(ray :to (take (enemies) 2))", "插槽形状不符");
+        // take is priced by the radius its group was searched with, so picking fewer never makes a group effect cheaper.
+        assertEquals(Compiler.compile("(spell :mana 200 (damage-all (enemies :radius 10) 5))").profile().estimate(),
+                Compiler.compile("(spell :mana 200 (damage-all (take (enemies :radius 10) 3) 5))").profile().estimate(), 1e-6);
+        // Whom a heal reaches: one of the group, the caster too when the group may hold them.
+        assertEquals(java.util.Set.of(Reach.ONE), reach("(spell :mana 50 (heal (pick (entities :filter (kind allies)) :by most-hurt) 4))"));
+        assertEquals(java.util.Set.of(Reach.ONE, Reach.SELF), reach("(spell :mana 50 (heal (pick (entities) :by most-hurt) 4))"));
+        assertEquals(java.util.Set.of(Reach.GROUP), reach("(spell :mana 50 (heal (take (entities :filter (kind allies)) 2) 4))"));
+    }
+
+    @Test
+    void selectorsLookInsideAForm() {
+        // A field's or construct's own events hand it over as form; a kept body comes by its name.
+        Node e = Compiler.compile("(field :radius 4 (on-tick (damage-all (entities :in form :filter (kind not-caster)) 3)))")
+                .body().getFirst().events.get("on-tick").getFirst().arg(0);
+        assertEquals("form", e.kw.get("in").value);
+        Compiler.compile("(construct :shape dome :radius 4 (on-tick (damage-all (enemies :in form) 2)))");
+        Compiler.compile("(let $dome (construct :shape dome :radius 4) (each (entities :in $dome) (mark target #in)))");
+        assertError("(damage-all (enemies :in here) 2)", "插槽形状不符");
+    }
+
+    @Test
+    void whereAsksItsConditionOfEachCandidate() {
+        Node f = Compiler.compile("(glow (enemies :filter (where (< (hp-ratio it) 0.3))) 1)").body().getFirst().arg(0).kw.get("filter");
+        assertEquals("where", f.rune.name);
+        assertEquals("it", f.arg(0).arg(0).arg(0).value);
+        // target and here keep their outer meaning inside the condition, and a where sits in combinations like any filter.
+        Compiler.compile("(spell :trigger attack (damage (enemies :radius 3 :filter (where (not (is it (among target))))) 2))");
+        Compiler.compile("(glow (entities :filter (all-of (kind living) (where (> (distance (pos-of it) here) 3)))) 1)");
+        // it is only the candidate inside a where's condition.
+        assertError("(glow it 1)", "这里没有候选者");
+        assertError("(glow (enemies :radius (hp (where true))) 1)", "插槽形状不符");
+        // A filter kept past the spell, or remembered, cannot hold one; the group it picked can be remembered.
+        assertError("(construct :solid (where (has it #key)))", "不能放进 :solid");
+        assertError("(stance :hunt (all-of (kind hostile) (where (has it #prey))))", "不能放进 :hunt");
+        assertError("(let $f (where (has it #x)) (glow (entities :filter $f) 1))", "条件筛选不能被铭记");
+        Compiler.compile("(let $g (entities :filter (where (has it #x))) (glow $g 1))");
+        assertError("(blocks :filter (where true))", "方块筛选不能用 where");
+    }
+
+    @Test
+    void kindsNameTheCasterAndItsSide() {
+        for (String word : List.of("allies", "familiars", "caster")) {
+            Node f = Compiler.compile("(glow (entities :filter (kind " + word + ")) 1)").body().getFirst().arg(0).kw.get("filter");
+            assertEquals(TargetKind.parse(word), f.arg(0).value);
+        }
+        // A heal over allies or familiars reaches a group, never the caster; any-of the caster as well takes them in.
+        assertEquals(java.util.Set.of(Reach.GROUP), reach("(spell :mana 50 (heal (entities :filter (kind allies)) 2))"));
+        assertEquals(java.util.Set.of(Reach.GROUP), reach("(spell :mana 50 (heal (entities :filter (kind familiars)) 2))"));
+        assertEquals(java.util.Set.of(Reach.GROUP, Reach.SELF), reach("(spell :mana 50 (heal (entities :filter (any-of (kind allies) (kind caster))) 2))"));
+        assertError("(blocks :filter (kind allies))", "方块筛选不能用实体种类");
     }
 
     @Test

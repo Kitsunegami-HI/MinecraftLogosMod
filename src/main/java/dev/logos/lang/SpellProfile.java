@@ -47,11 +47,17 @@ public record SpellProfile(Intent primary, List<Intent> intents, boolean declare
     private static final Set<String> MOVING_EFFECTS = Set.of("speed", "jump_boost", "dolphins_grace");
     private static final Set<String> USEFUL_EFFECTS = Set.of("night_vision", "luck", "saturation", "conduit_power", "hero_of_the_village",
             "invisibility");
+    /** Whether a vanilla effect id (without minecraft:) is one of the friendly ones above. */
+    private static boolean isBoon(String id) {
+        return HEALING_EFFECTS.contains(id) || WARDING_EFFECTS.contains(id) || EMPOWERING_EFFECTS.contains(id)
+                || MOVING_EFFECTS.contains(id) || USEFUL_EFFECTS.contains(id);
+    }
+
     /** The intents that are for its own side and so have a {@link Reach}. */
     public static final Set<Intent> REACHING = EnumSet.of(Intent.HEAL, Intent.WARD, Intent.EMPOWER);
     /** Filter kinds that never take in the caster: written into an entities selector, they leave the caster out. */
     private static final Set<TargetKind> LEAVE_CASTER_OUT = EnumSet.of(TargetKind.ENEMIES, TargetKind.HOSTILE, TargetKind.PLAYERS,
-            TargetKind.ITEMS, TargetKind.PROJECTILES, TargetKind.NOT_CASTER, TargetKind.NONE);
+            TargetKind.ITEMS, TargetKind.PROJECTILES, TargetKind.NOT_CASTER, TargetKind.ALLIES, TargetKind.FAMILIARS, TargetKind.NONE);
 
     public String intentsZh() {
         StringBuilder sb = new StringBuilder();
@@ -143,6 +149,11 @@ public record SpellProfile(Intent primary, List<Intent> intents, boolean declare
 
         /** A group effect's price multiple, from the radius of the selector written into it; anything else at the reference radius. */
         private double groupMultiplier(Node targets) {
+            // take keeps the radius its group was searched with.
+            if (targets != null && targets.kind == Node.Kind.CALL && targets.rune != null && targets.rune.name.equals("take")) return groupMultiplier(targets.arg(0));
+            if (targets != null && targets.kind == Node.Kind.CALL && targets.kw.get("in") != null) {
+                assumptions.add("「形体」里的群按选择器的半径估算，施放时按形体的大小计价");
+            }
             if (targets != null && targets.kind == Node.Kind.CALL && targets.rune != null && targets.kw.containsKey("radius")) {
                 return Group.costMultiplier(Group.clampRadius(kwNum(targets, "radius", Group.REFERENCE_RADIUS)));
             }
@@ -378,6 +389,18 @@ public record SpellProfile(Intent primary, List<Intent> intents, boolean declare
                     own = argNum(n, 1, 1) * 1.5 * count(n.arg(0));
                     found.add(Intent.CONTROL);
                 }
+                case "dispel" -> {
+                    // Unwritten it takes up to 600 seconds, but what an effect has left is seldom that much.
+                    boolean unwritten = n.defaulted.contains("seconds");
+                    if (unwritten) assumptions.add("驱散没写秒数时按 30 秒估算");
+                    own = Math.clamp(unwritten ? 30 : kwNum(n, "seconds", 30), 0, 600) * count(n.arg(0));
+                    // Clearing a harm (or anything off its own side) is upkeep; stripping a boon off a creature is control.
+                    Node named = n.kw.get("effect");
+                    String first = n.kw.get("first") == null ? "auto" : String.valueOf(n.kw.get("first").value);
+                    boolean cleanses = named != null ? !isBoon(String.valueOf(named.value).replace("minecraft:", ""))
+                            : first.equals("harmful") || first.equals("auto") && aimsAtOwnSide(n.arg(0));
+                    found.add(cleanses ? Intent.UTILITY : Intent.CONTROL);
+                }
                 case "taunt" -> {
                     own = 0.5 * Math.clamp(kwNum(n, "seconds", 6), 1, 30) * count(n.arg(0));
                     found.add(Intent.CONTROL);
@@ -548,6 +571,9 @@ public record SpellProfile(Intent primary, List<Intent> intents, boolean declare
                 case "master", "foe", "nearest", "nearest-player", "familiar" -> EnumSet.of(Reach.ONE);
                 case "players", "enemies", "marked", "hit-list" -> EnumSet.of(Reach.GROUP);
                 case "entities" -> leavesCasterOut(t.kw.get("filter")) ? EnumSet.of(Reach.GROUP) : EnumSet.of(Reach.GROUP, Reach.SELF);
+                // One of the group, which may be the caster if the group takes them in; take is still the group's kind.
+                case "pick" -> reachOf(t.arg(0), frames).contains(Reach.SELF) ? EnumSet.of(Reach.ONE, Reach.SELF) : EnumSet.of(Reach.ONE);
+                case "take" -> reachOf(t.arg(0), frames);
                 default -> EnumSet.noneOf(Reach.class);
             };
         }

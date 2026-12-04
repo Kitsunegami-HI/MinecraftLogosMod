@@ -98,7 +98,7 @@ gh pr create --fill                # 或在网页上开 PR
 - 车万女仆 26.1 还没发布到任何 Maven：兼容代码对着本地 jar 编译，放在 `libs/touhoulittlemaid.jar`（已忽略，不进仓库）或用 `-Ptlm_jar=<路径>` 指定。找不到 jar 时构建会跳过 `compat/tlm` 和它的测试并在日志里提示一行，这样打出的 jar 没有女仆兼容；发布前确认 jar 在。女仆兼容另外在编译时引用 Jade（`jade_version`，从 Modrinth 的 Maven 下载，不进发布包），运行时加 `-Pjade` 才把 Jade 放进开发运行。
 - 改了行为就要有测试：语言、编译器的改动加单元测试（`src/test/.../CompilerTest.java`），运行时行为加世界内测试（`src/main/java/dev/logos/gametest/`）。
 - 新的世界内测试要同时在 `gametest/LogosGameTests.java` 的名单 `TESTS` 和 `FUNCTIONS.register` 里登记。
-- `gametest/` 和 `client/uitest/` 只在开发运行时存在，`jar` 任务把它们排除在发布包之外。所以主代码不能引用这两个包（`TestCodeStaysOutTest` 会检查），否则玩家那边会缺类崩溃。
+- `gametest/` 和 `client/uitest/` 只在开发运行时存在，`jar` 任务把它们排除在发布包之外。所以主代码不能引用这两个包（`TestCodeStaysOutTest` 会检查），否则玩家那边会缺类崩溃。只给世界内测试用的配方放在 `data/logos/recipe/gametest/`（如原版没有的高炉、烟熏炉配方），同样不进发布包。
 - 偶发失败（同一个测试重跑就过）要在 PR 里说明，不要靠多跑几次蒙混过去；能修就修测试的时序问题（见下文「测试的坑」）。
 - 如实写明验证到了哪一层：编译通过、单元测试、世界内测试、无窗口客户端测试、进游戏手动看过。没做到的那层不能说"已验证"。
 - 版本号在 `gradle.properties` 的 `mod_version`，由维护者在发布可试玩版本时修改；普通 PR 不要改。
@@ -118,8 +118,8 @@ gh pr create --fill                # 或在网页上开 PR
   - 谁会被法术碰到（`runtime/Targeting`）：规则要能从术式文本里看出来，代码不替玩家猜意图、不替玩家兜底。
     - 形态不分敌我，也不看事件里写了什么。领域里站着的生物都算进入，施法者自己也算（`touches`）；魔弹、射线、光柱、游脉碰到的生物都算，宠物、使魔、队友也一样，只有施法者自己和与施法者同乘的不算（`strikes`）。
     - 效果对它拿到的目标生效。唯一的保护是启式的 `:players`：没开时不影响其他玩家（`mayAffect`）。
-    - 区分敌我由玩家在术式里写：`(is target (kind …))`，以及名字里就带「敌人」的词（`enemies`、`nearest`、`marked`、`(kind enemies)`、`(kind hostile)`、追踪运动找目标）。「敌人」的定义只在 `isEnemy` 一处；新的形态和效果不要用它替玩家过滤目标。
-    - `entities` 只看筛选，施法者符合就选上，`(kind not-caster)` 把施法者排除；`players`、`nearest-player`、`(kind players)` 永远是其他玩家。
+    - 区分敌我由玩家在术式里写：`(is target (kind …))`，以及名字里就带「敌人」「友方」的词（`enemies`、`nearest`、`marked`、`(kind enemies)`、`(kind hostile)`、`(kind allies)`、追踪运动找目标）。「敌人」的定义只在 `isEnemy` 一处，「自己以外的友方」`(kind allies)` 就是法术碰得到、又不是施法者和敌人的生物；新的形态和效果不要用它们替玩家过滤目标。
+    - `entities` 只看筛选，施法者符合就选上，`(kind not-caster)` 把施法者排除，`(kind caster)` 只选施法者；`players`、`nearest-player`、`(kind players)` 永远是其他玩家。
     - 落雷和雷暴区域的闪电劈到谁算谁，`:players` 仍然保护其他玩家。使魔自己的攻击（近战、爆炸）不伤主人一方，它施放的法术照常生效（`FamiliarEvents.onDamage`）。
 - `graph/`：LDLib2 节点编辑器。`RuneNodes` 每个符文一个节点类，`GraphCompiler` 图 → 源码，`GraphBuilder` 源码 → 图。`RuneNodes` 这个文件不能拆，里面的类也不能改名或挪走：玩家保存的节点图按 Java 类名记每个节点（如 `dev.logos.graph.RuneNodes$Projectile`），类名一变，旧图里的那些节点就读不出来了。
   - 源码注释画进图里（`lang/SourceNotes`）：紧贴在一个形式前面、以 `;;` 开头的几行是一个注释块。

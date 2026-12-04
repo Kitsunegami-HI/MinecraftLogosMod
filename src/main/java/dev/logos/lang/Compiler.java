@@ -48,6 +48,7 @@ public final class Compiler {
         CONTEXT.put("i", Type.NUM);
         CONTEXT.put("self", Type.ENTITY);
         CONTEXT.put("form", Type.FORM);
+        CONTEXT.put("it", Type.ENTITY);
     }
 
     /** Lexical scope: which context values exist here and what has been proven. */
@@ -201,6 +202,10 @@ public final class Compiler {
             if (t.equals("form") && !s.hasForm()) {
                 throw err(a, "这里没有此形 (form)：只有在魔弹、光柱、炼成体、领域、魔力缠绕、游脉的事件里，form 才指那个形体；在形体之后使用请接它的「此形」输出");
             }
+            // it is bound like a variable under its bare name, which no $variable can take.
+            if (t.equals("it") && !s.vars().containsKey("it")) {
+                throw err(a, "这里没有候选者 (it)：只有在条件筛选 (where) 的条件里，it 才指正在检验的那个实体");
+            }
             return Node.ctx(t, CONTEXT.get(t), l, c);
         }
         if (t.startsWith("$")) {
@@ -352,11 +357,13 @@ public final class Compiler {
             }
         }
 
+        // A where's condition is asked of each candidate in turn, which it names.
+        Scope ps = r.bindsCandidate ? s.withVar("it", Type.ENTITY) : s;
         for (int i = 0; i < r.params.size(); i++) {
             Rune.Param p = r.params.get(i);
             if (p.rest()) {
                 if (pos.size() <= i) throw err(at, r.name + " 至少需要一个 " + p.type().label() + "。写法: " + r.signature());
-                for (int j = i; j < pos.size(); j++) n.args.add(check(r, p.name(), p.type(), p.broadcast(), expr(pos.get(j), s), pos.get(j)));
+                for (int j = i; j < pos.size(); j++) n.args.add(check(r, p.name(), p.type(), p.broadcast(), expr(pos.get(j), ps), pos.get(j)));
                 break;
             }
             Node arg;
@@ -370,7 +377,7 @@ public final class Compiler {
                 // Effect ids (speed, minecraft:regeneration…) are written bare, like creatures.
                 arg = effect(pos.get(i));
             } else if (i < pos.size()) {
-                arg = expr(pos.get(i), s);
+                arg = expr(pos.get(i), ps);
             } else if (p.defaultSrc() != null) {
                 arg = expr(Reader.read(p.defaultSrc()).getFirst(), s);
                 n.defaultedArgs.add(n.args.size());
@@ -390,7 +397,9 @@ public final class Compiler {
                 continue;
             }
             // An appearance written bare (:look zombie) is a creature's model; &id is an item or block.
+            // An effect is written bare too (:effect poison), as in its positional slot.
             Node v = raw instanceof Atom la && k.type() == Type.LOOK && la.text().matches("[a-z0-9_.:/-]+") ? creature(raw)
+                    : raw != null && k.type() == Type.MOB_EFFECT ? effect(raw)
                     : raw != null ? expr(raw, s) : k.defaultSrc() != null ? expr(Reader.read(k.defaultSrc()).getFirst(), s) : null;
             if (v == null) continue;
             n.kw.put(k.name(), check(r, ":" + k.name(), k.type(), false, v, raw != null ? raw : at));
@@ -452,6 +461,7 @@ public final class Compiler {
         // An action that hands something back (a form's body, a summoned familiar) is kept as that.
         Type kept = value.type == Type.ACTION && value.kind == Node.Kind.CALL && value.rune.yields != null ? value.rune.yields : value.type;
         if (kept == Type.ACTION) throw err(items.get(2), "let 只能记住值，不能记住行动（形体与召唤除外：它们记住造出的形体或使魔）");
+        if (asksEach(value)) throw err(items.get(2), "条件筛选不能被铭记：它要直接接在选择器上，当场逐个检验候选者");
         Rune r = Runes.get("let");
         Node n = Node.call(r, Type.ACTION, l.line(), l.col());
         n.args.add(Node.lit(Type.TEXT, name.text(), name.line(), name.col()));
@@ -520,7 +530,9 @@ public final class Compiler {
             // Only a projectile wears a creature's model; a construct is built of blocks, equip hands over items.
             case "construct" -> {
                 if (n.kw.get("look") != null && n.kw.get("look").type == Type.CREATURE) throw err(at, "炼成体的 :look 只能是方块，如 &stone");
+                askedNow(n.kw.get("solid"), ":solid", at);
             }
+            case "summon", "stance" -> askedNow(n.kw.get("hunt"), ":hunt", at);
             // A projectile flies and a vein keeps to the ground: each takes only the motions it can travel.
             case "projectile" -> {
                 if (n.kw.get("motion") != null && n.kw.get("motion").value instanceof Motion m && !m.flies()) {
@@ -582,12 +594,26 @@ public final class Compiler {
         }
     }
 
+    /** Filters that only ever describe entities, whatever they are given. */
+    private static final Set<String> ENTITY_FILTERS = Set.of("marked-with", "among", "where");
+
+    /** Whether a filter holds a where, whose condition runs spell code and so can only be asked while the spell runs. */
+    private static boolean asksEach(Node f) {
+        return f != null && f.kind == Node.Kind.CALL && (f.rune.name.equals("where") || f.args.stream().anyMatch(Compiler::asksEach));
+    }
+
+    /** A filter kept past its spell, and asked again and again by what holds it, cannot hold a where. */
+    private static void askedNow(Node f, String slot, SExpr at) {
+        if (asksEach(f)) throw err(at, "条件筛选只能在施法当时求值，不能放进 " + slot + "：它在法术结束后还会被反复检验");
+    }
+
     /** Blocks are only told apart by id or #tag; entity kinds such as {@code enemies} cannot pick blocks. */
     private static void blockFilter(Node f, SExpr at) {
         if (f == null || f.kind != Node.Kind.CALL) return;
         if (f.rune.name.equals("kind") && f.arg(0).value instanceof TargetKind k && !k.forBlocks) {
             throw err(at, "方块筛选不能用实体种类 " + k.word + "：方块只能按 id、#标签 或 (kind all) 筛选");
         }
+        if (ENTITY_FILTERS.contains(f.rune.name)) throw err(at, "方块筛选不能用 " + f.rune.name + "：它只筛实体，方块只能按 id、#标签 或 (kind all) 筛选");
         f.args.forEach(a -> blockFilter(a, at));
     }
 
