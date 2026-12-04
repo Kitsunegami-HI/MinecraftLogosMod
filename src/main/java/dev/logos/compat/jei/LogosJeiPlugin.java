@@ -1,14 +1,17 @@
 package dev.logos.compat.jei;
 
+import java.util.Comparator;
 import java.util.List;
 
 import javax.annotation.Nullable;
 
 import dev.logos.LogosMod;
+import dev.logos.alchemy.AlchemyRecipe;
 import dev.logos.client.ClientAlchemyRecipes;
 import mezz.jei.api.IModPlugin;
 import mezz.jei.api.JeiPlugin;
 import mezz.jei.api.constants.VanillaTypes;
+import mezz.jei.api.recipe.IFocus;
 import mezz.jei.api.recipe.RecipeIngredientRole;
 import mezz.jei.api.registration.IRecipeCatalystRegistration;
 import mezz.jei.api.registration.IRecipeCategoryRegistration;
@@ -16,11 +19,18 @@ import mezz.jei.api.registration.IRecipeRegistration;
 import mezz.jei.api.runtime.IJeiRuntime;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.level.ItemLike;
 
 /** JEI integration, loaded only when JEI is installed: lists what the alchemy table's process cards make. */
 @JeiPlugin
 public final class LogosJeiPlugin implements IModPlugin {
+    /**
+     * The order JEI lists alchemy recipes in (it keeps the order they are added): by process as the table
+     * orders them, then by id, so one process's recipes sit together, such as the distillations of mercury.
+     */
+    private static final Comparator<RecipeHolder<AlchemyRecipe>> BY_PROCESS =
+            Comparator.comparing((RecipeHolder<AlchemyRecipe> holder) -> holder.value().process()).thenComparing(RecipeHolder::id);
     private static @Nullable IJeiRuntime runtime;
 
     @Override
@@ -35,7 +45,7 @@ public final class LogosJeiPlugin implements IModPlugin {
 
     @Override
     public void registerRecipes(IRecipeRegistration registration) {
-        registration.addRecipes(AlchemyRecipeCategory.TYPE, ClientAlchemyRecipes.all());
+        registration.addRecipes(AlchemyRecipeCategory.TYPE, ClientAlchemyRecipes.all().stream().sorted(BY_PROCESS).toList());
     }
 
     @Override
@@ -62,8 +72,28 @@ public final class LogosJeiPlugin implements IModPlugin {
 
     /** Opens JEI on the recipes that make {@code item} (client scenarios). */
     public static void showRecipesFor(ItemLike item) {
-        IJeiRuntime jei = live();
-        jei.getRecipesGui().show(jei.getJeiHelpers().getFocusFactory().createFocus(RecipeIngredientRole.OUTPUT, VanillaTypes.ITEM_STACK, new ItemStack(item)));
+        live().getRecipesGui().show(focus(item, false));
+    }
+
+    /** Opens JEI on the recipes that use {@code item}, as its uses key does (client scenarios). */
+    public static void showUsesFor(ItemLike item) {
+        live().getRecipesGui().show(focus(item, true));
+    }
+
+    /** The alchemy recipes in the order JEI lists them (client scenarios). */
+    public static List<RecipeHolder<AlchemyRecipe>> alchemyRecipes() {
+        return live().getRecipeManager().createRecipeLookup(AlchemyRecipeCategory.TYPE).get().toList();
+    }
+
+    /** Ids of the alchemy recipes JEI lists making {@code item}, or with {@code uses} using it (client scenarios). */
+    public static List<ResourceLocation> alchemyRecipesWith(ItemLike item, boolean uses) {
+        return live().getRecipeManager().createRecipeLookup(AlchemyRecipeCategory.TYPE).limitFocus(List.of(focus(item, uses)))
+                .get().map(holder -> holder.id()).toList();
+    }
+
+    private static IFocus<ItemStack> focus(ItemLike item, boolean uses) {
+        RecipeIngredientRole role = uses ? RecipeIngredientRole.INPUT : RecipeIngredientRole.OUTPUT;
+        return live().getJeiHelpers().getFocusFactory().createFocus(role, VanillaTypes.ITEM_STACK, new ItemStack(item));
     }
 
     private static IJeiRuntime live() {
