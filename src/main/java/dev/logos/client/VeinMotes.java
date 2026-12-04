@@ -6,7 +6,7 @@ import java.util.List;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 
-import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.OrderedSubmitNodeCollector;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
@@ -123,8 +123,11 @@ public final class VeinMotes {
         motes.removeIf(m -> now - m.born >= m.life);
     }
 
-    /** Draws every mote in {@code material}; {@code pose} is already moved so that it takes world positions. */
-    public void submit(PoseStack pose, SubmitNodeCollector out, RenderType material, VfxParts.View view, double now) {
+    /**
+     * Draws every mote in {@code material}; {@code pose} is already moved so that it takes world positions. {@code out}
+     * may be a layer ({@code out.order(n)}), to keep additive motes over a blended body drawn in an earlier one.
+     */
+    public void submit(PoseStack pose, OrderedSubmitNodeCollector out, RenderType material, VfxParts.View view, double now) {
         if (motes.isEmpty()) return;
         out.submitCustomGeometry(pose, material, (p, buf) -> {
             for (Mote m : motes) draw(p, buf, view, m, now);
