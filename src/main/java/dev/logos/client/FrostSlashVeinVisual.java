@@ -14,7 +14,6 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 
 import dev.logos.LogosMod;
-import net.minecraft.client.renderer.OrderedSubmitNodeCollector;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.rendertype.RenderSetup;
@@ -140,6 +139,8 @@ final class FrostSlashVeinVisual implements VeinVisual {
             patches = new VeinMotes(MAX_CRYSTALS), blooms = new VeinMotes(2), flashes = new VeinMotes(2);
     /** Each frost flower twice, the same: the bright one, and the deep one under it. */
     private final VeinMotes flowers = new VeinMotes(44).frames(3, 3), flowerBeds = new VeinMotes(44).frames(3, 3);
+    /** What submit lays, kept by layer and handed over lowest first (see VEIN_VFX.md). */
+    private final VeinLayers layers = new VeinLayers();
     private long born = -1;
     private float seed, light = 1;
     /** How many heads the vein has (a ring's crowd together near its centre), and where they set off. */
@@ -468,48 +469,51 @@ final class FrostSlashVeinVisual implements VeinVisual {
         crystals.submit(view.cam(), now, pose, out);
         pose.pushPose();
         pose.translate(-camera.pos.x, -camera.pos.y, -camera.pos.z);
-        // Each layer its own batch, so the deep blended ones always lie under the glow (see VfxParts.layered).
-        OrderedSubmitNodeCollector under = out.order(1), solid = out.order(2), over = out.order(3);
-        if (trail) under.submitCustomGeometry(pose, RIME_TINT, (p, buf) -> rime(p, buf, now, tip, false));
-        patches.submit(pose, under, PATCH, view, now);
-        flowerBeds.submit(pose, under, FLOWER_DEEP, view, now);
-        blooms.submit(pose, under, BLOOM_DEEP, view, now);
-        if (blade) under.submitCustomGeometry(pose, BODY, (p, buf) -> strip(p, buf, b, new float[] {-.03f, .08f, .4f, .75f, 1},
+        // Each layer its own batch, so the deep blended ones always lie under the glow (see VfxParts.layered). Kept in
+        // VeinLayers and handed over lowest first: by night the mist goes into the top layer ahead of the ice under it.
+        int under = 0, solid = 1, over = 2;
+        if (trail) layers.add(under, pose, RIME_TINT, (p, buf) -> rime(p, buf, now, tip, false));
+        layers.add(under, o -> patches.submit(pose, o, PATCH, view, now));
+        layers.add(under, o -> flowerBeds.submit(pose, o, FLOWER_DEEP, view, now));
+        layers.add(under, o -> blooms.submit(pose, o, BLOOM_DEEP, view, now));
+        if (blade) layers.add(under, pose, BODY, (p, buf) -> strip(p, buf, b, new float[] {-.03f, .08f, .4f, .75f, 1},
                 new float[] {0, .07f, .36f, .68f, .9f}, new int[] {VfxParts.argb(.4f * k, 0x3D9BF0), VfxParts.argb(.88f * k, 0x2C80E6),
                         VfxParts.argb(.66f * k, 0x2468D0), VfxParts.argb(.28f * k, DEEP), 0}, 1.6f, (float) (seed - now * .03), true));
-        if (light < NIGHT) mist.submit(pose, over, MIST_GLOW, view, now);
-        else mist.submit(pose, solid, MIST, view, now);
-        if (near && !shards.isEmpty()) solid.submitCustomGeometry(pose, ICE, (p, buf) -> {
+        if (light < NIGHT) layers.add(over, o -> mist.submit(pose, o, MIST_GLOW, view, now));
+        else layers.add(solid, o -> mist.submit(pose, o, MIST, view, now));
+        if (near && !shards.isEmpty()) layers.add(solid, pose, ICE, (p, buf) -> {
             for (Shard s : shards) shard(p, buf, view, s, now);
         });
-        if (blade) solid.submitCustomGeometry(pose, ICE, (p, buf) -> teeth(p, buf, b, k));
-        if (trail) over.submitCustomGeometry(pose, RIME_GLOW, (p, buf) -> rime(p, buf, now, tip, true));
-        flowers.submit(pose, over, FLOWER, view, now);
-        blooms.submit(pose, over, BLOOM, view, now);
+        if (blade) layers.add(solid, pose, ICE, (p, buf) -> teeth(p, buf, b, k));
+        if (trail) layers.add(over, pose, RIME_GLOW, (p, buf) -> rime(p, buf, now, tip, true));
+        layers.add(over, o -> flowers.submit(pose, o, FLOWER, view, now));
+        layers.add(over, o -> blooms.submit(pose, o, BLOOM, view, now));
         if (blade) {
             // A soft glow round it, one blob of the glow texture spread over the whole crescent.
             Blade halo = new Blade(b.at().subtract(b.f().scale(b.length() * .06)), b.f(), b.up(), b.length() * 1.15, b.high() * 1.1);
-            over.submitCustomGeometry(pose, HALO, (p, buf) -> strip(p, buf, halo, new float[] {-.35f, .4f, 1.15f}, new float[] {0, .5f, 1},
+            layers.add(over, pose, HALO, (p, buf) -> strip(p, buf, halo, new float[] {-.35f, .4f, 1.15f}, new float[] {0, .5f, 1},
                     new int[] {VfxParts.argb(.4f * glow, 0x4AA6FF), VfxParts.argb(.45f * glow, 0x4AA6FF), VfxParts.argb(.4f * glow, 0x4AA6FF)},
                     1, 0, false));
-            over.submitCustomGeometry(pose, CRACKS, (p, buf) -> strip(p, buf, b, new float[] {.02f, .12f, .5f, .9f},
+            layers.add(over, pose, CRACKS, (p, buf) -> strip(p, buf, b, new float[] {.02f, .12f, .5f, .9f},
                     new float[] {0, .12f, .5f, .9f}, new int[] {VfxParts.argb(.3f * glow, ICY), VfxParts.argb(.7f * glow, PALE),
                             VfxParts.argb(.45f * glow, CYAN), 0}, 2.4f, seed, true));
-            over.submitCustomGeometry(pose, GLOW, (p, buf) -> strip(p, buf, b, new float[] {-.05f, .14f, .55f, 1},
+            layers.add(over, pose, GLOW, (p, buf) -> strip(p, buf, b, new float[] {-.05f, .14f, .55f, 1},
                     new float[] {.24f, .42f, .62f, .8f}, new int[] {VfxParts.argb(.45f * glow, CYAN), VfxParts.argb(.95f * glow, 0x9FE2FF),
                             VfxParts.argb(.5f * glow, 0x5FB8F0), 0}, 1.3f, (float) (seed - now * .06), true));
-            over.submitCustomGeometry(pose, EDGE, (p, buf) -> {
+            layers.add(over, pose, EDGE, (p, buf) -> {
                 strip(p, buf, b, new float[] {-.14f, .01f, .17f}, new float[] {0, .5f, 1},
                         new int[] {VfxParts.argb(.6f * glow, CYAN), VfxParts.argb(.6f * glow, CYAN), VfxParts.argb(.6f * glow, CYAN)}, 1, 0, true);
                 strip(p, buf, b, new float[] {-.045f, .01f, .065f}, new float[] {0, .5f, 1},
                         new int[] {VfxParts.argb(glow, 0xFFFFFF), VfxParts.argb(glow, 0xFFFFFF), VfxParts.argb(glow, 0xFFFFFF)}, 1, 0, true);
             });
         }
-        flashes.submit(pose, over, FLASH, view, now);
+        layers.add(over, o -> flashes.submit(pose, o, FLASH, view, now));
         if (near) {
-            flakes.submit(pose, over, FLAKE, view, now);
-            stars.submit(pose, over, STAR, view, now);
+            layers.add(over, o -> flakes.submit(pose, o, FLAKE, view, now));
+            layers.add(over, o -> stars.submit(pose, o, STAR, view, now));
         }
+        // The layers as before: order(1) under, order(2) solid, order(3) over.
+        layers.flush(out, 1);
         pose.popPose();
     }
 
