@@ -2,13 +2,12 @@ package dev.logos.client;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.function.IntFunction;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 
 import dev.logos.lang.Element;
-import net.minecraft.client.renderer.OrderedSubmitNodeCollector;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
@@ -17,47 +16,75 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * What both lightning vein looks (see VEIN_VFX.md) share, in the lightning family's language (the ray, the wrap, the
- * field) and its existing textures: the palette; jagged bolts that take a new shape every tick, each drawn as a
- * saturated blue stroke under a blue glow and a white-hot core, so they read against sunlit stone as well as by night;
- * the crackling spark a head rides as (short bolts lashing out of a white flare, with Piloto's electricity flipbook
- * popping round it, as on {@code EnchantedGround_Shock}); the sparks it spits; and the shock where a head stops on
- * something, a flash and the {@code AnimeShock} flipbook with bolts running out over the surface. The blended strokes
- * go into the first of {@link VfxParts#layered}'s layers and the glow into the second, so the glow is always drawn
- * over them.
+ * field) and its existing textures. The palette is a saturated electric blue with violet in the outer glow and white-hot
+ * cores, never a washed-out cyan: every bright thing has a deep blue blended body drawn under it (an earlier
+ * {@code out.order(n)}) so it reads on sunlit stone, and the additive light over it carries it by night. Shared parts:
+ * thick jagged bolts that take a new shape every tick (a deep blue body, a wide blue or violet halo, a blue stroke, a
+ * white core), strobing like real lightning; flashes of light where they strike the surface; bands of light laid
+ * along where a head crawled; the crackling spark a head rides as (after Piloto's {@code EnchantedGround_Shock}); the
+ * spark streaks it sprays; and the shock where a head stops on something, after Piloto's {@code Impact_Shock}.
  */
 abstract class LightningVeinVisual implements VeinVisual {
-    /** The lightning ray's and wrap's palette: the saturated stroke, the bolt's blue, the deep glow, the pale arc, the hot core. */
-    static final int STROKE = 0x4A9BFF, BOLT = 0x7CC4FF, DEEP = 0x2F78FF, PALE = 0xBCEBFF, HOT = 0xE4F5FF;
+    /**
+     * The palette: the deep blue drawn blended under everything, the electric blue of the glow, the sky blue of the
+     * strokes, the violet accents, a pale blue, the white-hot cores, and the indigo a burnt streak cools to.
+     */
+    static final int DEEP = 0x1C46E0, ELECTRIC = 0x2F7BFF, SKY = 0x4AA8FF, VIOLET = 0x8A6CFF, PALE = 0xBCE0FF, HOT = 0xF4F9FF,
+            INDIGO = 0x3326B0;
     static final RenderType LINE = VfxParts.add("lightning_ray/line"), LINE_BODY = VfxParts.blend("lightning_ray/line"),
-            GLOW = VfxParts.add("lightning_ray/glow"), GLOW_BODY = VfxParts.blend("lightning_ray/glow"),
+            GLOW = VfxParts.add("lightning_impact/glow"), GLOW_BODY = VfxParts.blend("lightning_impact/glow"),
             FLARE = VfxParts.add("lightning_ray/flare"), SHOCK = VfxParts.add("lightning_ray/shock"),
-            ARCS = VfxParts.add("lightning_impact/arcs"), ARCS_BODY = VfxParts.blend("lightning_impact/arcs"), SPARK = VfxParts.add("lightning/spark"),
-            ELECTRIC = VfxParts.add("lightning_ray/electric"), ELECTRIC_BODY = VfxParts.blend("lightning_ray/electric");
+            SHOCK_BODY = VfxParts.blend("lightning_ray/shock"), RAYS = VfxParts.add("lightning_beam/rays"),
+            ARCS = VfxParts.add("lightning_impact/arcs"), ARCS_BODY = VfxParts.blend("lightning_impact/arcs"),
+            STREAK = VfxParts.add("lightning_impact/spark"), POPS = VfxParts.add("lightning_ray/electric"),
+            POPS_BODY = VfxParts.blend("lightning_ray/electric"), WEB = VfxParts.add("arcane_ray/electric"),
+            CLOUD_BODY = VfxParts.blend("charge_aura/noise_cloudy");
+    /**
+     * The {@code out.order(n)} batches, drawn one after the other (why, see {@link VfxParts#layered}; within one batch
+     * the blended materials draw in no set order, so each that must lie over another takes a later one): the light
+     * cast on the surface (blended), the bodies lying on it, the glows standing off it, the bodies standing off it, the
+     * streaks over those, the added light, and the sparks.
+     */
+    static final int SHINE = 1, GROUND = 2, HALO = 3, AIR = 4, SHEEN = 5, LIGHT = 6, MOTES = 7;
     /** Ticks the shock where a head stops on something plays. */
-    private static final float BURST = 9;
+    private static final float BURST = 10;
 
-    /** One bolt as drawn this frame: its joints, its widest, its alpha, and whether it thins to both ends (an arc) or toward its last joint. */
-    record Bolt(Vec3[] pts, float width, float alpha, boolean arc) {}
+    /**
+     * One bolt as drawn this frame: its joints, its core's width, its alpha, whether it thins to both ends (an arc) or
+     * toward its last joint, and its halo's colour.
+     */
+    record Bolt(Vec3[] pts, float width, float alpha, boolean arc, int halo) {}
+
+    /** A flash of light where a bolt strikes the surface facing {@code n}: {@code r} across, with light rays if {@code rays}. */
+    record Flash(Vec3 at, Vec3 n, float r, float alpha, boolean rays) {}
 
     protected final long seed = RandomSource.create().nextLong();
-    protected final VeinMotes sparks = new VeinMotes(48);
+    protected final VeinMotes sparks = new VeinMotes(64);
     /** The tick the head stopped on something, for the shock; -1 if it has not. */
     private long struckAt = -1;
 
     /** How big the head's spark is for a vein this wide and high. */
     static float size(LiveVein vein) {
-        return Mth.clamp(.5f * Mth.sqrt(vein.width() * vein.height()), .22f, 1.6f);
+        return Mth.clamp(.55f * Mth.sqrt(vein.width() * vein.height()), .25f, 1.7f);
+    }
+
+    /**
+     * How bright the lightning is on tick {@code beat}: it never burns steadily but flickers from tick to tick, and
+     * now and then flares up.
+     */
+    static float strobe(long seed, long beat) {
+        return unit(seed, 90, beat) < .2 ? 1.3f : .7f + .3f * (float) unit(seed, 91, beat);
     }
 
     // ---- ticking -------------------------------------------------------------------------------
 
-    /** {@code count} sparks spat out of the surface facing {@code n} at {@code at}, thrown back along {@code back} a little. */
-    protected void spit(Vec3 at, Vec3 n, Vec3 back, RandomSource r, long now, int count, float scale) {
+    /** {@code count} spark streaks spat out of the surface facing {@code n} at {@code at}, thrown along {@code push} a little. */
+    protected void spit(Vec3 at, Vec3 n, Vec3 push, RandomSource r, long now, int count, float scale) {
         for (int k = 0; k < count; k++) {
-            Vec3 v = n.scale(.06 + .12 * r.nextDouble()).add(back.scale(.05 * r.nextDouble()))
-                    .add(r.nextGaussian() * .08, r.nextGaussian() * .08, r.nextGaussian() * .08);
-            sparks.add(at, now, 6 + r.nextInt(8)).vel(v.scale(scale)).drag(.86f).accel(new Vec3(0, -.022, 0))
-                    .size(.035f * scale, .012f * scale).color(HOT, STROKE).streak(1.6f).fade(0, .35f);
+            Vec3 v = n.scale(.08 + .14 * r.nextDouble()).add(push.scale(.4 + .6 * r.nextDouble()))
+                    .add(r.nextGaussian() * .1, r.nextGaussian() * .1, r.nextGaussian() * .1);
+            sparks.add(at, now, 5 + r.nextInt(7)).vel(v.scale(scale)).drag(.84f).accel(new Vec3(0, -.03, 0))
+                    .size(.05f * scale, .02f * scale).color(HOT, SKY).streak(1.7f).fade(0, .35f);
         }
     }
 
@@ -65,7 +92,7 @@ abstract class LightningVeinVisual implements VeinVisual {
     protected void struck(Level level, LiveVein vein, RandomSource r, long now) {
         struckAt = now;
         Vec3 n = vein.normal(), at = vein.pos().add(n.scale(size(vein) * .5));
-        spit(at, n, Vec3.ZERO, r, now, 14, 1.3f);
+        spit(at, n, Vec3.ZERO, r, now, 18, 1.4f);
         LogosFx.accents(level, Element.LIGHTNING, at, 8, vein.width() / 2, 0.08);
     }
 
@@ -76,16 +103,24 @@ abstract class LightningVeinVisual implements VeinVisual {
 
     // ---- drawing -------------------------------------------------------------------------------
 
-    /** Bolts drawn in the layers: the blue stroke under, then the glow and the white-hot core over it. */
-    static void bolts(PoseStack pose, IntFunction<OrderedSubmitNodeCollector> layers, VfxParts.View view, List<Bolt> bolts) {
+    /**
+     * Bolts. First, blended, a wide glow in the bolt's own colour and a deep blue body inside it: they carry its
+     * colour against sunlit stone and a pale sky, where added light alone washes out to white. Then, added over them, a
+     * faint halo for the night, a blue stroke and a white-hot core.
+     */
+    static void bolts(PoseStack pose, SubmitNodeCollector out, VfxParts.View view, List<Bolt> bolts) {
         if (bolts.isEmpty()) return;
-        layers.apply(0).submitCustomGeometry(pose, LINE_BODY, (p, buf) -> {
-            for (Bolt b : bolts) ribbon(p, buf, view, b, b.width() * .7f, b.alpha() * .95f, STROKE);
+        out.order(HALO).submitCustomGeometry(pose, LINE_BODY, (p, buf) -> {
+            for (Bolt b : bolts) ribbon(p, buf, view, b, b.width() * 9, b.alpha() * .42f, b.halo());
         });
-        layers.apply(1).submitCustomGeometry(pose, LINE, (p, buf) -> {
+        out.order(AIR).submitCustomGeometry(pose, LINE_BODY, (p, buf) -> {
+            for (Bolt b : bolts) ribbon(p, buf, view, b, b.width() * 4, b.alpha() * .95f, DEEP);
+        });
+        out.order(LIGHT).submitCustomGeometry(pose, LINE, (p, buf) -> {
             for (Bolt b : bolts) {
-                ribbon(p, buf, view, b, b.width(), b.alpha() * .55f, BOLT);
-                ribbon(p, buf, view, b, b.width() * .3f, b.alpha(), HOT);
+                ribbon(p, buf, view, b, b.width() * 9, b.alpha() * .2f, b.halo());
+                ribbon(p, buf, view, b, b.width() * 3, b.alpha() * .8f, ELECTRIC);
+                ribbon(p, buf, view, b, b.width() * 1.7f, b.alpha(), HOT);
             }
         });
     }
@@ -106,9 +141,9 @@ abstract class LightningVeinVisual implements VeinVisual {
             Vec3 across = pts[Math.min(n, i + 1)].subtract(pts[Math.max(0, i - 1)]).cross(view.cam().subtract(at));
             if (across.lengthSqr() < 1e-12) continue;
             float s = i / (float) n;
-            float thin = b.arc() ? .4f + .6f * Mth.sin(Mth.PI * s) : 1 - .7f * s;
+            float thin = b.arc() ? .45f + .55f * Mth.sin(Mth.PI * s) : 1 - .6f * s;
             across = across.normalize().scale(w * .5f * thin);
-            int c = VfxParts.argb(alpha * (b.arc() ? 1 : 1 - .55f * s * s) * VfxParts.fade(view.cam(), at, .5, 1.6), rgb);
+            int c = VfxParts.argb(alpha * (b.arc() ? 1 : 1 - .5f * s * s) * VfxParts.fade(view.cam(), at, .5, 1.6), rgb);
             Vec3 l = at.add(across), r = at.subtract(across);
             float u = i * .25f;
             if (prevL != null) {
@@ -125,95 +160,184 @@ abstract class LightningVeinVisual implements VeinVisual {
     }
 
     /**
-     * The spark the head rides as, at {@code at} on the surface facing {@code n}: four short bolts lashing out of a
-     * white-hot flare in a deep blue halo, and small crackles popping round it, all somewhere new every tick; it lights
-     * the surface under it. The sprites are drawn a little toward the camera so a wall it runs into does not cut them.
+     * Flashes of light lying on the surface where bolts strike it: a pool of electric blue round a deep blue heart
+     * (blended, so the colour holds at noon), a blue glow and a white-hot point over it, and for the big ones light
+     * rays and a flare standing up off it.
      */
-    void head(PoseStack pose, IntFunction<OrderedSubmitNodeCollector> layers, VfxParts.View view, Vec3 at, Vec3 n, float size, double now, float alpha) {
+    static void flashes(PoseStack pose, SubmitNodeCollector out, VfxParts.View view, List<Flash> flashes) {
+        if (flashes.isEmpty()) return;
+        out.order(SHINE).submitCustomGeometry(pose, GLOW_BODY, (p, buf) -> {
+            for (Flash f : flashes) {
+                Vec3[] ab = basis(f.n());
+                VfxParts.flat(p, buf, f.at().add(f.n().scale(.012)), ab[0], ab[1], f.r() * 1.3f, 0, VfxParts.argb(.5f * f.alpha(), ELECTRIC));
+            }
+        });
+        out.order(GROUND).submitCustomGeometry(pose, GLOW_BODY, (p, buf) -> {
+            for (Flash f : flashes) {
+                Vec3[] ab = basis(f.n());
+                VfxParts.flat(p, buf, f.at().add(f.n().scale(.015)), ab[0], ab[1], f.r() * .75f, 0, VfxParts.argb(.6f * f.alpha(), DEEP));
+            }
+        });
+        out.order(LIGHT).submitCustomGeometry(pose, GLOW, (p, buf) -> {
+            for (Flash f : flashes) {
+                Vec3[] ab = basis(f.n());
+                Vec3 c = f.at().add(f.n().scale(.03));
+                VfxParts.flat(p, buf, c, ab[0], ab[1], f.r(), 0, VfxParts.argb(.45f * f.alpha(), ELECTRIC));
+                VfxParts.flat(p, buf, c, ab[0], ab[1], f.r() * .35f, 0, VfxParts.argb(.85f * f.alpha(), HOT));
+            }
+        });
+        boolean any = false;
+        for (Flash f : flashes) any |= f.rays();
+        if (!any) return;
+        out.order(LIGHT).submitCustomGeometry(pose, RAYS, (p, buf) -> {
+            for (Flash f : flashes) {
+                if (!f.rays()) continue;
+                Vec3 c = toward(view, f.at().add(f.n().scale(f.r() * .3)), f.r() * .6);
+                VfxParts.sprite(p, buf, view, c, f.r() * 1.1f, (float) (unit(Double.doubleToLongBits(f.at().x), 1, 0) * Mth.TWO_PI),
+                        VfxParts.argb(.75f * f.alpha(), ELECTRIC));
+            }
+        });
+        out.order(LIGHT).submitCustomGeometry(pose, FLARE, (p, buf) -> {
+            for (Flash f : flashes) {
+                if (!f.rays()) continue;
+                Vec3 c = toward(view, f.at().add(f.n().scale(f.r() * .3)), f.r() * .6);
+                VfxParts.sprite(p, buf, view, c, f.r() * .4f, 0, VfxParts.argb(f.alpha(), HOT));
+            }
+        });
+    }
+
+    /**
+     * A band lying on the surface along {@code marks}, {@code half} × the vein's width to each side, {@code lift} off
+     * it: solid across the middle {@code plateau} of it and fading out to both edges. U runs along it,
+     * {@code uPerBlock} a block from {@code uShift}; V across it spans {@code vSpan} round {@code vMid}. Each mark is
+     * coloured by {@code shade}; a stretch turning a corner, or transparent at both ends, is left out.
+     */
+    static void band(PoseStack.Pose pose, VertexConsumer buf, Iterable<VeinWake.Mark> marks, double now, float half, float plateau,
+            float lift, float uPerBlock, float uShift, float vMid, float vSpan, VeinWake.Shade shade) {
+        VeinWake.Mark a = null;
+        int ca = 0;
+        float[] across = {-1, -plateau, plateau, 1};
+        for (VeinWake.Mark b : marks) {
+            int cb = shade.argb(b, now - b.tick());
+            if (a != null && a.n().equals(b.n()) && (ca >>> 24 != 0 || cb >>> 24 != 0) && a.at().distanceToSqr(b.at()) > 1e-8) {
+                Vec3 sa = a.side().scale(a.width() * half), sb = b.side().scale(b.width() * half);
+                Vec3 pa = a.at().add(a.n().scale(lift)), pb = b.at().add(b.n().scale(lift));
+                float u0 = a.along() * uPerBlock + uShift, u1 = b.along() * uPerBlock + uShift;
+                for (int k = 0; k < 3; k++) {
+                    float x0 = across[k], x1 = across[k + 1];
+                    int a0 = k == 0 ? ca & 0xFFFFFF : ca, a1 = k == 2 ? ca & 0xFFFFFF : ca;
+                    int b0 = k == 0 ? cb & 0xFFFFFF : cb, b1 = k == 2 ? cb & 0xFFFFFF : cb;
+                    float v0 = vMid + x0 * vSpan * .5f, v1 = vMid + x1 * vSpan * .5f;
+                    VfxParts.vertex(pose, buf, pa.add(sa.scale(x0)), u0, v0, a0);
+                    VfxParts.vertex(pose, buf, pa.add(sa.scale(x1)), u0, v1, a1);
+                    VfxParts.vertex(pose, buf, pb.add(sb.scale(x1)), u1, v1, b1);
+                    VfxParts.vertex(pose, buf, pb.add(sb.scale(x0)), u1, v0, b0);
+                }
+            }
+            a = b;
+            ca = cb;
+        }
+    }
+
+    /**
+     * The spark a head rides as, at {@code at} on the surface facing {@code n}: four bolts lashing out of a white-hot
+     * flare in a deep blue halo, crackles popping round it, all somewhere new every tick, and the surface lit under
+     * it. The sprites are drawn a little toward the camera so a wall it runs into does not cut them.
+     */
+    void head(PoseStack pose, SubmitNodeCollector out, VfxParts.View view, Vec3 at, Vec3 n, float size, double now, float alpha) {
         // The sprites a little higher than the heart, so the surface does not cut the halo's lower edge.
         Vec3 heart = at.add(n.scale(size * .5)), c = toward(view, at.add(n.scale(size * .75)), size * 1.6);
         float a = alpha * VfxParts.fade(view.cam(), c, .6, 1.8);
         if (a <= .01f) return;
         long beat = (long) Math.floor(now);
-        float flicker = .8f + .2f * (float) unit(seed, 41, beat);
+        float flicker = strobe(seed, beat);
         Vec3[] ab = basis(n);
         List<Bolt> lashes = new ArrayList<>(4);
         for (int i = 0; i < 4; i++) {
-            Vec3 out = new Vec3(unit(seed, 60 + i, beat) * 2 - 1, unit(seed, 64 + i, beat) * 2 - 1, unit(seed, 68 + i, beat) * 2 - 1);
-            if (out.lengthSqr() < 1e-4) continue;
-            out = out.normalize();
+            Vec3 out2 = new Vec3(unit(seed, 60 + i, beat) * 2 - 1, unit(seed, 64 + i, beat) * 2 - 1, unit(seed, 68 + i, beat) * 2 - 1);
+            if (out2.lengthSqr() < 1e-4) continue;
+            out2 = out2.normalize();
             // Out of the surface, never into it.
-            if (out.dot(n) < 0) out = out.subtract(n.scale(1.6 * out.dot(n))).normalize();
-            double len = size * (.8 + .7 * unit(seed, 72 + i, beat));
-            Vec3 up = Math.abs(out.dot(n)) < .9 ? n : ab[0];
-            lashes.add(new Bolt(bolt(seed ^ beat * 0x5851F42DL ^ i * 0x9E3779B9L, heart, heart.add(out.scale(len)), up, .2 * len, .08 * len, 6),
-                    .22f * size, a, false));
+            if (out2.dot(n) < 0) out2 = out2.subtract(n.scale(1.6 * out2.dot(n))).normalize();
+            double len = size * (.9 + .8 * unit(seed, 72 + i, beat));
+            Vec3 up = Math.abs(out2.dot(n)) < .9 ? n : ab[0];
+            lashes.add(new Bolt(bolt(seed ^ beat * 0x5851F42DL ^ i * 0x9E3779B9L, heart, heart.add(out2.scale(len)), up, .2 * len, .08 * len, 6),
+                    .05f * size, a * flicker, false, i % 2 == 0 ? ELECTRIC : VIOLET));
         }
-        bolts(pose, layers, view, lashes);
-        // Three small crackles popping round it, somewhere new every tick (EnchantedGround's electricity flipbook).
+        // Three crackles popping round it, somewhere new every tick (EnchantedGround's electricity flipbook).
         Vec3[] pops = new Vec3[3];
         for (int i = 0; i < 3; i++) {
-            double turn = Mth.TWO_PI * unit(seed, 44 + i, beat), out = size * (.5 + .5 * unit(seed, 47 + i, beat));
-            pops[i] = c.add(ab[0].scale(Math.cos(turn) * out)).add(ab[1].scale(Math.sin(turn) * out)).add(n.scale((unit(seed, 50 + i, beat) - .4) * size));
+            double turn = Mth.TWO_PI * unit(seed, 44 + i, beat), dist = size * (.5 + .5 * unit(seed, 47 + i, beat));
+            pops[i] = c.add(ab[0].scale(Math.cos(turn) * dist)).add(ab[1].scale(Math.sin(turn) * dist)).add(n.scale((unit(seed, 50 + i, beat) - .4) * size));
         }
-        layers.apply(0).submitCustomGeometry(pose, GLOW_BODY, (p, buf) -> {
-            VfxParts.sprite(p, buf, view, c, size * 1.25f, 0, VfxParts.argb(a * .32f, DEEP));
-            VfxParts.flat(p, buf, at.add(n.scale(.02)), ab[0], ab[1], size * 2.4f, 0, VfxParts.argb(a * .3f, DEEP));
+        out.order(GROUND).submitCustomGeometry(pose, GLOW_BODY, (p, buf) ->
+                VfxParts.flat(p, buf, at.add(n.scale(.02)), ab[0], ab[1], size * 2.6f, 0, VfxParts.argb(a * .55f, DEEP)));
+        out.order(AIR).submitCustomGeometry(pose, GLOW_BODY, (p, buf) -> VfxParts.sprite(p, buf, view, c, size * 1.3f, 0, VfxParts.argb(a * .45f, DEEP)));
+        out.order(AIR).submitCustomGeometry(pose, POPS_BODY, (p, buf) -> {
+            for (int i = 0; i < 3; i++) electric(p, buf, view, pops[i], size * .55f, beat, i, VfxParts.argb(a * .85f, DEEP));
         });
-        layers.apply(0).submitCustomGeometry(pose, ELECTRIC_BODY, (p, buf) -> {
-            for (int i = 0; i < 3; i++) electric(p, buf, view, pops[i], size * .5f, beat, i, VfxParts.argb(a * .8f, STROKE));
+        bolts(pose, out, view, lashes);
+        out.order(LIGHT).submitCustomGeometry(pose, GLOW, (p, buf) -> {
+            VfxParts.flat(p, buf, at.add(n.scale(.03)), ab[0], ab[1], size * 2.8f, 0, VfxParts.argb(a * .7f * flicker, ELECTRIC));
+            VfxParts.sprite(p, buf, view, c, size * 1.2f, 0, VfxParts.argb(a * .6f * flicker, ELECTRIC));
         });
-        layers.apply(1).submitCustomGeometry(pose, GLOW, (p, buf) -> {
-            VfxParts.flat(p, buf, at.add(n.scale(.03)), ab[0], ab[1], size * 2.6f, 0, VfxParts.argb(a * .6f * flicker, BOLT));
-            VfxParts.sprite(p, buf, view, c, size * 1.05f, 0, VfxParts.argb(a * .55f * flicker, BOLT));
+        out.order(LIGHT).submitCustomGeometry(pose, POPS, (p, buf) -> {
+            for (int i = 0; i < 3; i++) electric(p, buf, view, pops[i], size * .5f, beat, i, VfxParts.argb(a, i == 1 ? VIOLET : PALE));
         });
-        layers.apply(1).submitCustomGeometry(pose, ELECTRIC, (p, buf) -> {
-            for (int i = 0; i < 3; i++) electric(p, buf, view, pops[i], size * .48f, beat, i, VfxParts.argb(a, PALE));
-        });
-        layers.apply(1).submitCustomGeometry(pose, FLARE, (p, buf) ->
-                VfxParts.sprite(p, buf, view, c, size * .65f * flicker, 0, VfxParts.argb(a, HOT)));
+        out.order(LIGHT).submitCustomGeometry(pose, FLARE, (p, buf) ->
+                VfxParts.sprite(p, buf, view, c, size * .7f * flicker, 0, VfxParts.argb(a, HOT)));
     }
 
     /** One of the electricity flipbook's strong frames (the first six of its 4×2), facing the camera, picked and turned anew every tick. */
-    private void electric(PoseStack.Pose pose, VertexConsumer buf, VfxParts.View view, Vec3 c, float r, long beat, int i, int color) {
+    void electric(PoseStack.Pose pose, VertexConsumer buf, VfxParts.View view, Vec3 c, float r, long beat, int i, int color) {
         int f = (int) (unit(seed, 54 + i, beat) * 6);
         float u0 = (f % 4) / 4f, v0 = (f / 4) / 2f;
         VfxParts.sprite(pose, buf, view, c, r, r, (float) (unit(seed, 57 + i, beat) * Mth.TWO_PI), u0, v0, u0 + .25f, v0 + .5f, color);
     }
 
     /**
-     * The shock where the head stopped on something, {@code BURST} ticks: a flash and the shock flipbook playing
-     * through, and six bolts running out over the surface from the spot, taking a new shape every tick.
+     * The shock where the head stopped on something, {@code BURST} ticks: a flash with light rays, the shock flipbook
+     * playing through, and seven bolts running out over the surface from the spot, taking a new shape every tick.
      */
-    void burst(PoseStack pose, IntFunction<OrderedSubmitNodeCollector> layers, VfxParts.View view, LiveVein vein, double now) {
+    void burst(PoseStack pose, SubmitNodeCollector out, VfxParts.View view, LiveVein vein, double now) {
         if (struckAt < 0) return;
         double age = now - struckAt;
         if (age < 0 || age >= BURST) return;
-        float k = (float) (age / BURST), w = Math.max(.5f, vein.width());
+        float k = (float) (age / BURST), w = Math.max(.6f, vein.width());
         long beat = (long) Math.floor(now);
         // The sprites held up off the surface and toward the camera, so neither the surface nor a wall cuts them.
         Vec3 n = vein.normal(), at = vein.pos(), c = toward(view, at.add(n.scale(size(vein) * .5 + .35 * w)), w * 2.2);
         Vec3[] ab = basis(n);
-        List<Bolt> bolts = new ArrayList<>(6);
-        for (int i = 0; i < 6; i++) {
-            double turn = Mth.TWO_PI * (i + .6 * unit(seed, 61, i)) / 6;
-            Vec3 out = ab[0].scale(Math.cos(turn)).add(ab[1].scale(Math.sin(turn)));
-            double len = w * (.9 + .9 * unit(seed, 62, i)) * (.45 + .55 * Math.min(1, age / 1.5));
-            Vec3 from = at.add(n.scale(.08)), to = at.add(out.scale(len)).add(n.scale(.02));
-            bolts.add(new Bolt(bolt(seed ^ beat * 0x5851F42DL ^ i, from, to, n, .1 * len, .15 * len, 9), .16f * w,
-                    .95f * (1 - VfxParts.smooth(.35f, 1, k)), false));
+        List<Bolt> bolts = new ArrayList<>(7);
+        float strobe = strobe(seed, beat);
+        for (int i = 0; i < 7; i++) {
+            double turn = Mth.TWO_PI * (i + .6 * unit(seed, 61, i)) / 7;
+            Vec3 dir = ab[0].scale(Math.cos(turn)).add(ab[1].scale(Math.sin(turn)));
+            double len = w * (1.1 + 1.1 * unit(seed, 62, i)) * (.45 + .55 * Math.min(1, age / 1.5));
+            Vec3 from = at.add(n.scale(.1)), to = at.add(dir.scale(len)).add(n.scale(.02));
+            bolts.add(new Bolt(bolt(seed ^ beat * 0x5851F42DL ^ i, from, to, n, .1 * len, .15 * len, 9), .05f * w,
+                    strobe * (1 - VfxParts.smooth(.35f, 1, k)), false, i % 2 == 0 ? ELECTRIC : VIOLET));
         }
-        bolts(pose, layers, view, bolts);
-        float flash = 1 - VfxParts.smooth(0, .45f, k);
+        float flash = 1 - VfxParts.smooth(0, .45f, k), roll = (float) (unit(seed, 63, 0) * Mth.TWO_PI), shock = 1 - VfxParts.smooth(.5f, 1, k);
         int frame = Math.min(15, 2 + (int) (age * 14 / BURST));
-        layers.apply(0).submitCustomGeometry(pose, GLOW_BODY, (p, buf) ->
-                VfxParts.sprite(p, buf, view, c, w * .9f * (.7f + .5f * k), 0, VfxParts.argb(.4f * (1 - k), DEEP)));
-        layers.apply(1).submitCustomGeometry(pose, SHOCK, (p, buf) ->
-                frame(p, buf, view, c, w * .95f, (float) (unit(seed, 63, 0) * Mth.TWO_PI), frame, VfxParts.argb(1 - VfxParts.smooth(.5f, 1, k), PALE)));
-        layers.apply(1).submitCustomGeometry(pose, FLARE, (p, buf) ->
-                VfxParts.sprite(p, buf, view, c, w * .85f * (.5f + .5f * flash), 0, VfxParts.argb(flash, HOT)));
-        layers.apply(1).submitCustomGeometry(pose, GLOW, (p, buf) ->
-                VfxParts.flat(p, buf, at.add(n.scale(.03)), ab[0], ab[1], w * 2.4f, 0, VfxParts.argb(.7f * (1 - k), BOLT)));
+        out.order(SHINE).submitCustomGeometry(pose, GLOW_BODY, (p, buf) ->
+                VfxParts.flat(p, buf, at.add(n.scale(.012)), ab[0], ab[1], w * 2.4f, 0, VfxParts.argb(.55f * (1 - k), ELECTRIC)));
+        out.order(GROUND).submitCustomGeometry(pose, GLOW_BODY, (p, buf) ->
+                VfxParts.flat(p, buf, at.add(n.scale(.015)), ab[0], ab[1], w * 1.3f, 0, VfxParts.argb(.7f * (1 - k), DEEP)));
+        // The shock's colour held blended under its light: a blue glow, and its flipbook in deep blue a little wider.
+        out.order(HALO).submitCustomGeometry(pose, GLOW_BODY, (p, buf) ->
+                VfxParts.sprite(p, buf, view, c, w * (1.1f + .5f * k), 0, VfxParts.argb(.5f * (1 - k), ELECTRIC)));
+        out.order(AIR).submitCustomGeometry(pose, SHOCK_BODY, (p, buf) ->
+                frame(p, buf, view, c, w * 1.15f, roll, frame, VfxParts.argb(.9f * shock, DEEP)));
+        bolts(pose, out, view, bolts);
+        out.order(LIGHT).submitCustomGeometry(pose, SHOCK, (p, buf) ->
+                frame(p, buf, view, c, w * 1.05f, roll, frame, VfxParts.argb(shock, PALE)));
+        out.order(LIGHT).submitCustomGeometry(pose, RAYS, (p, buf) ->
+                VfxParts.sprite(p, buf, view, c, w * 1.6f * (.6f + .4f * k), (float) (unit(seed, 64, 0) * Mth.TWO_PI), VfxParts.argb(.8f * flash, ELECTRIC)));
+        out.order(LIGHT).submitCustomGeometry(pose, FLARE, (p, buf) ->
+                VfxParts.sprite(p, buf, view, c, w * .9f * (.5f + .5f * flash), 0, VfxParts.argb(flash, HOT)));
+        out.order(LIGHT).submitCustomGeometry(pose, GLOW, (p, buf) ->
+                VfxParts.flat(p, buf, at.add(n.scale(.03)), ab[0], ab[1], w * 2.4f, 0, VfxParts.argb(.5f * (1 - k), ELECTRIC)));
     }
 
     /**

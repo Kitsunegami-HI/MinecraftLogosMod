@@ -1,9 +1,10 @@
 package dev.logos.client;
 
 /**
- * The lightning vein's two looks (see VEIN_VFX.md): passing over the ground, a surge of current racing along it
- * ({@link LightningSurgeVeinVisual}); and when it lingers, the ground left charged, a crack of light with thunder runes
- * and arcs leaping along it ({@link LightningLingeringVeinVisual}).
+ * The lightning vein's two looks (see VEIN_VFX.md): passing over the ground, an electric slash riding the head with a
+ * bolt chaining behind it and a scorched streak left on the ground ({@link LightningSurgeVeinVisual}); and when it
+ * lingers, the ground left charged, a crackling strip with arcs leaping over it and tall bolts snapping up out of it
+ * ({@link LightningLingeringVeinVisual}).
  */
 final class LightningVeins {
     private LightningVeins() {}
