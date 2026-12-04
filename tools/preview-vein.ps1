@@ -5,23 +5,23 @@
 .DESCRIPTION
 每个元素依次演示：划过、撞墙、留 3 秒（冒出、停下、近看、消失）、环扩、爬墙、夜里。
 窗口里能看到实时的动态，截图存在 build\ldlib2-uitest\screenshots\logos_<元素>_vein\。
-做好外观的元素：fire、frost、life、physical；core 是公共晶体（灰色噪声加奥术配色）。
-不写元素时把做好的四个都跑一遍。场景跑完窗口会自己关掉。
+做好外观的元素：fire、frost、life、physical、lightning、void、arcane；core 是公共晶体（灰色噪声加奥术配色）。
+不写元素时把做好的七个都跑一遍。场景跑完窗口会自己关掉。
 
 .EXAMPLE
 tools\preview-vein.ps1 fire
-tools\preview-vein.ps1 life,physical
+tools\preview-vein.ps1 lightning,void,arcane
 tools\preview-vein.ps1 frost -Headless   # 不开窗口，只要截图
 #>
 param(
-    [Parameter(Position = 0)][string[]]$Element = @('fire', 'frost', 'life', 'physical'),
+    [Parameter(Position = 0)][string[]]$Element = @('fire', 'frost', 'life', 'physical', 'lightning', 'void', 'arcane'),
     # 不开游戏窗口，只出截图。
     [switch]$Headless,
     # 跑完不打开截图文件夹。
     [switch]$NoOpen
 )
 
-$known = @('core', 'fire', 'frost', 'life', 'physical')
+$known = @('core', 'fire', 'frost', 'life', 'physical', 'lightning', 'void', 'arcane')
 $root = Split-Path -Parent $PSScriptRoot
 $scenes = foreach ($e in ($Element -split ',')) {
     $e = $e.Trim().ToLower()
