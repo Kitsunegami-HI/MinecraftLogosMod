@@ -699,7 +699,7 @@ final class EffectRunes {
                 });
         def("copy", EFFECT, ACTION).each("target").p("count", NUM).kw("spread", NUM, "10").stab(2)
                 .doc("复制飞行中的弹射物（箭矢、火球、三叉戟……），复制品左右交替偏开 :spread 度。"
-                        + "复制品不能再被复制，复制出的箭矢和三叉戟不能拾取。每份 3 魔力，一次最多 8 份")
+                        + "复制品不能再被复制，标签 #logos:uncopyable 里的弹射物也不复制，复制出的箭矢和三叉戟不能拾取。每份 3 魔力，一次最多 8 份")
                 .exec((n, c) -> {
                     int count = (int) clamp(Math.round(num(n.arg(1), c)), 0, 8);
                     double spread = clamp(num(kw(n, "spread"), c), 0, 90);
