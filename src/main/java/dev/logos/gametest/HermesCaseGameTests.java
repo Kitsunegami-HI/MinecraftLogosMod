@@ -230,13 +230,25 @@ final class HermesCaseGameTests {
         ItemStack bundle = new ItemStack(Items.BUNDLE);
         bundle.set(DataComponents.BUNDLE_CONTENTS, new BundleContents(List.of(new ItemStack(Items.DIAMOND, 10))));
         box.storage().set(g + 3, ItemResource.of(bundle), 1);
+        // 1.21.1: where a bundle may not change, a click on it is an ordinary click, so a right-click picks it up whole.
         menu.clicked(slotFor(menu, g + 3), 1, ClickType.PICKUP, p);
-        h.assertTrue(menu.getCarried().isEmpty(), "a right-click took " + menu.getCarried() + " out of the bundle in the case");
-        menu.setCarried(new ItemStack(Items.EMERALD, 16));
-        menu.clicked(slotFor(menu, g + 3), 0, ClickType.PICKUP, p);
-        h.assertTrue(menu.getCarried().getCount() == 16, "a click put emeralds into the bundle in the case, where they were lost");
-        BundleContents kept = box.storage().getResource(g + 3).get(DataComponents.BUNDLE_CONTENTS);
-        h.assertTrue(kept != null && kept.itemCopyStream().mapToInt(ItemStack::getCount).sum() == 10, "the bundle in the case holds " + kept);
+        BundleContents taken = menu.getCarried().get(DataComponents.BUNDLE_CONTENTS);
+        h.assertTrue(menu.getCarried().isEmpty() || taken != null && taken.itemCopyStream().mapToInt(ItemStack::getCount).sum() == 10,
+                "a right-click took " + menu.getCarried() + " out of the bundle in the case");
+        // 1.21.1 fills a bundle with a right-click (26.1 with a left one): neither may swallow the stack into a copy. Where
+        // the bundle may not change the click swaps the two, and nothing is lost.
+        for (int button : new int[] {1, 0}) {
+            box.storage().set(g + 3, ItemResource.of(bundle), 1);
+            menu.setCarried(new ItemStack(Items.EMERALD, 16));
+            menu.clicked(slotFor(menu, g + 3), button, ClickType.PICKUP, p);
+            int emeralds = count(box.storage(), Items.EMERALD) + p.getInventory().countItem(Items.EMERALD)
+                    + (menu.getCarried().is(Items.EMERALD) ? menu.getCarried().getCount() : 0);
+            h.assertTrue(emeralds == 16, "a click put emeralds into the bundle in the case, where they were lost");
+            ItemStack held = menu.getCarried().is(Items.BUNDLE) ? menu.getCarried() : box.storage().getResource(g + 3).toStack();
+            BundleContents kept = held.get(DataComponents.BUNDLE_CONTENTS);
+            h.assertTrue(kept != null && kept.itemCopyStream().mapToInt(ItemStack::getCount).sum() == 10, "the bundle in the case holds " + kept);
+        }
+        menu.setCarried(ItemStack.EMPTY);
         p.containerMenu = p.inventoryMenu;
         h.succeed();
     }
