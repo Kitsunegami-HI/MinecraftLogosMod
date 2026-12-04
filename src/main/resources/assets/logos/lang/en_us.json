@@ -1646,6 +1646,7 @@
   "logos.editor.reach": "Targets that a heal, ward, or empower spell can reach (inferred if none checked)",
   "logos.editor.no_dividers": "You carry no measured dividers: right-click the start block, then the target block",
   "logos.editor.invalid": "✗ The spell does not hold: %s",
+  "logos.editor.unreadable": "✗ The spell on this page no longer reads: %s",
   "logos.wheel.voice_slot": "🗣 Spoken Spell",
   "logos.wheel.voice": "Spoken Spell",
   "logos.wheel.voice_how": "Hold right-click and say the spell's name to cast",
