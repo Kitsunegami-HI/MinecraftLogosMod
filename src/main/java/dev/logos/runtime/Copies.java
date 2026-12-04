@@ -6,10 +6,15 @@ import java.util.WeakHashMap;
 
 import org.jspecify.annotations.Nullable;
 
+import dev.logos.LogosMod;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.TagKey;
 import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 import net.minecraft.world.level.storage.TagValueInput;
@@ -22,6 +27,8 @@ import net.minecraft.world.phys.Vec3;
  * picked up (so it is not an item duplicator).
  */
 public final class Copies {
+    /** Projectile types that are never copied: areas and fields an add-on or datapack builds as projectiles. */
+    public static final TagKey<EntityType<?>> UNCOPYABLE = TagKey.create(Registries.ENTITY_TYPE, Identifier.fromNamespaceAndPath(LogosMod.MODID, "uncopyable"));
     /** Copy → the projectile it was made from (server only, short-lived entities). */
     private static final Map<Entity, UUID> ORIGIN = new WeakHashMap<>();
 
@@ -32,7 +39,7 @@ public final class Copies {
     }
 
     public static boolean canCopy(Entity e) {
-        return e instanceof Projectile && e.isAlive() && !ORIGIN.containsKey(e);
+        return e instanceof Projectile && e.isAlive() && !ORIGIN.containsKey(e) && !e.getType().builtInRegistryHolder().is(UNCOPYABLE);
     }
 
     /** A copy of {@code p} turned {@code yawDegrees} about the vertical axis, already in the world; null if it could not be made. */
