@@ -5,7 +5,6 @@ import org.jspecify.annotations.Nullable;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 
-import net.minecraft.client.renderer.OrderedSubmitNodeCollector;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
@@ -39,6 +38,11 @@ final class VoidRiftVeinVisual extends VoidVeinVisual {
     private static final float COLLAPSE = 8, FLASH = 9;
     /** The eye's radius and its swirl's, per block of the vein's width (taken as at least {@link #NARROW}). */
     private static final float EYE = .55f, POOL = 1.05f, NARROW = .8f;
+    /**
+     * The eye's layers over the light ({@code out.order(2)} to {@code (4)}): the deeper violet veiling the glow inside its
+     * rim, the tear at its heart, and what lies in front of the tear (and the flash where it broke).
+     */
+    private static final int SHROUD = GLOWS + 1, HEART = GLOWS + 2, FRONT = GLOWS + 3;
 
     /** Per block crawled: chunks of the ground torn loose, wisps of smoke drawn into the slit, shock rings as it seals. */
     private static final double SHARDS_PER_BLOCK = 1.7, WISPS_PER_BLOCK = 2, SHOCKS_PER_BLOCK = .7;
@@ -224,33 +228,31 @@ final class VoidRiftVeinVisual extends VoidVeinVisual {
         VfxParts.View view = VfxParts.View.of(camera);
         // While the clock is stopped the server still moves the head on; it stays where the last tick left it.
         Vec3 head = vein.ended() ? null : frozen ? vein.prev() : vein.at(partialTick);
-        tear(pose, out, cam, vein, now, head);
-        pose.pushPose();
-        pose.translate(-cam.x, -cam.y, -cam.z);
+        tear(pose, cam, vein, now, head);
+        PoseStack world = world(pose, cam);
         float since = vein.ended() ? vein.sinceEnd() - 1 + (frozen ? 0 : partialTick) : 0;
         float gone = vein.ended() ? Mth.clamp(since / COLLAPSE, 0, 1) : 0;
         float flare = vein.struck() ? Mth.sin(Mth.PI * Mth.clamp(since / COLLAPSE, 0, 1)) : 0;
         boolean near = vein.pos().distanceTo(cam) < NEAR;
-        shards(pose, out, cam, now);
+        shards(world, cam, now);
         if (near) {
-            smoke.submit(pose, out, SMOKE, view, now);
-            shades.submit(pose, out, SHADE_MOTE, view, now);
+            layers.add(BODIES, o -> smoke.submit(world, o, SMOKE, view, now));
+            layers.add(BODIES, o -> shades.submit(world, o, SHADE_MOTE, view, now));
         }
-        shockShades.submit(pose, out, SHOCK_SHADE, view, now);
+        layers.add(BODIES, o -> shockShades.submit(world, o, SHOCK_SHADE, view, now));
         // Stopped on something, it breaks a little short of it rather than in it.
         Vec3 at = head != null ? head : vein.struck() ? vein.pos().subtract(vein.dir().scale(eyeRadius(vein) * 1.2)) : vein.pos();
-        if (gone < 1) eyeAt(pose, out, view, vein, at, now, gone, flare, light);
-        OrderedSubmitNodeCollector glows = out.order(1);
-        shocks.submit(pose, glows, RING, view, now);
-        torn.submit(pose, glows, TORN, view, now);
+        if (gone < 1) eyeAt(world, layers, view, vein, at, now, gone, flare, light);
+        layers.add(GLOWS, o -> shocks.submit(world, o, RING, view, now));
+        layers.add(GLOWS, o -> torn.submit(world, o, TORN, view, now));
         if (near) {
-            smokeGlow.submit(pose, glows, SMOKE_GLOW, view, now);
-            motes.submit(pose, glows, MOTE, view, now);
+            layers.add(GLOWS, o -> smokeGlow.submit(world, o, SMOKE_GLOW, view, now));
+            layers.add(GLOWS, o -> motes.submit(world, o, MOTE, view, now));
         }
         if (struckAt != Long.MIN_VALUE && now - struckAt < FLASH) {
-            flash(pose, out.order(4), view, vein, at, (float) (now - struckAt) / FLASH);
+            flash(world, layers, view, vein, at, (float) (now - struckAt) / FLASH);
         }
-        pose.popPose();
+        flush(out);
     }
 
     /**
@@ -261,9 +263,9 @@ final class VoidRiftVeinVisual extends VoidVeinVisual {
      * it runs behind the tear and in front of it. Each glow over a deeper violet (blended) so it reads by day, less of
      * it the darker it is there ({@code day}, 0 to 1), and the glow inside the rim veiled in it again so the rims stand
      * out. {@code gone} is how far it has broken (0 whole, 1 gone), {@code flare} how much it swells as it breaks on
-     * something. {@code pose} is moved so it takes world positions.
+     * something. Kept in {@code layers}; {@code pose} is moved so it takes world positions.
      */
-    private static void eyeAt(PoseStack pose, SubmitNodeCollector out, VfxParts.View view, LiveVein vein, Vec3 at, double now,
+    private static void eyeAt(PoseStack pose, VeinLayers layers, VfxParts.View view, LiveVein vein, Vec3 at, double now,
             float gone, float flare, float day) {
         Vec3 n = vein.normal(), cross = vein.dir().cross(n);
         if (cross.lengthSqr() < 1e-6) return;
@@ -278,47 +280,44 @@ final class VoidRiftVeinVisual extends VoidVeinVisual {
         int disc = VfxParts.lerpColor(LIGHT, PALE, .45f), rim = VfxParts.lerpColor(LIGHT, PALE, .6f);
         float under = .55f + .45f * day, dark = 1 - day;
         // Under the light: the ground stained deep violet, the swirl's arms, the eye's body, the disc's far half.
-        out.submitCustomGeometry(pose, GLOW_SHADE, (p, buf) -> {
+        layers.add(BODIES, pose, GLOW_SHADE, (p, buf) -> {
             VfxParts.flat(p, buf, floor, side, f, pool * 1.5f, 0, VfxParts.argb(.6f * under * g, DEEP));
             VfxParts.sprite(p, buf, view, centre, r * 1.8f, 0, VfxParts.argb(.85f * under * a, DEEP));
         });
-        out.submitCustomGeometry(pose, SWIRL_SHADE, (p, buf) -> VfxParts.flat(p, buf, floor.add(n.scale(.002)), side, f, pool * 1.35f,
+        layers.add(BODIES, pose, SWIRL_SHADE, (p, buf) -> VfxParts.flat(p, buf, floor.add(n.scale(.002)), side, f, pool * 1.35f,
                 -spin * .8f, VfxParts.argb(.8f * under * g, DEEP)));
-        out.submitCustomGeometry(pose, RING_SHADE, (p, buf) -> half(p, buf, centre, side, f, toCam, false, r * 1.95f, 0,
+        layers.add(BODIES, pose, RING_SHADE, (p, buf) -> half(p, buf, centre, side, f, toCam, false, r * 1.95f, 0,
                 VfxParts.argb(.6f * under * a, DEEP)));
-        OrderedSubmitNodeCollector glows = out.order(1);
-        glows.submitCustomGeometry(pose, SWIRL, (p, buf) -> {
+        layers.add(GLOWS, pose, SWIRL, (p, buf) -> {
             VfxParts.flat(p, buf, floor.add(n.scale(.004)), side, f, pool * 1.35f, -spin * .8f + .3f, VfxParts.argb(.9f * g, LIGHT));
             VfxParts.flat(p, buf, floor.add(n.scale(.008)), side, f, pool * .85f, -spin * 1.5f, VfxParts.argb(.3f * g, PALE));
         });
-        glows.submitCustomGeometry(pose, GLOW, (p, buf) -> {
+        layers.add(GLOWS, pose, GLOW, (p, buf) -> {
             // The light it throws on the ground, more of it by night, and its own glow.
             VfxParts.flat(p, buf, floor.add(n.scale(.006)), side, f, pool * (1.3f + .4f * dark), 0,
                     VfxParts.argb((.35f + .5f * dark) * g, LIGHT));
             VfxParts.sprite(p, buf, view, centre, r * 1.75f, 0, VfxParts.argb((.45f + .2f * dark + .4f * flare) * a, LIGHT));
         });
         // What it draws in, streaming toward its heart.
-        glows.submitCustomGeometry(pose, DRAWN, (p, buf) -> VfxParts.sprite(p, buf, view, centre, r * 1.9f, spin * .7f,
+        layers.add(GLOWS, pose, DRAWN, (p, buf) -> VfxParts.sprite(p, buf, view, centre, r * 1.9f, spin * .7f,
                 VfxParts.argb(.35f * a, LIGHT)));
-        glows.submitCustomGeometry(pose, RING, (p, buf) -> half(p, buf, centre, side, f, toCam, false, r * 1.9f, spin * .4f,
+        layers.add(GLOWS, pose, RING, (p, buf) -> half(p, buf, centre, side, f, toCam, false, r * 1.9f, spin * .4f,
                 VfxParts.argb(a, disc)));
-        glows.submitCustomGeometry(pose, SPARKLE, (p, buf) -> half(p, buf, centre, side, f, toCam, false, r * 1.7f, -spin * .6f,
+        layers.add(GLOWS, pose, SPARKLE, (p, buf) -> half(p, buf, centre, side, f, toCam, false, r * 1.7f, -spin * .6f,
                 VfxParts.argb(.9f * a, rim)));
         // Deeper violet over the glow inside the rim, so the rims stand out of it, and under the disc's near half.
-        OrderedSubmitNodeCollector veil = out.order(2);
-        veil.submitCustomGeometry(pose, VEIL_SHADE, (p, buf) -> VfxParts.sprite(p, buf, view, centre, r * 1.9f, 0,
+        layers.add(SHROUD, pose, VEIL_SHADE, (p, buf) -> VfxParts.sprite(p, buf, view, centre, r * 1.9f, 0,
                 VfxParts.argb(.6f * a, DEEP)));
-        veil.submitCustomGeometry(pose, RING_SHADE, (p, buf) -> {
+        layers.add(SHROUD, pose, RING_SHADE, (p, buf) -> {
             VfxParts.sprite(p, buf, view, centre, r * 1.35f, 0, VfxParts.argb(.5f * a, DEEP));
             half(p, buf, centre, side, f, toCam, true, r * 1.95f, 0, VfxParts.argb(.6f * a, DEEP));
         });
         // The tear, then everything in front of it.
-        out.order(3).submitCustomGeometry(pose, ORB, (p, buf) -> VfxParts.sprite(p, buf, view, centre, core, spin * .3f,
+        layers.add(HEART, pose, ORB, (p, buf) -> VfxParts.sprite(p, buf, view, centre, core, spin * .3f,
                 VfxParts.argb(a, VIOLET)));
-        OrderedSubmitNodeCollector rims = out.order(4);
-        rims.submitCustomGeometry(pose, GLOW, (p, buf) -> VfxParts.sprite(p, buf, view, centre, core * 2.2f, 0,
+        layers.add(FRONT, pose, GLOW, (p, buf) -> VfxParts.sprite(p, buf, view, centre, core * 2.2f, 0,
                 VfxParts.argb(.4f * a, PALE)));
-        rims.submitCustomGeometry(pose, RING, (p, buf) -> {
+        layers.add(FRONT, pose, RING, (p, buf) -> {
             // Light bent round the tear, and the eye's edge.
             VfxParts.sprite(p, buf, view, centre, core * 1.3f, -spin * .3f, VfxParts.argb(a, VfxParts.lerpColor(PALE, 0xFFFFFF, .5f)));
             VfxParts.sprite(p, buf, view, centre, r * 1.3f, 0, VfxParts.argb(.7f * a, VfxParts.lerpColor(LIGHT, PALE, .3f)));
@@ -331,7 +330,7 @@ final class VoidRiftVeinVisual extends VoidVeinVisual {
             }
             half(p, buf, centre, side, f, toCam, true, r * 1.9f, spin * .4f, VfxParts.argb(a, disc));
         });
-        rims.submitCustomGeometry(pose, SPARKLE, (p, buf) -> {
+        layers.add(FRONT, pose, SPARKLE, (p, buf) -> {
             VfxParts.sprite(p, buf, view, centre, r * 1.4f, spin * .25f, VfxParts.argb(.75f * a, PALE));
             half(p, buf, centre, side, f, toCam, true, r * 1.7f, -spin * .6f, VfxParts.argb(.9f * a, rim));
         });
@@ -365,18 +364,21 @@ final class VoidRiftVeinVisual extends VoidVeinVisual {
         VfxParts.vertex(pose, buf, c.add(off), (float) (.5 + x * cos + y * sin), (float) (.5 + y * cos - x * sin), color);
     }
 
-    /** The flash where the eye broke on something, {@code k} of the way through it: a burst of pale light and a flare. */
-    private static void flash(PoseStack pose, OrderedSubmitNodeCollector out, VfxParts.View view, LiveVein vein, Vec3 at, float k) {
+    /**
+     * The flash where the eye broke on something, {@code k} of the way through it: a burst of pale light and a flare,
+     * kept in {@code layers} in front of everything ({@link #FRONT}).
+     */
+    private static void flash(PoseStack pose, VeinLayers layers, VfxParts.View view, LiveVein vein, Vec3 at, float k) {
         float r = eyeRadius(vein);
         Vec3 c = at.add(vein.normal().scale(r * .95f));
         float a = (1 - VfxParts.smooth(.15f, 1, k)) * VfxParts.fade(view.cam(), c, .6, 1.8);
         if (a <= .01f) return;
         float grow = 1 + .6f * VfxParts.smooth(0, .5f, k);
-        out.submitCustomGeometry(pose, GLOW, (p, buf) -> {
+        layers.add(FRONT, pose, GLOW, (p, buf) -> {
             VfxParts.sprite(p, buf, view, c, r * grow * 1.8f, 0, VfxParts.argb(.6f * a, LIGHT));
             VfxParts.sprite(p, buf, view, c, r * grow * .8f, 0, VfxParts.argb(.7f * a, PALE));
         });
-        out.submitCustomGeometry(pose, FLARE, (p, buf) -> VfxParts.sprite(p, buf, view, c, r * grow * 2.6f, 0,
+        layers.add(FRONT, pose, FLARE, (p, buf) -> VfxParts.sprite(p, buf, view, c, r * grow * 2.6f, 0,
                 VfxParts.argb(.8f * a, VfxParts.lerpColor(LIGHT, PALE, .6f))));
     }
 }

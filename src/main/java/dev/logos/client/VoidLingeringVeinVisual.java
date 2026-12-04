@@ -27,12 +27,19 @@ final class VoidLingeringVeinVisual extends VoidVeinVisual {
     private static final float OPEN = 5, SEAL = 14, SEAL_SHARE = .35f;
     /** Ticks the head's eye takes to collapse once it has stopped. */
     private static final float COLLAPSE = 6;
+    /**
+     * The longest way one head crawls, in blocks: a sweep's whole round at the widest radius (32), a little over 201,
+     * and a tenth more for the steps it climbs and drops. What a head keeps of what it lays along its way is enough for
+     * all of it, so the whole fissure keeps its chunks and orbs to the end, a 64-block one and a long sweep alike (a
+     * ring's heads crawl 64 blocks at most, so they keep no more than that needs).
+     */
+    private static final double LONGEST = 2 * Math.PI * 32 * 1.1;
     /** Orbs per block crawled, and the most one head keeps. */
     private static final double ORBS_PER_BLOCK = .4;
-    private static final int MAX_ORBS = 20;
+    private static final int MAX_ORBS = (int) Math.ceil(ORBS_PER_BLOCK * LONGEST);
     /** Chunks of the ground torn loose per block crawled, and the most one head keeps. */
     private static final double SHARDS_PER_BLOCK = .9;
-    private static final int MAX_SHARDS = 48;
+    private static final int MAX_SHARDS = (int) Math.ceil(SHARDS_PER_BLOCK * LONGEST);
 
     /**
      * A round tear onto the void floating over the fissure: out of the surface (facing {@code n}) at {@code base},
@@ -120,17 +127,16 @@ final class VoidLingeringVeinVisual extends VoidVeinVisual {
         Vec3 cam = camera.pos;
         VfxParts.View view = VfxParts.View.of(camera);
         Vec3 head = vein.ended() ? null : vein.at(frozen ? 1 : partialTick);
-        tear(pose, out, cam, vein, now, head);
-        pose.pushPose();
-        pose.translate(-cam.x, -cam.y, -cam.z);
+        tear(pose, cam, vein, now, head);
+        PoseStack world = world(pose, cam);
         float since = vein.ended() ? vein.sinceEnd() - 1 + (frozen ? 0 : partialTick) : 0;
         float gone = vein.ended() ? Mth.clamp(since / COLLAPSE, 0, 1) : 0;
         float flare = vein.struck() ? Mth.sin(Mth.PI * gone) : 0;
         boolean near = vein.pos().distanceTo(cam) < NEAR;
-        shards(pose, out, cam, now);
+        shards(world, cam, now);
         // Stopped on something, it breaks a little short of it rather than in it.
         Vec3 at = head != null ? head : vein.struck() ? vein.pos().subtract(vein.dir().scale(vein.width() * .25)) : vein.pos();
-        if (gone < 1 && vein.pos().distanceTo(cam) < FAR) eye(pose, out, view, vein, at, now, .75f, gone, flare);
+        if (gone < 1 && vein.pos().distanceTo(cam) < FAR) eye(world, layers, view, vein, at, now, .75f, gone, flare);
         List<Portal> shown = new ArrayList<>(orbs.size());
         for (Orb o : orbs) {
             float up = o.up(now);
@@ -138,11 +144,11 @@ final class VoidLingeringVeinVisual extends VoidVeinVisual {
             Vec3 c = o.at(now, up);
             shown.add(new Portal(c, o.size() * (.35f + .65f * up), o.seed() * 6 + (float) now * .02f, up * VfxParts.fade(cam, c, .4, 1.2)));
         }
-        portals(pose, out, view, shown);
+        portals(world, layers, view, shown);
         if (near) {
-            motes.submit(pose, out, MOTE, view, now);
-            shades.submit(pose, out, SHADE_MOTE, view, now);
+            layers.add(BODIES, o -> motes.submit(world, o, MOTE, view, now));
+            layers.add(BODIES, o -> shades.submit(world, o, SHADE_MOTE, view, now));
         }
-        pose.popPose();
+        flush(out);
     }
 }

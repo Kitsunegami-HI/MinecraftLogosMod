@@ -39,7 +39,8 @@ import net.minecraft.world.phys.Vec3;
  * {@code BlackHole_Void} and {@code EnchantedGround_Void}. Chunks of the ground torn loose by the lips float over the
  * slit until it seals and draws them back in; pale specks are drawn down into the void, with dark ones among them so
  * it reads by day. The strip goes in before everything else ({@code order(-1)}) and the light after ({@code order(1)}),
- * so the glows always lie over the dark of the slit.
+ * so the glows always lie over the dark of the slit: every layer is kept in {@link #layers} and handed over lowest
+ * first at the end of each submit ({@link #flush}), so a shader pack draws them in the same order.
  */
 abstract class VoidVeinVisual implements VeinVisual {
     /** The void's violet and its pale light (VoidWrapVisual, VoidDamageVisual), a deep violet, and near-black. */
@@ -64,6 +65,13 @@ abstract class VoidVeinVisual implements VeinVisual {
     static final RenderType MOTE = VfxParts.add("void_damage/mote"), SHADE_MOTE = VfxParts.blend("void_damage/mote");
     /** The most specks, and dark specks, one head keeps at once. */
     private static final int MAX_MOTES = 64, MAX_SHADES = 24;
+    /**
+     * The layers of {@link #layers}, handed over from {@code out.order(-1)} up: the tear's strip under everything
+     * ({@code order(-1)}); the chunks, specks, hazes and deep shades ({@code order(0)}); the light ({@code order(1)}).
+     */
+    static final int UNDER = 0, BODIES = 1, GLOWS = 2;
+    /** The {@code out.order(n)} layer 0 is handed over in. */
+    private static final int FIRST = -1;
 
     /** One end of a stretch of the tear, and how open, fresh and shown it is there (0 to 1). */
     private record End(Vec3 at, Vec3 n, Vec3 dir, Vec3 side, float along, float width, float open, float fresh, float shown) {}
@@ -85,6 +93,8 @@ abstract class VoidVeinVisual implements VeinVisual {
 
     protected @Nullable VeinWake wake;
     protected final VeinMotes motes = new VeinMotes(MAX_MOTES), shades = new VeinMotes(MAX_SHADES);
+    /** What a submit draws, by layer ({@link #UNDER} up), until it is handed over at the end of it ({@link #flush}). */
+    protected final VeinLayers layers = new VeinLayers();
     private final List<Shard> shards = new ArrayList<>();
     /** Where along the lips' noise this head's tear starts, so the heads of a ring are not torn alike. */
     private final float offset = (float) (Math.random() * 64);
@@ -120,6 +130,22 @@ abstract class VoidVeinVisual implements VeinVisual {
         return wake != null && !wake.isEmpty() || !motes.isEmpty() || !shades.isEmpty() || !shards.isEmpty();
     }
 
+    /**
+     * A pose of its own that takes world positions: {@code pose} moved to the camera. {@code pose} itself is never moved,
+     * so what the tear keeps in it (positions relative to the camera) is still right when the layers are handed over.
+     */
+    protected static PoseStack world(PoseStack pose, Vec3 cam) {
+        PoseStack world = new PoseStack();
+        world.last().set(pose.last());
+        world.translate(-cam.x, -cam.y, -cam.z);
+        return world;
+    }
+
+    /** Hands every layer kept this submit to {@code out}, lowest first; the last thing a submit does. */
+    protected void flush(SubmitNodeCollector out) {
+        layers.flush(out, FIRST);
+    }
+
     // ---- shards of the ground ------------------------------------------------------------------
 
     /**
@@ -146,10 +172,10 @@ abstract class VoidVeinVisual implements VeinVisual {
         return vein.height() * (.15f + .5f * r.nextFloat());
     }
 
-    /** Draws the floating shards; {@code pose} is moved so it takes world positions. */
-    protected void shards(PoseStack pose, SubmitNodeCollector out, Vec3 cam, double now) {
+    /** Keeps the floating shards ({@link #BODIES}); {@code pose} is moved so it takes world positions. */
+    protected void shards(PoseStack pose, Vec3 cam, double now) {
         if (shards.isEmpty()) return;
-        out.submitCustomGeometry(pose, VfxParts.BLOCKS, (p, buf) -> {
+        layers.add(BODIES, pose, VfxParts.BLOCKS, (p, buf) -> {
             for (Shard s : shards) if (s.at().distanceToSqr(cam) < NEAR * NEAR) shard(p, buf, s, now);
         });
     }
@@ -174,18 +200,18 @@ abstract class VoidVeinVisual implements VeinVisual {
     // ---- the tear --------------------------------------------------------------------------------
 
     /**
-     * Draws the tear along the head's way, up to {@code head} while it crawls: the strip (before everything else, so
-     * all the light lies over it), a soft violet sheen over the slit and the veil if the look has one. {@code pose} is
-     * not moved: positions are relative to the camera.
+     * Keeps the tear along the head's way, up to {@code head} while it crawls: the strip ({@link #UNDER}, so all the
+     * light lies over it), a soft violet sheen over the slit and the veil if the look has one ({@link #GLOWS}).
+     * {@code pose} is not moved: positions are relative to the camera.
      */
-    protected void tear(PoseStack pose, SubmitNodeCollector out, Vec3 cam, LiveVein vein, double now, @Nullable Vec3 head) {
+    protected void tear(PoseStack pose, Vec3 cam, LiveVein vein, double now, @Nullable Vec3 head) {
         if (wake == null || wake.isEmpty()) return;
         List<End> ends = ends(vein, now, head);
         if (ends.size() < 2) return;
-        out.order(-1).submitCustomGeometry(pose, TEAR, (p, buf) -> layer(p, buf, cam, ends, Layer.TEAR, now, 0));
-        out.order(1).submitCustomGeometry(pose, SHEEN, (p, buf) -> layer(p, buf, cam, ends, Layer.SHEEN, now, 0));
+        layers.add(UNDER, pose, TEAR, (p, buf) -> layer(p, buf, cam, ends, Layer.TEAR, now, 0));
+        layers.add(GLOWS, pose, SHEEN, (p, buf) -> layer(p, buf, cam, ends, Layer.SHEEN, now, 0));
         float high = veil(vein);
-        if (high > 0) out.order(1).submitCustomGeometry(pose, VEIL, (p, buf) -> layer(p, buf, cam, ends, Layer.VEIL, now, high));
+        if (high > 0) layers.add(GLOWS, pose, VEIL, (p, buf) -> layer(p, buf, cam, ends, Layer.VEIL, now, high));
     }
 
     /** Every mark kept, and the head if it crawls on past the last, each as the tear is there. */
@@ -310,9 +336,10 @@ abstract class VoidVeinVisual implements VeinVisual {
      * The eye of the void the head tears the ground with, at {@code at}: a swirl spinning on the surface, deep violet
      * under violet light, round a small round tear onto the stars just off the surface, ringed in light, with violet
      * rings closing in on it. {@code scale} is its size, {@code gone} how far it has collapsed (0 whole, 1 gone),
-     * {@code flare} how much it swells as it breaks on something. {@code pose} is moved so it takes world positions.
+     * {@code flare} how much it swells as it breaks on something. Kept in {@code layers}; {@code pose} is moved so it
+     * takes world positions.
      */
-    protected static void eye(PoseStack pose, SubmitNodeCollector out, VfxParts.View view, LiveVein vein, Vec3 at, double now, float scale,
+    protected static void eye(PoseStack pose, VeinLayers layers, VfxParts.View view, LiveVein vein, Vec3 at, double now, float scale,
             float gone, float flare) {
         Vec3 n = vein.normal(), f = vein.dir(), cross = f.cross(n);
         if (cross.lengthSqr() < 1e-6) return;
@@ -323,17 +350,17 @@ abstract class VoidVeinVisual implements VeinVisual {
         Vec3 floor = at.add(n.scale(.03)), centre = at.add(n.scale(core * .9f));
         float near = VfxParts.fade(view.cam(), centre, .4, 1.4);
         if (near <= .01f) return;
-        out.submitCustomGeometry(pose, HAZE, (p, buf) -> VfxParts.sprite(p, buf, view, centre, core * 3, 0, VfxParts.argb(.3f * fade * near, DUSK)));
-        out.submitCustomGeometry(pose, SWIRL_SHADE, (p, buf) -> VfxParts.flat(p, buf, floor, side, f, radius * .95f, -spin * .8f,
+        layers.add(BODIES, pose, HAZE, (p, buf) -> VfxParts.sprite(p, buf, view, centre, core * 3, 0, VfxParts.argb(.3f * fade * near, DUSK)));
+        layers.add(BODIES, pose, SWIRL_SHADE, (p, buf) -> VfxParts.flat(p, buf, floor, side, f, radius * .95f, -spin * .8f,
                 VfxParts.argb(.4f * fade * near, DUSK)));
-        out.submitCustomGeometry(pose, HALO, (p, buf) -> VfxParts.sprite(p, buf, view, centre, core * 3.6f, 0,
+        layers.add(BODIES, pose, HALO, (p, buf) -> VfxParts.sprite(p, buf, view, centre, core * 3.6f, 0,
                 VfxParts.argb((.45f + .4f * flare) * fade * near, VIOLET)));
-        out.order(1).submitCustomGeometry(pose, SWIRL, (p, buf) -> {
+        layers.add(GLOWS, pose, SWIRL, (p, buf) -> {
             VfxParts.flat(p, buf, floor.add(n.scale(.004)), side, f, radius, -spin + 2.1f, VfxParts.argb(.9f * fade * near, VIOLET));
             VfxParts.flat(p, buf, floor.add(n.scale(.008)), side, f, radius * .6f, -spin * 1.6f, VfxParts.argb(.6f * fade * near, PALE));
         });
-        portals(pose, out, view, List.of(new Portal(centre, core, spin * .3f, fade * near)));
-        out.order(1).submitCustomGeometry(pose, RING, (p, buf) -> {
+        portals(pose, layers, view, List.of(new Portal(centre, core, spin * .3f, fade * near)));
+        layers.add(GLOWS, pose, RING, (p, buf) -> {
             for (int i = 0; i < 2; i++) {
                 double t = (now / 9 + i * .5) % 1;
                 float k = (float) t, r = core * (1.3f + 2.8f * (1 - k) * (1 - k)) + .02f;
@@ -350,20 +377,21 @@ abstract class VoidVeinVisual implements VeinVisual {
 
     /**
      * Round tears onto the void, all in one go per material: the stars through each, a bright ring of light round it,
-     * and a violet haze (blended, so it reads by day) and glow about it. {@code pose} is moved so it takes world positions.
+     * and a violet haze (blended, so it reads by day) and glow about it. Kept in {@code layers}; {@code pose} is moved so
+     * it takes world positions.
      */
-    protected static void portals(PoseStack pose, SubmitNodeCollector out, VfxParts.View view, List<Portal> list) {
+    protected static void portals(PoseStack pose, VeinLayers layers, VfxParts.View view, List<Portal> list) {
         if (list.isEmpty()) return;
-        out.submitCustomGeometry(pose, HAZE, (p, buf) -> {
+        layers.add(BODIES, pose, HAZE, (p, buf) -> {
             for (Portal o : list) VfxParts.sprite(p, buf, view, o.c(), o.r() * 3.2f, 0, VfxParts.argb(.28f * o.shown(), DUSK));
         });
-        out.submitCustomGeometry(pose, HALO, (p, buf) -> {
+        layers.add(BODIES, pose, HALO, (p, buf) -> {
             for (Portal o : list) VfxParts.sprite(p, buf, view, o.c(), o.r() * 3.4f, 0, VfxParts.argb(.5f * o.shown(), VIOLET));
         });
-        out.order(1).submitCustomGeometry(pose, ORB, (p, buf) -> {
+        layers.add(GLOWS, pose, ORB, (p, buf) -> {
             for (Portal o : list) VfxParts.sprite(p, buf, view, o.c(), o.r(), o.roll(), VfxParts.argb(o.shown(), VIOLET));
         });
-        out.order(1).submitCustomGeometry(pose, RING, (p, buf) -> {
+        layers.add(GLOWS, pose, RING, (p, buf) -> {
             for (Portal o : list) VfxParts.sprite(p, buf, view, o.c(), o.r() * 1.08f, -o.roll(),
                     VfxParts.argb(.9f * o.shown(), VfxParts.lerpColor(VIOLET, PALE, .45f)));
         });
