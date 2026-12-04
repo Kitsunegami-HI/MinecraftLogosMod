@@ -121,6 +121,8 @@ public final class Rune {
     public @Nullable Function<Node, @Nullable Element> element;
     /** More words a call writes, to learn before writing it ({@link #unlocks(Function)}); null for none. */
     public @Nullable Function<Node, java.util.Collection<String>> unlocks;
+    /** The shade of that element a call names ({@link #shade(Function)}); null for none. */
+    public @Nullable Function<Node, @Nullable String> shade;
 
     public Rune(String name, Category category, Type returns) {
         this.name = name;
@@ -254,6 +256,15 @@ public final class Rune {
      */
     public Rune unlocks(Function<Node, java.util.Collection<String>> keys) {
         this.unlocks = keys;
+        return this;
+    }
+
+    /**
+     * Names the {@link Shade} (its id, or null for none) a call is drawn in, as a shade of the element {@link #element}
+     * counts it as: a whole spell's cast takes the shade most of its calls of its element name ({@link Compiler#inferShade}).
+     */
+    public Rune shade(Function<Node, @Nullable String> shade) {
+        this.shade = shade;
         return this;
     }
 

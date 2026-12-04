@@ -1,7 +1,10 @@
 package dev.logos.client;
 
+import org.jspecify.annotations.Nullable;
+
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.logos.lang.Element;
+import dev.logos.lang.Shade;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.world.level.Level;
@@ -32,13 +35,18 @@ public interface ChargeVisual {
     default void end() {}
 
     static ChargeVisual create(Element element) {
+        return create(element, null);
+    }
+
+    /** The same in {@code shade}'s colours (a shade of {@code element}; null for its own): only arcane draws shades so far. */
+    static ChargeVisual create(Element element, @Nullable Shade shade) {
         return switch (element) {
             case FIRE -> new FireChargeVisual();
             case FROST -> new FrostChargeVisual();
             case LIGHTNING -> new LightningChargeVisual();
             case VOID -> new VoidChargeVisual();
             case PHYSICAL -> new PhysicalChargeVisual();
-            case ARCANE -> new ArcaneChargeVisual();
+            case ARCANE -> new ArcaneChargeVisual(shade);
             case LIFE -> new LifeChargeVisual();
         };
     }

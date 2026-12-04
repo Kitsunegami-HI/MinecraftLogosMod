@@ -150,7 +150,7 @@ public final class VoiceCasting {
                 return;
             }
             refund(player, l.injected - in.mana());
-            Charging.discharge(player, entry.element(), Charging.tier(in.mana()));
+            Charging.discharge(player, entry.element(), entry.shade(), Charging.tier(in.mana()));
             Casting.launch(player, entry, in, null, null, true);
             if (chant) again(player, wand, entry.page());
             return;

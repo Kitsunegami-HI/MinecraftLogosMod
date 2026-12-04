@@ -71,6 +71,7 @@ public final class LifeformMind extends UtilityMind<ManaLifeform> {
     private double chargeTarget, chargeIn;
     private int chargeDone, chargeTicks, chargeTier;
     private Element chargeElement = Element.ARCANE;
+    private @Nullable String chargeShade;
     private long supportReadyAt, wardReadyAt, mendReadyAt, empowerReadyAt, nextHunger;
     /** A group heal reaches only those near it: it casts one for its master from at most this far. */
     static final double GROUP_REACH = 4;
@@ -243,9 +244,10 @@ public final class LifeformMind extends UtilityMind<ManaLifeform> {
         chargeDone = 0;
         chargeTicks = Charging.ticks(target, lf.channelFlow(), lf.channelSurge());
         chargeElement = lf.spellIn(slot).element();
+        chargeShade = lf.spellIn(slot).shade();
         chargeTier = Charging.tier(target);
         lf.setCasting(true);
-        Charging.show(lf, chargeElement, chargeTier, 0, false);
+        Charging.show(lf, chargeElement, chargeShade, chargeTier, 0, false);
         lf.level().playSound(null, lf.getX(), lf.getY(), lf.getZ(), SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.NEUTRAL, 0.8f, 1.3f);
     }
 
@@ -298,10 +300,10 @@ public final class LifeformMind extends UtilityMind<ManaLifeform> {
         boolean full = chargeIn >= chargeTarget - 1e-9;
         if (full) {
             lf.setCharging(false);
-            Charging.show(lf, chargeElement, chargeTier, 1, true);
+            Charging.show(lf, chargeElement, chargeShade, chargeTier, 1, true);
             lf.level().playSound(null, lf.getX(), lf.getY(), lf.getZ(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.NEUTRAL, 1f, 1.6f);
         } else if (chargeDone % 2 == 0) {
-            Charging.show(lf, chargeElement, chargeTier, (float) (chargeIn / chargeTarget), false);
+            Charging.show(lf, chargeElement, chargeShade, chargeTier, (float) (chargeIn / chargeTarget), false);
         }
         return full;
     }
@@ -317,7 +319,7 @@ public final class LifeformMind extends UtilityMind<ManaLifeform> {
             return;
         }
         if (castAt != lf) lf.face(castAt); // cast on itself, it keeps looking where it was
-        Charging.discharge(lf, chargeElement, chargeTier);
+        Charging.discharge(lf, chargeElement, chargeShade, chargeTier);
         double first = Math.min(lf.injection(castSlot), paid);
         lf.castPaid(castSlot, castAt, first);
         if (comboSlot >= 0) lf.castPaid(comboSlot, castAt, paid - first);

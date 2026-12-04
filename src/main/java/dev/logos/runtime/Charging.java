@@ -11,6 +11,7 @@ import dev.logos.item.SpellBag;
 import dev.logos.item.WandCharmItem;
 import dev.logos.lang.Element;
 import dev.logos.lang.Node;
+import dev.logos.lang.Shade;
 import dev.logos.net.ChargePayload;
 import dev.logos.net.Net;
 import net.minecraft.ChatFormatting;
@@ -50,8 +51,9 @@ public final class Charging {
         /** Ticks paid for so far: a tick the pool cannot pay holds the charge back. */
         int done;
         public double injected;
-        /** How it looks: the spell's main element, and a grade by how much it injects. */
+        /** How it looks: the spell's main element (in its shade, if it names one), and a grade by how much it injects. */
         public final Element element;
+        public final @Nullable String shade;
         public final int tier;
         /** A chant charm hangs on the wand: once full, the charge goes off by itself and the next one starts. */
         public final boolean repeats;
@@ -75,6 +77,7 @@ public final class Charging {
             this.surge = surge;
             this.ticks = ticks(in.mana(), flow, surge);
             this.element = entry.element();
+            this.shade = entry.shade();
             this.tier = tier(in.mana());
         }
 
@@ -328,7 +331,7 @@ public final class Charging {
         Charge c = m.charge;
         if (c == null || !c.full()) return false;
         m.charge = null;
-        discharge(player, c.element, c.tier);
+        discharge(player, c.element, c.shade, c.tier);
         Casting.launch(player, c.entry, c.in, null, null, true);
         return true;
     }
@@ -363,12 +366,17 @@ public final class Charging {
 
     /** Tells the player and everyone tracking them how the charge stands (the crosshair ring, the charging effects). */
     private static void sync(ServerPlayer player, Charge c) {
-        show(player, c.element, c.tier, c.progress(), c.full());
+        show(player, c.element, c.shade, c.tier, c.progress(), c.full());
     }
 
     /** Shows {@code caster} charging (a player's wand, a lifeform's cast): its element, tier and how full it is. */
     public static void show(LivingEntity caster, Element element, int tier, float progress, boolean full) {
-        send(caster, new ChargePayload(caster.getId(), element.ordinal(), tier, progress, full));
+        show(caster, element, null, tier, progress, full);
+    }
+
+    /** The same, drawn in {@code shade} of that element ({@link Shade}; null for its own colours). */
+    public static void show(LivingEntity caster, Element element, @Nullable String shade, int tier, float progress, boolean full) {
+        send(caster, new ChargePayload(caster.getId(), element.ordinal(), tier, progress, full, false, Shade.key(shade)));
     }
 
     /**
@@ -376,7 +384,12 @@ public final class Charging {
      * tier), and it is heard. Stands in for the plain cast flourish an uncharged cast gets.
      */
     public static void discharge(LivingEntity caster, Element element, int tier) {
-        send(caster, ChargePayload.released(caster.getId(), element.ordinal(), tier));
+        discharge(caster, element, null, tier);
+    }
+
+    /** The same, drawn in {@code shade} of that element (null for its own colours). */
+    public static void discharge(LivingEntity caster, Element element, @Nullable String shade, int tier) {
+        send(caster, ChargePayload.released(caster.getId(), element.ordinal(), tier, Shade.key(shade)));
         if (!(caster.level() instanceof ServerLevel level)) return;
         Vec3 at = caster.getEyePosition();
         Vfx.sound(level, at, SoundEvents.EVOKER_CAST_SPELL, 0.6f + 0.1f * tier, 1.4f - 0.15f * tier);
