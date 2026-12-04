@@ -28,7 +28,10 @@ LDLib2、Photon、KilaGraph、GeckoLib 和 `main` 一样原样打进 Logos 的 j
     1.21.1 的 `saveAdditional(CompoundTag, Provider)` 等方法里先把 tag 包一层，方法体照旧。
   - NeoForge Transfer API：`ItemResource`、`FluidResource`、`ResourceHandler`、`Transaction`、`SnapshotJournal`、
     `ItemStacksResourceHandler`、`FluidStacksResourceHandler`、`CombinedResourceHandler`、`RangedResourceHandler`、
-    `IndexModifier`、`ResourceHandlerSlot`。按接口重新实现，没有复制 NeoForge 的源码。
+    `IndexModifier`、`ResourceHandlerSlot`、`ResourceStack`、`ItemAccessResourceHandler`、`ItemAccess`（只有
+    `forPlayerSlot`：事务里槽位放的是副本，最外层提交时如果还是同一种物品，就把新数量和组件写回原来那个 stack 再放回去，
+    所以手上的物品还是同一个对象，开着的界面不会关；放不回槽位的部分提交时放进背包别处或掉在地上）。
+    按接口重新实现，没有复制 NeoForge 的源码。`ItemResource.OPTIONAL_CODEC` 和 26.1 一样把空资源写成空对象。
   - `Capabilities`：Logos 自己的物品 / 流体能力，`register` 时和 1.21.1 的 `IItemHandler` / `IFluidHandler` 互相桥接，
     所以漏斗、管道和别的 mod 照常能用。
   - 注册：`ItemRegister`、`BlockRegister`（`p -> p.stacksTo(1)` 这种属性函数）。
@@ -44,7 +47,10 @@ LDLib2、Photon、KilaGraph、GeckoLib 和 `main` 一样原样打进 Logos 的 j
   - `ShaderPrograms`：把管线编成 1.21.1 的 `ShaderInstance`。**shader 文件不用改**：26.1 的
     `minecraft:dynamictransforms.glsl` 等头文件只对 Logos 自己的程序按需生成，26.1 的雾值映射到 1.21.1 的单一雾；
     管线的 define 插在 `#version` 后面。snippet 自带的着色器在 `assets/logos/shaders/port/core/`。
-  - `GuiTexture`、`DrawerHelperClient`：LDLib2 26.1 的写法。
+  - `GuiTexture`、`DrawerHelperClient`：LDLib2 26.1 的写法（`DrawerHelperClient.drawItemStack` 忽略颜色参数、
+    用元素自己的颜色，和 26.1 一样不画数量）。
+  - `ItemConditions`：26.1 物品定义里按组件选模型的 `minecraft:condition` + `minecraft:has_component`（写过的炼金手稿、
+    开封的魔匣）。读 `assets/logos/items/` 里这样的定义，两个分支的模型都烘焙出来，包住物品自己的模型按 stack 选。
 
 `PackageRulesTest` 里 `port` 谁都能用，它不依赖 mod 的任何包。
 
@@ -81,7 +87,20 @@ LDLib2、Photon、KilaGraph、GeckoLib 和 `main` 一样原样打进 Logos 的 j
    GeckoLib 4 的烘焙模型在同一资源的所有实例间共享，骨骼状态会留下：改了哪块骨骼，每次画都要重新设。
 7. 渲染类型改名了：26.1 的 `entityCutout` 是 1.21.1 的 `entityCutoutNoCull`（两面都画），26.1 的 `entityCutoutCull`
    是 1.21.1 的 `entityCutout`。
-8. 单元测试读编译好的类用 ASM（Java 21 没有 `java.lang.classfile`）。`ClientBoundaryTest` 的 `KNOWN` 多了
+8. 方块和物品交互的返回值：方块的 `useItemOn` 在 1.21.1 返回 `ItemInteractionResult`，26.1 的 `InteractionResult.PASS`
+   （不打开方块、交给物品，如赫尔墨斯之匣、器皿组对着炼金台）是 `SKIP_DEFAULT_BLOCK_INTERACTION`，`TRY_WITH_EMPTY_HAND`
+   是 `PASS_TO_DEFAULT_BLOCK_INTERACTION`；`BlockItem.useOn` 在服务端返回 `CONSUME`（测试里用 `consumesAction()`）。
+   物品的 `use` 返回 `InteractionResultHolder`。`appendHoverText` 拿到的是 `List<Component>`：方法开头写
+   `Consumer<Component> builder = tooltip::add;`，方法体照旧。数据组件的 `ignoreSwapAnimation()` 不存在，物品覆写
+   `shouldCauseReequipAnimation`，去掉那个组件再比较（`StaffItem`、`HermesCaseItem`）。
+9. 配方：`RecipeHolder.id()` 在 1.21.1 是 `ResourceLocation`。配方的 key 照 `main` 用 `ResourceKey<Recipe<?>>`
+   （`Registries.RECIPE` 两边都有），从 holder 取时 `ResourceKey.create(Registries.RECIPE, h.id())`，查配方用
+   `getRecipeManager().byKey(key.location())`；`recipeAccess().recipeMap().byType(t)` 是 `getRecipeManager().getAllRecipesFor(t)`。
+   `Ingredient.items()` 是 `getItems()`（`ItemStack[]`），`getValues().unwrap()` 是 `getValues()`（单个物品是
+   `Ingredient.ItemValue`）。测试里临时改标签：26.1 的 `prepareTagReload(...).apply()` 是 `registry.bindTags(map)`，
+   `getTags()` 给的是 `Pair`。列 mod 自己的资源文件夹：`getFile().findResource(...)` 加 `Files.list`（没有 `visitContent`）。
+   JEI 19 没有 `registerFromDataComponentTypes`，用 `registerSubtypeInterpreter`（翠玉残笺）。
+10. 单元测试读编译好的类用 ASM（Java 21 没有 `java.lang.classfile`）。`ClientBoundaryTest` 的 `KNOWN` 多了
    `client/port` 里 LDLib2 替身的条目；`PackageRulesTest` 里 `mixin` 只用 `runtime`。
 
 ## 和 26.1 不同的地方
@@ -135,3 +154,10 @@ LDLib2、Photon、KilaGraph、GeckoLib 和 `main` 一样原样打进 Logos 的 j
   `EntityRenderDispatcherMixin` 和手持物品的 `renderStatic` 记下；画之前先把已经写进缓冲的物品画掉，特效才盖在物品上。
 - 输入法：1.21.1 不会每刻关掉输入法，没有 `LdlibIme`；拼写中的文字由输入法自己的窗口显示。
 - 区域天空的云高：取维度效果的云高（没有云的维度按 192.33）。云随时间加速：用日内时间代替世界时钟。
+- 收纳袋：1.21.1 往格子里的收纳袋放东西、取东西都是右键（26.1 放东西是左键）；格子不让它就地改变时（`BundleSafeSlot`、
+  赫尔墨斯之匣的格子），点击就是普通点击：右键整个拿起，拿着东西点会互换。所以 `alchemy_table_bundles` 和
+  `hermes_case_clicks_keep_counts` 在这里两个键都点，只检查物品不多不少，不要求点击什么都不发生。
+- 世界内测试：1.21.1 的模拟玩家连接会收下打开界面的包（26.1 的拒收并抛异常），要看界面是否打开就看 `containerMenu`。
+  装了车万女仆时，新玩家的快捷栏第一格有一块智能台阶，要空背包的测试先 `clearContent()`。
+- 无窗口客户端场景：1.21.1 的 LDLib2 按真实键盘判断 Shift，场景驱动的按键事件按不下它，所以 `shiftClick` 到了服务端
+  是普通点击。要测 Shift 点击，在服务端的菜单上 `clicked(..., ClickType.QUICK_MOVE, ...)`（`logos_hermes_case`）。
