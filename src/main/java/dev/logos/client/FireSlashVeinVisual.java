@@ -53,15 +53,23 @@ final class FireSlashVeinVisual implements VeinVisual {
     private static final float GROW = 2.5f, BREAK = 5, BURST = 9;
     /** Flames, smoke puffs and embers laid per block crawled. */
     private static final double FLAMES_PER_BLOCK = 3.5, SMOKE_PER_BLOCK = .8, EMBERS_PER_BLOCK = 1.6;
-    /** Past this far from the camera the small motes are not drawn. */
+    /** The small motes are not drawn once the camera is this far from the head and from every mark of its wake, where they were laid. */
     private static final double FAR = 40;
+    /**
+     * Under a ceiling world-up would carry embers and smoke back into the block: they drift away from it at this share
+     * of that pace instead.
+     */
+    private static final double CEILING_DRIFT = .5;
 
     private final VeinWake wake = new VeinWake(KEEP);
     private final VeinWake.Spacer flameSpacer = new VeinWake.Spacer(FLAMES_PER_BLOCK), smokeSpacer = new VeinWake.Spacer(SMOKE_PER_BLOCK),
             emberSpacer = new VeinWake.Spacer(EMBERS_PER_BLOCK);
+    // The most kept at once, sized for the fastest vein (2 blocks a tick) so it keeps its whole trail: a flame lives up
+    // to 16 ticks (about 100 alive), a puff up to 44 with its delay (at most 71), an ember up to 43 (about 105), a spark
+    // thrown at the foot up to 10 (at most 20); each with room left for the struck burst.
     /** Each flame twice, the same: its glow, and the darker body under it. */
-    private final VeinMotes flames = new VeinMotes(72).frames(4, 16), bodies = new VeinMotes(72).frames(4, 16);
-    private final VeinMotes smoke = new VeinMotes(16).frames(2, 2), embers = new VeinMotes(40), sparks = new VeinMotes(28);
+    private final VeinMotes flames = new VeinMotes(128).frames(4, 16), bodies = new VeinMotes(128).frames(4, 16);
+    private final VeinMotes smoke = new VeinMotes(72).frames(2, 2), embers = new VeinMotes(128), sparks = new VeinMotes(32);
     private long born = Long.MIN_VALUE, burstAt = Long.MIN_VALUE;
     private float seed, light = 1;
 
@@ -78,9 +86,13 @@ final class FireSlashVeinVisual implements VeinVisual {
             wake.follow(vein, now);
             light = level.getMaxLocalRawBrightness(BlockPos.containing(vein.pos().add(n.scale(.5)))) / 15f;
             flameSpacer.each(vein, (at, dir, normal, side) -> flame(vein, at, dir, normal, side, r, now));
-            smokeSpacer.each(vein, (at, dir, normal, side) -> puff(vein, at, dir, normal, side, r, now));
-            emberSpacer.each(vein, (at, dir, normal, side) -> ember(vein, at.add(side.scale((r.nextDouble() - .5) * vein.width() * .8)),
-                    normal, r, now, 1));
+            // Smoke and embers along the way may as well be left out when their lists are full; the struck burst may not.
+            smokeSpacer.each(vein, (at, dir, normal, side) -> {
+                if (!smoke.full()) puff(vein, at, normal, side, r, now);
+            });
+            emberSpacer.each(vein, (at, dir, normal, side) -> {
+                if (!embers.full()) ember(vein, at.add(side.scale((r.nextDouble() - .5) * vein.width() * .8)), normal, r, now, 1);
+            });
             kick(vein, r, now);
         } else if (vein.sinceEnd() == 1 && vein.struck()) {
             burst(level, vein, r, now);
@@ -101,8 +113,8 @@ final class FireSlashVeinVisual implements VeinVisual {
         Vec3 vel = n.scale(.022 + .015 * r.nextDouble()).add(dir.scale((r.nextDouble() - .4) * .012)).add(side.scale(r.nextGaussian() * .004));
         float tall = h * (.55f + .55f * r.nextFloat() * r.nextFloat());
         lay(base, vel, tall, h * (.27f + .1f * r.nextFloat()), 8 + r.nextInt(9), r, now);
-        // Now and then one torn off the blade a little higher, which burns out sooner.
-        if (r.nextInt(3) == 0) {
+        // Now and then one torn off the blade a little higher, which burns out sooner (left out when the list is full).
+        if (r.nextInt(3) == 0 && !flames.full()) {
             Vec3 high = base.add(n.scale((.12 + .2 * r.nextDouble()) * bladeHigh(vein))).add(dir.scale(-.3 * r.nextDouble() * w));
             lay(high, vel.scale(1.4), tall * .6f, h * .2f, 5 + r.nextInt(4), r, now);
         }
@@ -125,13 +137,13 @@ final class FireSlashVeinVisual implements VeinVisual {
     }
 
     /** A wisp of smoke, a little after the flames, rising and spreading out; lit by the world. */
-    private void puff(LiveVein vein, Vec3 on, Vec3 dir, Vec3 n, Vec3 side, RandomSource r, long now) {
+    private void puff(LiveVein vein, Vec3 on, Vec3 n, Vec3 side, RandomSource r, long now) {
         float w = vein.width(), h = vein.height();
         Vec3 at = on.add(side.scale((r.nextDouble() - .5) * w * .6)).add(n.scale(h * (.35 + .3 * r.nextDouble())));
-        Vec3 vel = n.scale(.012 + .01 * r.nextDouble()).add(UP.scale(.012));
+        Vec3 vel = n.scale(.012 + .01 * r.nextDouble()).add(rise(n, .012));
         int lit = VfxParts.lerpColor(0, 0xFFFFFF, .3f + .7f * light);
         int from = mul(0x5A3A2C, lit), to = mul(0x7A746F, lit);
-        smoke.add(at, now + 2 + r.nextInt(4), 26 + r.nextInt(14)).vel(vel).drag(.96f).accel(UP.scale(.0008))
+        smoke.add(at, now + 2 + r.nextInt(4), 26 + r.nextInt(14)).vel(vel).drag(.96f).accel(rise(n, .0008))
                 .size(w * (.22f + .08f * r.nextFloat()), w * (.6f + .2f * r.nextFloat())).roll(r.nextFloat() * Mth.TWO_PI, (r.nextFloat() - .5f) * .05f)
                 .frame(r.nextInt(4)).color(from, to).alpha(.32f).fade(.15f, .35f);
     }
@@ -140,8 +152,20 @@ final class FireSlashVeinVisual implements VeinVisual {
     private void ember(LiveVein vein, Vec3 at, Vec3 n, RandomSource r, long now, float scale) {
         Vec3 jitter = new Vec3(r.nextGaussian(), r.nextGaussian(), r.nextGaussian()).scale(.025 * scale);
         Vec3 vel = n.scale((.04 + .05 * r.nextDouble()) * scale).add(jitter);
-        embers.add(at.add(n.scale(.08)), now + r.nextInt(3), 22 + r.nextInt(20)).vel(vel).drag(.94f).accel(UP.scale(.0022))
+        embers.add(at.add(n.scale(.08)), now + r.nextInt(3), 22 + r.nextInt(20)).vel(vel).drag(.94f).accel(rise(vein.normal(), .0022))
                 .size(.03f + .025f * r.nextFloat() * vein.height(), .015f).color(GOLD, RED).fade(.05f, .55f);
+    }
+
+    /**
+     * World-up drift of {@code amount} a tick, as far as the surface facing {@code n} lets it: kept whole on the floor and
+     * up a wall (where it runs along the surface); under a ceiling, where it would carry a mote back into the block, it
+     * turns into a gentler drift away from the surface ({@link #CEILING_DRIFT}).
+     */
+    private static Vec3 rise(Vec3 n, double amount) {
+        double into = UP.dot(n);
+        if (into >= 0) return UP.scale(amount);
+        // What lies along the surface is kept; what points back into it becomes a push away from it.
+        return UP.subtract(n.scale(into)).add(n.scale(-into * CEILING_DRIFT)).scale(amount);
     }
 
     /** At the blade's foot each tick: sparks thrown up ahead of it. */
@@ -189,7 +213,7 @@ final class FireSlashVeinVisual implements VeinVisual {
         VfxParts.View view = VfxParts.View.of(camera);
         // While the clock is stopped the server still moves the head on; it stays where the last tick left it.
         Vec3 head = vein.ended() ? vein.pos() : frozen && !wake.isEmpty() ? wake.last().at() : vein.at(partialTick);
-        boolean near = view.cam().distanceTo(head) < FAR, trail = wake.marks().size() > 1;
+        boolean near = near(view.cam(), head), trail = wake.marks().size() > 1;
         float grow = VfxParts.smooth(0, GROW, (float) (now - born));
         float broken = vein.ended() ? (float) Mth.clamp((vein.sinceEnd() - 1 + (frozen ? 0 : partialTick)) / BREAK, 0, 1) : 0;
         pose.pushPose();
@@ -219,6 +243,14 @@ final class FireSlashVeinVisual implements VeinVisual {
         }
         if (burstAt != Long.MIN_VALUE && now - burstAt < BURST) glows.submitCustomGeometry(pose, FLASH, (p, buf) -> flash(p, buf, vein, view, now));
         pose.popPose();
+    }
+
+    /** Whether {@code cam} is within {@link #FAR} of the head or of any mark of the wake, all along which the small motes lie. */
+    private boolean near(Vec3 cam, Vec3 head) {
+        double far = FAR * FAR;
+        if (cam.distanceToSqr(head) < far) return true;
+        for (VeinWake.Mark m : wake.marks()) if (cam.distanceToSqr(m.at()) < far) return true;
+        return false;
     }
 
     /** How tall the blade stands. */
@@ -334,10 +366,11 @@ final class FireSlashVeinVisual implements VeinVisual {
         String name = glow ? "seams" : "sear";
         var pipeline = RenderPipeline.builder(RenderPipelines.BEACON_BEAM_SNIPPET, RenderPipelines.GLOBALS_SNIPPET)
                 .withLocation(id("pipeline/fire_vein_" + name)).withFragmentShader(id("core/fire_vein_scorch"))
-                .withShaderDefine(glow ? "SCORCH_GLOW" : "SCORCH_SEAR").withSampler("NoiseTex").withCull(false)
+                .withSampler("NoiseTex").withCull(false)
                 .withDepthStencilState(new DepthStencilState(CompareOp.LESS_THAN_OR_EQUAL, false))
-                .withColorTargetState(new ColorTargetState(glow ? BlendFunction.LIGHTNING : BlendFunction.TRANSLUCENT)).build();
-        return RenderType.create("logos_fire_vein_" + name, RenderSetup.builder(pipeline)
+                .withColorTargetState(new ColorTargetState(glow ? BlendFunction.LIGHTNING : BlendFunction.TRANSLUCENT));
+        if (glow) pipeline.withShaderDefine("SCORCH_GLOW");
+        return RenderType.create("logos_fire_vein_" + name, RenderSetup.builder(pipeline.build())
                 .withTexture("Sampler0", id("textures/vfx/pillar_burst/veins.png"))
                 .withTexture("NoiseTex", id("textures/vfx/fire_ray/noise.png")).sortOnUpload().createRenderSetup());
     }
