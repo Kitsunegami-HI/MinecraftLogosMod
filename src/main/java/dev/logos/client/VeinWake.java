@@ -33,16 +33,28 @@ public final class VeinWake {
         void at(Vec3 at, Vec3 dir, Vec3 n, Vec3 side);
     }
 
-    /** The most marks kept (one a tick). */
-    private static final int MAX = 400;
+    /** The fewest marks kept; a wake kept longer than this many ticks keeps one a tick for as long as it is kept. */
+    private static final int MIN_CAP = 400;
 
-    private final int keep;
+    private final int keep, cap;
+    private final double spacing;
     private final ArrayDeque<Mark> marks = new ArrayDeque<>();
     private float along;
 
-    /** Keeping each mark {@code keep} ticks. */
+    /** Keeping each mark {@code keep} ticks, one a tick. */
     public VeinWake(int keep) {
+        this(keep, 0);
+    }
+
+    /**
+     * Keeping each mark {@code keep} ticks, at least {@code spacing} blocks apart: the newest mark moves on with the head
+     * until it is that far from the one before. A lingering look that keeps its wake for many seconds takes this, so a
+     * slow vein lays a few marks a block instead of ten.
+     */
+    public VeinWake(int keep, double spacing) {
         this.keep = keep;
+        this.spacing = spacing;
+        this.cap = Math.max(MIN_CAP, keep + 2);
     }
 
     /** Each tick the head crawls: records where it stands now (and where it came from, the first time). */
@@ -52,7 +64,13 @@ public final class VeinWake {
         side = side.lengthSqr() < 1e-6 ? Vec3.ZERO : side.normalize();
         if (marks.isEmpty()) marks.addLast(new Mark(vein.prev(), n, dir, side, vein.width(), vein.height(), now, 0));
         along += (float) vein.prev().distanceTo(vein.pos());
-        if (marks.size() >= MAX) marks.removeFirst();
+        if (spacing > 0 && marks.size() >= 2) {
+            Mark newest = marks.removeLast(), before = marks.peekLast();
+            // The newest mark has not got far enough from the one before (on the same face) yet: it moves on with the head.
+            if (!(newest.n().equals(n) && before.n().equals(n) && before.at().distanceToSqr(newest.at()) < spacing * spacing))
+                marks.addLast(newest);
+        }
+        if (marks.size() >= cap) marks.removeFirst();
         marks.addLast(new Mark(vein.pos(), n, dir, side, vein.width(), vein.height(), now, along));
     }
 

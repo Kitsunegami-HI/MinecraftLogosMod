@@ -40,6 +40,9 @@ public final class VeinVisuals {
 
     private static final Map<Long, LiveVein> LIVE = new HashMap<>();
     private static final List<LiveVein> ENDED = new ArrayList<>();
+    /** The crawling heads by vein, for {@link #crawling}; rebuilt the first time it is asked each tick. */
+    private static final Map<Integer, List<LiveVein>> BY_VEIN = new HashMap<>();
+    private static long indexed = Long.MIN_VALUE;
     /** Client scenes only: makes the visuals in place of {@link VeinVisual#create}. */
     private static @Nullable BiFunction<Element, Boolean, VeinVisual> substitute;
 
@@ -141,6 +144,20 @@ public final class VeinVisuals {
         for (LiveVein v : ENDED) v.visual.submit(level, v, camera, partialTick, pose, out);
     }
 
+    /**
+     * The heads of vein {@code id} still crawling, the asking one included: for a look that thins itself out where a
+     * ring's heads crowd together. Read only; it holds for the tick it was asked in.
+     */
+    public static List<LiveVein> crawling(int id) {
+        long now = ClientCharges.ticks();
+        if (indexed != now) {
+            BY_VEIN.clear();
+            for (LiveVein v : LIVE.values()) BY_VEIN.computeIfAbsent(v.id, k -> new ArrayList<>()).add(v);
+            indexed = now;
+        }
+        return BY_VEIN.getOrDefault(id, List.of());
+    }
+
     /** Every head kept, still crawling or playing out (the client scenes check it). */
     public static List<LiveVein> all() {
         List<LiveVein> all = new ArrayList<>(LIVE.values());
@@ -154,6 +171,8 @@ public final class VeinVisuals {
         LIVE.clear();
         ENDED.forEach(v -> v.visual.end());
         ENDED.clear();
+        BY_VEIN.clear();
+        indexed = Long.MIN_VALUE;
     }
 
     /** Client scenes only: draw veins with {@code visuals} instead of the elements' own (null restores them). */

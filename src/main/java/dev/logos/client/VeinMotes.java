@@ -93,7 +93,7 @@ public final class VeinMotes {
     private final List<Mote> motes = new ArrayList<>();
     private int cols = 1, rows = 1;
 
-    /** Keeping at most {@code max} motes at once; more are not laid. */
+    /** Keeping at most {@code max} motes at once; one laid when it is full takes the place of the one nearest its end. */
     public VeinMotes(int max) {
         this.max = max;
     }
@@ -105,10 +105,28 @@ public final class VeinMotes {
         return this;
     }
 
-    /** Lays a mote at {@code at} for {@code life} ticks from {@code now}; when the list is full it is set up but not kept. */
+    /**
+     * Lays a mote at {@code at} for {@code life} ticks from {@code now}. When the list is full it takes the place of the
+     * mote furthest through its life (so a burst at the end of a long vein still shows); if none has begun yet, it is set
+     * up but not kept. Check {@link #full} first for motes that may as well be skipped.
+     */
     public Mote add(Vec3 at, long now, int life) {
         Mote m = new Mote(at, now, life);
-        if (motes.size() < max) motes.add(m);
+        if (motes.size() < max) {
+            motes.add(m);
+            return m;
+        }
+        int oldest = -1;
+        float most = 0;
+        for (int i = 0; i < motes.size(); i++) {
+            Mote o = motes.get(i);
+            float k = (now - o.born) / (float) o.life;
+            if (k > most) {
+                most = k;
+                oldest = i;
+            }
+        }
+        if (oldest >= 0) motes.set(oldest, m);
         return m;
     }
 
