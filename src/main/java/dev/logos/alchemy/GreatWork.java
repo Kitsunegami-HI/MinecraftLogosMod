@@ -24,6 +24,7 @@ public final class GreatWork {
     public static final List<Section> SECTIONS = List.of(
             new Section("apparatus", LogosMod.ALCHEMY_TABLE_ITEM, List.of(
                     LogosMod.ALCHEMY_TABLE_ITEM, LogosMod.APPARATUS_RACK_ITEM, LogosMod.HERMES_CASE_ITEM, LogosMod.DIVIDERS_ITEM, LogosMod.ANCHOR_NAIL,
+                    LogosMod.ALCHEMY_MANUSCRIPT,
                     LogosMod.COLOSSUS_HEART, LogosMod.DISORDER_CRYSTAL, LogosMod.MAINTENANCE_KIT,
                     LogosMod.TAINTED_MANA_SHARD, LogosMod.MANA_SHARD, LogosMod.MANA_CRYSTAL, LogosMod.MANA_GEMSTONE,
                     LogosMod.EMPTY_COPPER_CASKET, LogosMod.EMPTY_IRON_CASKET, LogosMod.EMPTY_GOLD_CASKET, LogosMod.EMPTY_NETHERITE_CASKET,
