@@ -29,6 +29,7 @@ import net.minecraft.world.item.alchemy.Potions;
 import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.item.crafting.SingleRecipeInput;
+import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.HopperBlock;
 import net.minecraft.world.level.block.entity.HopperBlockEntity;
@@ -527,6 +528,100 @@ final class AlchemyGameTests {
             h.assertTrue(count(card.inputs(), LogosMod.TAINTED_MANA_SHARD.get()) == 0 && bottlesBack(table, card) == 1, "the shards or the bottle are off");
             h.assertTrue(AlchemyTableBlockEntity.fuelValue(new ItemStack(LogosMod.MANA_SHARD.get())) == 500, "a mana shard is not 500 mana of fuel");
             h.assertTrue(table.mana() == 10, "purifying left " + table.mana() + " mana, not 10");
+        });
+    }
+
+    /**
+     * A sword with Sharpness and Curse of Vanishing waits in a purification card, saying it lacks
+     * philosophers' mercury; given some, it comes out with just its Sharpness for ten mana, and the bottle comes back.
+     * A plain sword laid first stays: the cursed one is taken exactly, or any sword would come out enchanted.
+     */
+    static void purifyLiftsCurses(GameTestHelper h) {
+        AlchemyTableBlockEntity table = placeTable(h);
+        h.setBlock(MAIN.north(), Blocks.CAULDRON);
+        table.setMana(50);
+        ProcessCard card = table.addCard(Process.PURIFY);
+        ItemStack sharp = new ItemStack(Items.DIAMOND_SWORD);
+        sharp.enchant(h.getLevel().registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT).getOrThrow(Enchantments.SHARPNESS), 3);
+        ItemStack cursed = sharp.copy();
+        cursed.enchant(h.getLevel().registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT).getOrThrow(Enchantments.VANISHING_CURSE), 1);
+        put(card.inputs(), new ItemStack(Items.DIAMOND_SWORD));
+        put(card.inputs(), cursed);
+        h.startSequence()
+                .thenWaitUntil(() -> {
+                    String said = card.status().toString();
+                    h.assertTrue(said.contains("philosophers_mercury") && !said.contains("tainted_mana_shard"), "without mercury the card says " + said);
+                })
+                .thenExecute(() -> put(card.inputs(), new ItemStack(LogosMod.PHILOSOPHERS_MERCURY.get())))
+                .thenWaitUntil(() -> {
+                    ItemStack sword = ItemStack.EMPTY;
+                    for (int i = 0; i < ProcessCard.SLOTS; i++) if (card.outputs().getResource(i).is(Items.DIAMOND_SWORD)) sword = card.outputs().getResource(i).toStack();
+                    h.assertTrue(ItemStack.isSameItemSameComponents(sword, sharp), "the sword came out as " + sword + " " + sword.getComponentsPatch());
+                    h.assertTrue(card.inputs().getResource(0).equals(ItemResource.of(Items.DIAMOND_SWORD)) && count(card.inputs(), Items.DIAMOND_SWORD) == 1, "the plain sword was taken, or the cursed one left");
+                    h.assertTrue(count(card.inputs(), LogosMod.PHILOSOPHERS_MERCURY.get()) == 0, "the mercury was not used up");
+                    h.assertTrue(bottlesBack(table, card) == 1, "the mercury's bottle did not come back");
+                    h.assertTrue(table.mana() == 40, "washing off one curse left " + table.mana() + " mana, not 40");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * Left with no enchantment, a thing loses its repair cost: an enchanted book holding only curses
+     * purifies into a plain book, and a carved pumpkin holding only a curse into a plain one, each
+     * stacking with fresh ones. A book holding Mending as well stays an enchanted book of just Mending,
+     * its repair cost kept. Ten mana for each curse.
+     */
+    static void purifyTurnsCursedBookPlain(GameTestHelper h) {
+        AlchemyTableBlockEntity table = placeTable(h);
+        h.setBlock(MAIN.north(), Blocks.CAULDRON);
+        table.setMana(50);
+        ProcessCard card = table.addCard(Process.PURIFY);
+        ItemStack book = new ItemStack(Items.ENCHANTED_BOOK);
+        book.enchant(h.getLevel().registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT).getOrThrow(Enchantments.BINDING_CURSE), 1);
+        book.enchant(h.getLevel().registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT).getOrThrow(Enchantments.VANISHING_CURSE), 1);
+        book.set(DataComponents.REPAIR_COST, 1);
+        ItemStack mending = new ItemStack(Items.ENCHANTED_BOOK);
+        mending.enchant(h.getLevel().registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT).getOrThrow(Enchantments.MENDING), 1);
+        mending.set(DataComponents.REPAIR_COST, 1);
+        ItemStack cursedMending = mending.copy();
+        cursedMending.enchant(h.getLevel().registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT).getOrThrow(Enchantments.BINDING_CURSE), 1);
+        ItemStack pumpkin = new ItemStack(Items.CARVED_PUMPKIN);
+        pumpkin.enchant(h.getLevel().registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT).getOrThrow(Enchantments.BINDING_CURSE), 1);
+        pumpkin.set(DataComponents.REPAIR_COST, 1);
+        put(card.inputs(), book);
+        put(card.inputs(), cursedMending);
+        put(card.inputs(), pumpkin);
+        put(card.inputs(), new ItemStack(LogosMod.PHILOSOPHERS_MERCURY.get(), 3));
+        h.succeedWhen(() -> {
+            ItemStack plain = ItemStack.EMPTY, kept = ItemStack.EMPTY, carved = ItemStack.EMPTY;
+            for (int i = 0; i < ProcessCard.SLOTS; i++) {
+                if (card.outputs().getResource(i).is(Items.BOOK)) plain = card.outputs().getResource(i).toStack();
+                if (card.outputs().getResource(i).is(Items.ENCHANTED_BOOK)) kept = card.outputs().getResource(i).toStack();
+                if (card.outputs().getResource(i).is(Items.CARVED_PUMPKIN)) carved = card.outputs().getResource(i).toStack();
+            }
+            h.assertTrue(ItemStack.isSameItemSameComponents(plain, new ItemStack(Items.BOOK)), "the cursed book came out as " + plain + " " + plain.getComponentsPatch());
+            h.assertTrue(ItemStack.isSameItemSameComponents(kept, mending), "the book of Mending came out as " + kept + " " + kept.getComponentsPatch());
+            h.assertTrue(ItemStack.isSameItemSameComponents(carved, new ItemStack(Items.CARVED_PUMPKIN)), "the cursed pumpkin came out as " + carved + " " + carved.getComponentsPatch());
+            h.assertTrue(count(card.inputs(), Items.ENCHANTED_BOOK) == 0 && count(card.inputs(), Items.CARVED_PUMPKIN) == 0, "a cursed thing is still in the card");
+            h.assertTrue(table.mana() == 10, "washing off four curses left " + table.mana() + " mana, not 10");
+        });
+    }
+
+    /** A purification card leaves an enchanted thing with no curse alone, and its philosophers' mercury too. */
+    static void purifyLeavesUncursedThings(GameTestHelper h) {
+        AlchemyTableBlockEntity table = placeTable(h);
+        h.setBlock(MAIN.north(), Blocks.CAULDRON);
+        table.setMana(50);
+        ProcessCard card = table.addCard(Process.PURIFY);
+        ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
+        sword.enchant(h.getLevel().registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT).getOrThrow(Enchantments.SHARPNESS), 3);
+        put(card.inputs(), sword);
+        put(card.inputs(), new ItemStack(LogosMod.PHILOSOPHERS_MERCURY.get()));
+        // A card says why it waits only once it has found nothing it can make, so then nothing will be taken.
+        h.succeedWhen(() -> {
+            h.assertTrue(!card.working() && !card.status().getString().isEmpty(), "the card has not settled on waiting");
+            h.assertTrue(count(card.inputs(), Items.DIAMOND_SWORD) == 1 && count(card.inputs(), LogosMod.PHILOSOPHERS_MERCURY.get()) == 1, "the card took the sword or the mercury");
+            h.assertTrue(table.mana() == 50, "the card spent " + (50 - table.mana()) + " mana");
         });
     }
 
