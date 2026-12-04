@@ -73,9 +73,10 @@ class UnlocksTest {
 
     @Test
     void everyRuneElementAndMotionCanBeLearnedAndNothingElse() {
-        // Hosted forms (another mod's rounds and arrows, HostedFormTest) are written by anyone and learned by no one.
-        long hosted = Runes.all().stream().filter(r -> r.hosted).count();
-        for (Rune r : Runes.all()) assertTrue(Unlocks.lockable(Unlocks.rune(r.name)) != r.hosted, r.name);
+        // Hosted forms (another mod's rounds and arrows, HostedFormTest) and the runes another mod lets anyone write
+        // (ExternalRuneTest) are written by anyone and learned by no one.
+        long hosted = Runes.all().stream().filter(r -> r.hosted || r.unlearned).count();
+        for (Rune r : Runes.all()) assertTrue(Unlocks.lockable(Unlocks.rune(r.name)) != (r.hosted || r.unlearned), r.name);
         for (Element e : Element.values()) assertTrue(Unlocks.lockable(Unlocks.element(e)), e.name());
         for (Motion m : Motion.values()) assertTrue(Unlocks.lockable(Unlocks.motion(m)), m.name());
         assertFalse(Unlocks.lockable("rune:spell"));

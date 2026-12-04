@@ -329,7 +329,7 @@ public final class GraphBuilder {
     }
 
     private RuneNode statement(Node s, float x) {
-        RuneNode n = create(RuneNodes.BY_RUNE.get(s.rune.name).get(), x, y);
+        RuneNode n = create(RuneNodes.node(s), x, y);
         right = Math.max(right, x + NODE_W);
         float top = y;
         float valuesBottom;
@@ -449,6 +449,14 @@ public final class GraphBuilder {
                     wire(card.out(RuneNode.OUT), input);
                     return vy + height(card) + VALUE_GAP_Y;
                 }
+                if (v.type == dev.logos.lang.Type.MOB_EFFECT) {
+                    // An effect keyword (dispel's :effect) has no inline value, so that leaving it unwired means none.
+                    var card = new EnumValues.Effect();
+                    card.selected((String) v.value);
+                    create(card, x + LANE_W - 140, vy);
+                    wire(card.out(RuneNode.OUT), input);
+                    return vy + height(card) + VALUE_GAP_Y;
+                }
                 if (v.type == dev.logos.lang.Type.ANCHOR) {
                     var av = new SpecialNodes.AnchorValue();
                     create(av, x + LANE_W - 140, vy);
@@ -478,7 +486,7 @@ public final class GraphBuilder {
                 return vy + height(cv) + VALUE_GAP_Y;
             }
             case CALL -> {
-                RuneNode n = create(RuneNodes.BY_RUNE.get(v.rune.name).get(), x, vy);
+                RuneNode n = create(RuneNodes.node(v), x, vy);
                 float childBottom = arguments(n, v, x, vy);
                 wire(n.out(RuneNode.OUT), input);
                 return Math.max(vy + height(n), childBottom) + VALUE_GAP_Y;
@@ -497,6 +505,7 @@ public final class GraphBuilder {
             case "down" -> new SpecialNodes.Down();
             case "self" -> new SpecialNodes.Self();
             case "form" -> new SpecialNodes.Form();
+            case "it" -> new SpecialNodes.It();
             default -> new SpecialNodes.Index();
         };
     }

@@ -98,7 +98,7 @@ gh pr create --fill                # 或在网页上开 PR
 - 车万女仆 26.1 还没发布到任何 Maven：兼容代码对着本地 jar 编译，放在 `libs/touhoulittlemaid.jar`（已忽略，不进仓库）或用 `-Ptlm_jar=<路径>` 指定。找不到 jar 时构建会跳过 `compat/tlm` 和它的测试并在日志里提示一行，这样打出的 jar 没有女仆兼容；发布前确认 jar 在。女仆兼容另外在编译时引用 Jade（`jade_version`，从 Modrinth 的 Maven 下载，不进发布包），运行时加 `-Pjade` 才把 Jade 放进开发运行。
 - 改了行为就要有测试：语言、编译器的改动加单元测试（`src/test/.../CompilerTest.java`），运行时行为加世界内测试（`src/main/java/dev/logos/gametest/`）。
 - 新的世界内测试要同时在 `gametest/LogosGameTests.java` 的名单 `TESTS` 和 `FUNCTIONS.register` 里登记。
-- `gametest/` 和 `client/uitest/` 只在开发运行时存在，`jar` 任务把它们排除在发布包之外。所以主代码不能引用这两个包（`TestCodeStaysOutTest` 会检查），否则玩家那边会缺类崩溃。
+- `gametest/` 和 `client/uitest/` 只在开发运行时存在，`jar` 任务把它们排除在发布包之外。所以主代码不能引用这两个包（`TestCodeStaysOutTest` 会检查），否则玩家那边会缺类崩溃。只给世界内测试用的配方放在 `data/logos/recipe/gametest/`（如原版没有的高炉、烟熏炉配方），同样不进发布包。
 - 偶发失败（同一个测试重跑就过）要在 PR 里说明，不要靠多跑几次蒙混过去；能修就修测试的时序问题（见下文「测试的坑」）。
 - 如实写明验证到了哪一层：编译通过、单元测试、世界内测试、无窗口客户端测试、进游戏手动看过。没做到的那层不能说"已验证"。
 - 版本号在 `gradle.properties` 的 `mod_version`，由维护者在发布可试玩版本时修改；普通 PR 不要改。
@@ -119,8 +119,8 @@ gh pr create --fill                # 或在网页上开 PR
   - 谁会被法术碰到（`runtime/Targeting`）：规则要能从术式文本里看出来，代码不替玩家猜意图、不替玩家兜底。
     - 形态不分敌我，也不看事件里写了什么。领域里站着的生物都算进入，施法者自己也算（`touches`）；魔弹、射线、光柱、游脉碰到的生物都算，宠物、使魔、队友也一样，只有施法者自己和与施法者同乘的不算（`strikes`）。
     - 效果对它拿到的目标生效。唯一的保护是启式的 `:players`：没开时不影响其他玩家（`mayAffect`）。
-    - 区分敌我由玩家在术式里写：`(is target (kind …))`，以及名字里就带「敌人」的词（`enemies`、`nearest`、`marked`、`(kind enemies)`、`(kind hostile)`、追踪运动找目标）。「敌人」的定义只在 `isEnemy` 一处；新的形态和效果不要用它替玩家过滤目标。
-    - `entities` 只看筛选，施法者符合就选上，`(kind not-caster)` 把施法者排除；`players`、`nearest-player`、`(kind players)` 永远是其他玩家。
+    - 区分敌我由玩家在术式里写：`(is target (kind …))`，以及名字里就带「敌人」「友方」的词（`enemies`、`nearest`、`marked`、`(kind enemies)`、`(kind hostile)`、`(kind allies)`、追踪运动找目标）。「敌人」的定义只在 `isEnemy` 一处，「自己以外的友方」`(kind allies)` 就是法术碰得到、又不是施法者和敌人的生物；新的形态和效果不要用它们替玩家过滤目标。
+    - `entities` 只看筛选，施法者符合就选上，`(kind not-caster)` 把施法者排除，`(kind caster)` 只选施法者；`players`、`nearest-player`、`(kind players)` 永远是其他玩家。
     - 落雷和雷暴区域的闪电劈到谁算谁，`:players` 仍然保护其他玩家。使魔自己的攻击（近战、爆炸）不伤主人一方，它施放的法术照常生效（`FamiliarEvents.onDamage`）。
 - `graph/`：LDLib2 节点编辑器。`RuneNodes` 每个符文一个节点类，`GraphCompiler` 图 → 源码，`GraphBuilder` 源码 → 图。`RuneNodes` 这个文件不能拆，里面的类也不能改名或挪走：玩家保存的节点图按 Java 类名记每个节点（如 `dev.logos.graph.RuneNodes$Projectile`），类名一变，旧图里的那些节点就读不出来了。
   - 源码注释画进图里（`lang/SourceNotes`）：紧贴在一个形式前面、以 `;;` 开头的几行是一个注释块。
@@ -181,6 +181,7 @@ gh pr create --fill                # 或在网页上开 PR
 
 - **新符文**：在所属家族的文件（`FormRunes`、`BindingRunes`、`EffectRunes`、`BlockEffectRunes`、`LogicRunes`、`ValueRunes`）里 `def(...)`（写清 `doc`，含魔力价格）→ `RuneNodes` 加节点类并在 `BY_RUNE` 登记 → 语言文件加 `logos.rune.<名字>` → 会花魔力的符文在 `SpellProfile.Reader.cost` 补上价格和意图（否则总览按 0 估算）→ 单元测试 + 世界内测试。新符文默认要领悟才能写（见下文「符文解锁」）。
 - **附属包的寄托形体**（箭矢、弹丸这类由附属包的东西承载的形体）：在附属包的构造器里 `Runes.hosted(名字, 说明, 事件…)` 登记（没有参数，只有事件）→ 附属包写一个继承 `RuneNode` 的节点类（`@NodeAttribute`，构造器里 `super(名字)`），放进 `RuneNodes.BY_RUNE` → 语言文件加 `logos.rune.<名字>`（事件名沿用 `logos.event.*`）→ 东西打中时用 `runtime/HostedSpells`：`form` 看术式是不是写成「启式 → 寄托形体 → 事件」，`carry` 让一件东西带上它（魔力在做这件东西时就注入了，施法者是射出它的人），`fire` 在命中点触发事件，`end` 收尾，剩下的魔力像施法结束一样放出。寄托形体不用领悟，谁都能写，书也不教；挂在法杖上直接施放只会结束术式。总览把每个事件按触发一次估算。
+- **附属包的符文**（指向、变、律式、数·量这四个家族里的词，比如兼容 mod 加的「诵出另一个模组的法术」）：在附属包的构造器里 `Runes.external(名字, 家族, 返回类型)` 登记，在返回的 `Rune` 上照符文文件的写法声明插槽、关键字、`doc`、`stab`、`exec`。需要时再加三个钩子：`check`（编译时拒绝类型检查拦不住的写法，抛 `LogosError`）、`profile`（总览的价格、意图、距离，返回 `Rune.Estimate`，不写就按 0 估算）、`element`（推断蓄力和形体外观时这一调用算哪种元素）。和本体的符文一样要领悟才能写，调用 `unlearned()` 则谁都能写、书不教。节点类由附属包自己写（继承 `RuneNode`，带 `@NodeAttribute(graphTypes = SpellGraph.class)`），用 `RuneNodes.register(名字, 构造器)` 登记；语言文件里的 `logos.rune.<名字>` 和参数名也由附属包提供。没有登记节点的符文画不成节点图，编辑器会报出这个符文的名字。
 - **新的字面量类型**（如 ⚗ 药水效果）：`Type` → `Compiler`（解析与注册表检查，检查函数在 `LogosMod` 构造器里接上真实注册表）→ `Node` 打印 → `graph/` 下 `RuneNode`、`GraphCompiler`、`GraphBuilder`、`LTypes` 四处。
 - **新物品 / 方块**：在 `LogosMod` 注册，`assets/logos/{items,models,textures}` 放资源，语言文件加名字，需要时加 `data/logos/{recipe,loot_table}`。
 - **新法杖**：同新物品，另外按下文「法杖数值」定好档位、槽数、注入流量和汇集加速；模型要带 `wand_tip` 特效挂点（见 6.3）。
