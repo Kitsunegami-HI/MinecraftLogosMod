@@ -59,7 +59,8 @@ void main() {
     float lipAt = open * rag;
     float d = abs(x - centre) - lipAt;
     // The rim of light a hair either side of the lip, whiter while the tear is fresh.
-    float rim = exp(-pow(d / (.016 + .025 * open), 2.0));
+    float q = d / (.016 + .025 * open);
+    float rim = exp(-q * q);
     vec3 hot = mix(PALE, vec3(1.0), fresh * .7);
     vec4 result;
     if (d < 0.0) {

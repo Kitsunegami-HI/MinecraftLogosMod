@@ -42,7 +42,8 @@ final class VoidLingeringVeinVisual extends VoidVeinVisual {
         /** How far it has risen and not yet sunk back, 0 to 1. */
         float up(double now) {
             float rise = VfxParts.smooth(0, 9, (float) (now - born));
-            float sink = 1 - VfxParts.smooth(2, Math.min(12, (until - born) * .4f), (float) (until - now));
+            // Never an empty or backward span: a short linger sinks it all at once.
+            float sink = 1 - VfxParts.smooth(2, Math.max(2 + 1e-3f, Math.min(12, (until - born) * .4f)), (float) (until - now));
             return rise * (1 - sink);
         }
 
@@ -59,6 +60,10 @@ final class VoidLingeringVeinVisual extends VoidVeinVisual {
     @Override
     protected int keep(LiveVein vein) { return Math.max(1, vein.linger()) + 2; }
 
+    /** Kept for the whole linger: a few marks a block, not one a tick, however slowly it crawls. */
+    @Override
+    protected double spacing() { return .3; }
+
     @Override
     protected float slit() { return .36f; }
 
@@ -68,7 +73,7 @@ final class VoidLingeringVeinVisual extends VoidVeinVisual {
     @Override
     protected void shape(LiveVein vein, double age, float[] out) {
         float t = (float) age, life = Math.max(1, vein.linger()), seal = Math.min(SEAL, life * SEAL_SHARE);
-        out[0] = VfxParts.smooth(0, OPEN, t) * (1 - VfxParts.smooth(life - seal, life - 1, t));
+        out[0] = VfxParts.smooth(0, OPEN, t) * (1 - VfxParts.smooth(life - seal, Math.max(life - seal + 1e-3f, life - 1), t));
         // A flare runs along the lips as they close.
         float zip = VfxParts.smooth(life - seal, life - seal * .5f, t) * (1 - VfxParts.smooth(life - seal * .4f, life, t));
         out[1] = Math.max(1 - VfxParts.smooth(0, 14, t), zip * .85f);

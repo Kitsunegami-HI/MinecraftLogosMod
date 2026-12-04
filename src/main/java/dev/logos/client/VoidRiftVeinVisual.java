@@ -1,5 +1,7 @@
 package dev.logos.client;
 
+import org.jspecify.annotations.Nullable;
+
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 
@@ -40,7 +42,12 @@ final class VoidRiftVeinVisual extends VoidVeinVisual {
 
     /** Per block crawled: chunks of the ground torn loose, wisps of smoke drawn into the slit, shock rings as it seals. */
     private static final double SHARDS_PER_BLOCK = 1.7, WISPS_PER_BLOCK = 2, SHOCKS_PER_BLOCK = .7;
-    private static final int MAX_SHARDS = 40;
+    /**
+     * The most one head keeps at once, enough all along the fastest vein (2 blocks a tick): chunks (each kept 24 ticks),
+     * wisps of smoke (laid ahead, each kept up to 26 ticks) and the eye's, shock rings (laid 22 ticks ahead and kept 40,
+     * at most .7 a block of 64 blocks).
+     */
+    private static final int MAX_SHARDS = 96, MAX_SMOKE = 128, MAX_SHOCKS = 64;
 
     /** The deep, saturated violet laid under the light so it reads by day; the smoke's violet. */
     private static final int DEEP = 0x5212B0, SMOKE_FROM = 0x7432CC, SMOKE_TO = 0x2E0A6E;
@@ -55,9 +62,10 @@ final class VoidRiftVeinVisual extends VoidVeinVisual {
     private final VeinWake.Spacer loose = new VeinWake.Spacer(SHARDS_PER_BLOCK), wisping = new VeinWake.Spacer(WISPS_PER_BLOCK),
             shaking = new VeinWake.Spacer(SHOCKS_PER_BLOCK);
     /** Each wisp twice, the same: its dark body, and a faint violet glow over it. */
-    private final VeinMotes smoke = new VeinMotes(40).frames(2, 2), smokeGlow = new VeinMotes(40).frames(2, 2);
+    private final VeinMotes smoke = new VeinMotes(MAX_SMOKE).frames(2, 2), smokeGlow = new VeinMotes(MAX_SMOKE).frames(2, 2);
     /** Each shock ring three times: a ring of light, a deeper violet under it, and a torn ring (the charge's shockwave) round it. */
-    private final VeinMotes shocks = new VeinMotes(16), shockShades = new VeinMotes(16), torn = new VeinMotes(16).frames(4, 2);
+    private final VeinMotes shocks = new VeinMotes(MAX_SHOCKS), shockShades = new VeinMotes(MAX_SHOCKS),
+            torn = new VeinMotes(MAX_SHOCKS).frames(4, 2);
     private long struckAt = Long.MIN_VALUE;
     /** How light it is where the head is, 0 to 1. */
     private float light = 1;
@@ -97,7 +105,10 @@ final class VoidRiftVeinVisual extends VoidVeinVisual {
             // Torn loose as the slit opens, drawn back in as it seals.
             loose.each(vein, (at, dir, nn, side) -> loosen(level, vein, r, at, nn, side, now, now + (long) SEALED - 3, MAX_SHARDS));
             wisping.each(vein, (at, dir, nn, side) -> wisp(vein, r, at, nn, side, dir, now));
-            shaking.each(vein, (at, dir, nn, side) -> shock(at.add(nn.scale(.035)), nn, side, now + SHOCK_AT, vein.width() * 1.4f, 1));
+            // Laid ahead of time: none while the lists are full, rather than in place of a ring playing now.
+            shaking.each(vein, (at, dir, nn, side) -> {
+                if (!shocks.full()) shock(at.add(nn.scale(.035)), nn, side, now + SHOCK_AT, vein.width() * 1.4f, 1);
+            });
             // Drawn into where the eye will be when they reach it.
             Vec3 step = vein.pos().subtract(vein.prev());
             float eye = eyeRadius(vein);
@@ -138,8 +149,8 @@ final class VoidRiftVeinVisual extends VoidVeinVisual {
         return !vein.ended() || left || !smoke.isEmpty() || !shocks.isEmpty() || vein.sinceEnd() <= Math.max(COLLAPSE, FLASH) + 1;
     }
 
-    /** The mark laid {@code ago} ticks ago, or the oldest if none is that old; null if there are none. */
-    private VeinWake.Mark behind(long now, int ago) {
+    /** The newest mark laid at least {@code ago} ticks ago; null if none is that old. */
+    private VeinWake.@Nullable Mark behind(long now, int ago) {
         if (wake == null) return null;
         VeinWake.Mark found = null;
         for (VeinWake.Mark m : wake.marks()) {
@@ -149,8 +160,12 @@ final class VoidRiftVeinVisual extends VoidVeinVisual {
         return found;
     }
 
-    /** A wisp of dark violet smoke over the slit at {@code on} while it is open, drawn down into it before it seals. */
+    /**
+     * A wisp of dark violet smoke over the slit at {@code on} while it is open, drawn down into it before it seals; laid
+     * ahead of time, so none while the list is full, rather than in place of one playing or the eye's.
+     */
     private void wisp(LiveVein vein, RandomSource r, Vec3 on, Vec3 n, Vec3 side, Vec3 dir, long now) {
+        if (smoke.full()) return;
         float w = vein.width();
         Vec3 into = on.subtract(n.scale(.05));
         Vec3 from = on.add(n.scale(vein.height() * (.35 + .6 * r.nextDouble()))).add(side.scale(r.nextGaussian() * w * .55))

@@ -93,6 +93,9 @@ abstract class VoidVeinVisual implements VeinVisual {
     /** How many ticks each mark of the head's way is kept. */
     protected abstract int keep(LiveVein vein);
 
+    /** How far apart (blocks) the marks of the head's way are kept at least; 0 for one a tick. */
+    protected double spacing() { return 0; }
+
     /** The slit's half width at its widest, as a share of the vein's width. */
     protected abstract float slit();
 
@@ -104,7 +107,7 @@ abstract class VoidVeinVisual implements VeinVisual {
 
     /** Each tick the head crawls: notes where it stands now. */
     protected void follow(LiveVein vein, long now) {
-        if (wake == null) wake = new VeinWake(keep(vein));
+        if (wake == null) wake = new VeinWake(keep(vein), spacing());
         wake.follow(vein, now);
     }
 
@@ -376,8 +379,12 @@ abstract class VoidVeinVisual implements VeinVisual {
         return list.add(from, now, life).vel(vel).accel(accel);
     }
 
-    /** A pale speck, or a dark one, drawn from somewhere above {@code into} (on the surface facing {@code n}) down into it. */
+    /**
+     * A pale speck, or a dark one, drawn from somewhere above {@code into} (on the surface facing {@code n}) down into it;
+     * none while the list is full, so they never take the place of a burst's.
+     */
     protected void speck(RandomSource r, LiveVein vein, Vec3 into, Vec3 n, Vec3 side, long now, double rise, double spread, boolean dark) {
+        if ((dark ? shades : motes).full()) return;
         Vec3 from = into.add(n.scale(rise * (.35 + .65 * r.nextDouble()))).add(side.scale(r.nextGaussian() * spread))
                 .add(n.cross(side).scale(r.nextGaussian() * spread * .6));
         int life = 12 + r.nextInt(10);
