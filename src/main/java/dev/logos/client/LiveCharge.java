@@ -3,6 +3,7 @@ package dev.logos.client;
 import javax.annotation.Nullable;
 
 import dev.logos.lang.Element;
+import dev.logos.lang.Shade;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.world.entity.Entity;
@@ -34,6 +35,7 @@ public final class LiveCharge {
 
     final int entityId;
     final Element element;
+    final @Nullable Shade shade;
     final int tier;
     final ChargeVisual visual;
     /** The synced charge while it is charging or held; null once over (or for a release never seen charging). */
@@ -45,9 +47,10 @@ public final class LiveCharge {
     float endProgress;
     private Vec3 tip = Vec3.ZERO, feet = Vec3.ZERO, look = new Vec3(0, 0, 1);
 
-    LiveCharge(int entityId, Element element, int tier, ChargeVisual visual, Phase phase) {
+    LiveCharge(int entityId, Element element, @Nullable Shade shade, int tier, ChargeVisual visual, Phase phase) {
         this.entityId = entityId;
         this.element = element;
+        this.shade = shade;
         this.tier = tier;
         this.visual = visual;
         this.phase = phase;
@@ -73,6 +76,9 @@ public final class LiveCharge {
     public int entityId() { return entityId; }
 
     public Element element() { return element; }
+
+    /** The shade of that element it is drawn in, or null for its own colours. */
+    public @Nullable Shade shade() { return shade; }
 
     /** 0 ordinary, 1 elaborate, 2 grand, 3 colossal ({@code Charging.tier}: under 100, 800, 3200 mana, and above). */
     public int tier() { return tier; }

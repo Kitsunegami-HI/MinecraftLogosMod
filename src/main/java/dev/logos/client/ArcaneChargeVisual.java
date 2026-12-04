@@ -4,12 +4,15 @@ import static dev.logos.client.ChargeParts.argb;
 import static dev.logos.client.ChargeParts.lerpColor;
 import static dev.logos.client.ChargeParts.smooth;
 
+import javax.annotation.Nullable;
+
 import com.mojang.blaze3d.vertex.PoseStack;
 
 import dev.logos.client.ChargeParts.View;
 import dev.logos.lang.Element;
 import dev.logos.client.port.SubmitNodeCollector;
 import dev.logos.client.port.CameraRenderState;
+import dev.logos.lang.Shade;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
@@ -23,7 +26,7 @@ import net.minecraft.world.phys.Vec3;
  * them in turn. Let go, the runes are flung out and go out; dropped, they dim away with the ball. They are
  * not drawn in first person, where the orbit would cross the middle of the view. A colossal charge has its own
  * aura round the caster in place of the shared pillar ({@link ArcaneChargeAura}, after Unreal's
- * NS_Charge_MagicLift_Root).
+ * NS_Charge_MagicLift_Root). A spell in a shade of arcane ({@link Shade}) is drawn the same in the shade's colours.
  */
 final class ArcaneChargeVisual extends ChargeCore {
     /** Runes round the ball, by tier (none below grand). */
@@ -34,8 +37,8 @@ final class ArcaneChargeVisual extends ChargeCore {
 
     private final ArcaneChargeAura aura;
 
-    ArcaneChargeVisual() {
-        super(ChargeStyle.of(Element.ARCANE).withCircles("charge/circle_17", "arcane_charge/circle_12", "charge/circle_16",
+    ArcaneChargeVisual(@Nullable Shade shade) {
+        super(ChargeStyle.of(Element.ARCANE, shade).withCircles("charge/circle_17", "arcane_charge/circle_12", "charge/circle_16",
                 "charge/circle_03", "arcane_charge/circle_04", "charge/circle_15", "charge/circle_17").withOwnAura());
         aura = new ArcaneChargeAura(style);
     }

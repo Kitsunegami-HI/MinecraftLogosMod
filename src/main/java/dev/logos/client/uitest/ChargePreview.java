@@ -1,10 +1,13 @@
 package dev.logos.client.uitest;
 
+import java.util.List;
+
 import javax.annotation.Nullable;
 
 import dev.logos.LogosMod;
 import dev.logos.client.ClientCharges;
 import dev.logos.lang.Element;
+import dev.logos.lang.Shade;
 import dev.logos.net.ChargePayload;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.InteractionHand;
@@ -22,7 +25,10 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
  */
 @EventBusSubscriber(modid = LogosMod.MODID, value = Dist.CLIENT)
 public final class ChargePreview {
-    private record Plan(int entityId, Element element, int tier, int chargeTicks, int holdTicks, float stopAt) {}
+    /** One who charges, in a shade ({@link Shade#key}; {@link Shade#NONE} for the element's own colours). */
+    public record Caster(int entityId, int shade) {}
+
+    private record Plan(List<Caster> casters, Element element, int tier, int chargeTicks, int holdTicks, float stopAt) {}
 
     private static @Nullable Plan plan;
     private static int t;
@@ -31,12 +37,17 @@ public final class ChargePreview {
 
     /** Fills over {@code chargeTicks}, holds full for {@code holdTicks}, then lets go into the spell. */
     public static void release(int entityId, Element element, int tier, int chargeTicks, int holdTicks) {
-        start(new Plan(entityId, element, tier, Math.max(1, chargeTicks), holdTicks, 2));
+        release(List.of(new Caster(entityId, Shade.NONE)), element, tier, chargeTicks, holdTicks);
+    }
+
+    /** The same charge by several casters side by side, each in its own shade (a scene comparing shades). */
+    public static void release(List<Caster> casters, Element element, int tier, int chargeTicks, int holdTicks) {
+        start(new Plan(List.copyOf(casters), element, tier, Math.max(1, chargeTicks), holdTicks, 2));
     }
 
     /** Fills over {@code chargeTicks} but is dropped once {@code stopAt} of it is in. */
     public static void fizzle(int entityId, Element element, int tier, int chargeTicks, float stopAt) {
-        start(new Plan(entityId, element, tier, Math.max(1, chargeTicks), 0, stopAt));
+        start(new Plan(List.of(new Caster(entityId, Shade.NONE)), element, tier, Math.max(1, chargeTicks), 0, stopAt));
     }
 
     /** Stops sending without ending the charge, as if the caster went out of range. */
@@ -59,7 +70,7 @@ public final class ChargePreview {
         plan = p;
         t = 0;
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player != null && mc.player.getId() == p.entityId()) {
+        if (mc.player != null && p.casters().stream().anyMatch(c -> c.entityId() == mc.player.getId())) {
             // Held down too, or the client lets go of an item in use as soon as the key is up.
             mc.player.startUsingItem(InteractionHand.MAIN_HAND);
             mc.options.keyUse.setDown(true);
@@ -87,11 +98,11 @@ public final class ChargePreview {
         }
         float progress = Math.min(1, t / (float) p.chargeTicks());
         if (progress >= p.stopAt()) {
-            ClientCharges.receive(ChargePayload.ended(p.entityId()));
+            for (Caster c : p.casters()) ClientCharges.receive(ChargePayload.ended(c.entityId()));
             plan = null;
             lower();
         } else if (t > p.chargeTicks() + p.holdTicks()) {
-            ClientCharges.receive(ChargePayload.released(p.entityId(), p.element().ordinal(), p.tier()));
+            for (Caster c : p.casters()) ClientCharges.receive(ChargePayload.released(c.entityId(), p.element().ordinal(), p.tier(), c.shade()));
             plan = null;
             lower();
         } else if (t % 2 == 0 || t == p.chargeTicks()) {
@@ -100,6 +111,6 @@ public final class ChargePreview {
     }
 
     private static void send(Plan p, float progress, boolean full) {
-        ClientCharges.receive(new ChargePayload(p.entityId(), p.element().ordinal(), p.tier(), progress, full));
+        for (Caster c : p.casters()) ClientCharges.receive(new ChargePayload(c.entityId(), p.element().ordinal(), p.tier(), progress, full, false, c.shade()));
     }
 }

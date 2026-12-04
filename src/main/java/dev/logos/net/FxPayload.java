@@ -20,7 +20,8 @@ import net.minecraft.resources.ResourceLocation;
  * @param ax      second point / direction, depending on kind (beam end, trail heading…)
  * @param size    radius or scale
  * @param id      stable id for persistent effects (projectile trails), else 0
- * @param look    trails: raw item registry id of the model the body wears; beams: the anchor entity's network id; -1 for none
+ * @param look    trails: raw item registry id of the model the body wears; beams: the anchor entity's network id; -1 for none;
+ *                cast circles: the {@link dev.logos.lang.Shade#key} of the shade they are drawn in
  * @param spin    trails only: tumble of that model in turns per second
  * @param particle raw particle type id: the trail particle replacing the element trail, or what a phantasm shows; -1 for none
  */

@@ -4,6 +4,7 @@ import javax.annotation.Nullable;
 
 import dev.logos.lang.Element;
 import dev.logos.lang.Motion;
+import dev.logos.lang.Shade;
 import dev.logos.net.FxPayload;
 import dev.logos.net.FxPayload.Kind;
 import net.minecraft.core.Holder;
@@ -241,7 +242,12 @@ public final class Vfx {
     }
 
     public static void cast(ServerLevel level, Vec3 p, Element e) {
-        send(level, Kind.CAST, e, 0, p, Vec3.ZERO, 1, 0);
+        cast(level, p, e, null);
+    }
+
+    /** The small circle an uncharged cast leaves at {@code p}, drawn in {@code shade} of {@code e} ({@link Shade}; null for its own colours). */
+    public static void cast(ServerLevel level, Vec3 p, Element e, @Nullable String shade) {
+        send(level, Kind.CAST, e, 0, p, Vec3.ZERO, 1, 0, new Guise(Shade.key(shade), 0, NONE));
     }
 
     public static void execute(ServerLevel level, Vec3 p) {

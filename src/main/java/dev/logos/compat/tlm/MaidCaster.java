@@ -41,6 +41,7 @@ final class MaidCaster {
     private double chargeTarget, chargeIn, flow, surge;
     private int chargeDone, chargeTicks, chargeTier, cooldown;
     private Element element = Element.ARCANE;
+    private @Nullable String shade;
     // A staff fill under way: the very stack, ticks paid, and what those paid that the stack does not show yet.
     private @Nullable ItemStack filling;
     private int fillDone;
@@ -99,7 +100,7 @@ final class MaidCaster {
         double total = page.injection() + (with == null ? 0 : with.injection());
         StaffItem.store(staff, Math.max(0, StaffItem.stored(staff) - total));
         if (target != maid) face(maid, target);
-        Charging.discharge(maid, page.spell().element(), Charging.tier(total));
+        Charging.discharge(maid, page.spell().element(), page.spell().shade(), Charging.tier(total));
         maid.swing(InteractionHand.MAIN_HAND);
         Casting.castAs(maid, page.spell(), page.injection(), page.tier().recovery(), target, null, true);
         if (with != null) Casting.castAs(maid, with.spell(), with.injection(), with.tier().recovery(), target, null, true);
@@ -121,9 +122,10 @@ final class MaidCaster {
         chargeDone = 0;
         chargeTicks = Charging.ticks(total, flow, surge);
         element = page.spell().element();
+        shade = page.spell().shade();
         chargeTier = Charging.tier(total);
         maid.setSwingingArms(true);
-        Charging.show(maid, element, chargeTier, 0, false);
+        Charging.show(maid, element, shade, chargeTier, 0, false);
         maid.level().playSound(null, maid.getX(), maid.getY(), maid.getZ(), SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.NEUTRAL, 0.6f, 1.2f);
         return true;
     }
@@ -154,7 +156,7 @@ final class MaidCaster {
             }
         }
         if (chargeIn < chargeTarget - 1e-9) {
-            if (chargeDone % 2 == 0) Charging.show(maid, element, chargeTier, (float) (chargeIn / chargeTarget), false);
+            if (chargeDone % 2 == 0) Charging.show(maid, element, shade, chargeTier, (float) (chargeIn / chargeTarget), false);
             return;
         }
         release(maid, pool, target);
@@ -175,7 +177,7 @@ final class MaidCaster {
             return;
         }
         if (target != maid) face(maid, target);
-        Charging.discharge(maid, element, chargeTier);
+        Charging.discharge(maid, element, shade, chargeTier);
         maid.swing(MaidSpells.wandHand(maid));
         double first = Math.min(page.injection(), paid);
         Casting.castAs(maid, page.spell(), first, page.tier().recovery(), target, null, true);

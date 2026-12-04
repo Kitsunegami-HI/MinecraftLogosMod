@@ -14,6 +14,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 
 import dev.logos.LogosMod;
 import dev.logos.lang.Element;
+import dev.logos.lang.Shade;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import dev.logos.client.port.SubmitNodeCollector;
@@ -51,21 +52,21 @@ public final class ChargeVisuals {
         return OWN.computeIfAbsent(element, e -> !ChargeVisual.create(e).legacy());
     }
 
-    private static ChargeVisual create(Element element) {
-        return substitute != null ? substitute.apply(element) : ChargeVisual.create(element);
+    private static ChargeVisual create(Element element, @Nullable Shade shade) {
+        return substitute != null ? substitute.apply(element) : ChargeVisual.create(element, shade);
     }
 
     /** An update for a charge still under way; {@code s} is its synced state. */
     static void charging(int entityId, ClientCharges.State s) {
         if (!drawsOwn(s.element)) return;
         LiveCharge c = LIVE.get(entityId);
-        if (c != null && (c.element != s.element || c.tier != s.tier)) {
+        if (c != null && (c.element != s.element || c.shade != s.shade || c.tier != s.tier)) {
             LIVE.remove(entityId);
             c.visual.end();
             c = null;
         }
         if (c == null) {
-            c = new LiveCharge(entityId, s.element, s.tier, create(s.element), LiveCharge.Phase.CHARGING);
+            c = new LiveCharge(entityId, s.element, s.shade, s.tier, create(s.element, s.shade), LiveCharge.Phase.CHARGING);
             LIVE.put(entityId, c);
         }
         c.state = s;
@@ -73,15 +74,15 @@ public final class ChargeVisuals {
     }
 
     /** The charge was let go into its spell; one never seen charging (out of range until now) still plays its release. */
-    static void released(int entityId, Element element, int tier) {
+    static void released(int entityId, Element element, @Nullable Shade shade, int tier) {
         LiveCharge c = LIVE.remove(entityId);
-        if (c != null && (c.element != element || c.tier != tier)) {
+        if (c != null && (c.element != element || c.shade != shade || c.tier != tier)) {
             c.visual.end();
             c = null;
         }
         if (c == null) {
             if (!drawsOwn(element)) return;
-            c = new LiveCharge(entityId, element, tier, create(element), LiveCharge.Phase.RELEASED);
+            c = new LiveCharge(entityId, element, shade, tier, create(element, shade), LiveCharge.Phase.RELEASED);
         } else {
             c.enter(LiveCharge.Phase.RELEASED);
         }

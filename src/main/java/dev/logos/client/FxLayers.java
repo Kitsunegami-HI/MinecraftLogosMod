@@ -20,6 +20,7 @@ import com.mojang.blaze3d.platform.GlStateManager.DestFactor;
 import com.mojang.blaze3d.platform.GlStateManager.SourceFactor;
 
 import dev.logos.lang.Element;
+import dev.logos.lang.Shade;
 
 /**
  * What the generic spell effects are made of: each element's palette, the {@link #layer} every Photon emitter
@@ -36,6 +37,11 @@ final class FxLayers {
     /** The element's colour (opaque RGB), for other renderers that follow the same palette. */
     static int coreColor(Element e) {
         return PALETTES.get(e).core() & 0xFFFFFF;
+    }
+
+    /** A shade's colours as a palette: its light as the hot centre, its main colour in the element's place. */
+    static Palette palette(Shade shade) {
+        return new Palette(0xFF000000 | shade.light(), 0xFF000000 | shade.main());
     }
 
     static {
@@ -78,9 +84,14 @@ final class FxLayers {
      */
     static ParticleEmitter layer(Element el, boolean halo, float rate, int count, NumberFunction3 size,
                                          RandomConstant speed, RandomConstant life, IShape shape) {
+        return layer(el, PALETTES.get(el), halo, rate, count, size, speed, life, shape);
+    }
+
+    /** The same in palette {@code p} in place of the element's own (a shade of it, {@link #palette}). */
+    static ParticleEmitter layer(Element el, Palette p, boolean halo, float rate, int count, NumberFunction3 size,
+                                         RandomConstant speed, RandomConstant life, IShape shape) {
         ParticleEmitter e = new ParticleEmitter();
         ParticleConfig c = e.config;
-        Palette p = PALETTES.get(el);
         int core = p.core & 0x00FFFFFF;
         if (halo) {
             c.setStartColor(NumberFunction.color(0x70000000 | core));
@@ -141,9 +152,14 @@ final class FxLayers {
 
     /** The outline of a field; radius comes from the root scale. */
     static List<ParticleEmitter> ring(Element el) {
+        return ring(el, PALETTES.get(el));
+    }
+
+    /** The same in palette {@code p} (a cast circle in a shade). */
+    static List<ParticleEmitter> ring(Element el, Palette p) {
         return List.of(
-                layer(el, false, 0, 80, size(0.1f, 0.2f), range(0, 0.01f), range(12, 20), circle()),
-                layer(el, true, 0, 24, size(0.5f, 0.8f), range(0, 0.005f), range(8, 14), circle()));
+                layer(el, p, false, 0, 80, size(0.1f, 0.2f), range(0, 0.01f), range(12, 20), circle()),
+                layer(el, p, true, 0, 24, size(0.5f, 0.8f), range(0, 0.005f), range(8, 14), circle()));
     }
 
     /** A field's heartbeat: a bloom filling its volume. */

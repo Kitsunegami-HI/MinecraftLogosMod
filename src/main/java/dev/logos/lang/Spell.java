@@ -2,6 +2,8 @@ package dev.logos.lang;
 
 import java.util.List;
 
+import javax.annotation.Nullable;
+
 /**
  * A compiled spell: a typed AST plus its static budgets.
  *
@@ -12,8 +14,11 @@ import java.util.List;
  * @param stability static complexity cost, must fit the caster's stability capacity
  * @param profile   what it is for and roughly what it costs (see {@link SpellProfile})
  * @param element   how a cast of it looks, worked out once when compiled (see {@link Compiler#inferElement(List)})
+ * @param shade     the id of the {@link Shade} of that element its cast is drawn in, named by another mod's runes
+ *                  (see {@link Compiler#inferShade(List)}); null for the element's own colours
  */
-public record Spell(String name, String trigger, boolean affectsPlayers, boolean immolate, double mana, double stability, List<Node> body, List<String> notes, String source, SpellProfile profile, Element element) {
+public record Spell(String name, String trigger, boolean affectsPlayers, boolean immolate, double mana, double stability, List<Node> body, List<String> notes, String source, SpellProfile profile, Element element,
+        @Nullable String shade) {
     public static final List<String> TRIGGERS = List.of("cast", "hurt", "attack", "kill");
 
     public boolean isPassive() {

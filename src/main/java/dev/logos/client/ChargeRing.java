@@ -15,7 +15,7 @@ import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 
 /**
  * The ring round the crosshair while the player charges a wand: it fills clockwise from the top in
- * the spell's element colour, grows a pixel wider per charge tier, and once full glows steadily
+ * the spell's element colour (or its shade's), grows a pixel wider per charge tier, and once full glows steadily
  * with a pulse after a brief outward flash.
  */
 @EventBusSubscriber(modid = LogosMod.MODID, value = Dist.CLIENT, bus = EventBusSubscriber.Bus.MOD)
@@ -40,7 +40,7 @@ public final class ChargeRing {
         float pt = delta.getGameTimeDeltaPartialTick(false);
         float now = ClientCharges.ticks() + pt;
         float progress = s.progress(pt);
-        int rgb = ClientCharges.color(s.element);
+        int rgb = ClientCharges.color(s);
         int cx = g.guiWidth() / 2, cy = g.guiHeight() / 2;
         double r = 10 + s.tier;
         float glow = s.full ? 0.8f + 0.2f * Mth.sin(now * 0.35f) : 1;

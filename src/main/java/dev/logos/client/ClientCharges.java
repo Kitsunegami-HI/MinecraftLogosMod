@@ -7,6 +7,7 @@ import javax.annotation.Nullable;
 
 import dev.logos.LogosMod;
 import dev.logos.lang.Element;
+import dev.logos.lang.Shade;
 import dev.logos.net.ChargePayload;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.Entity;
@@ -24,6 +25,8 @@ public final class ClientCharges {
     /** One entity's charge. Progress is eased between updates from {@code from} to {@code progress}. */
     public static final class State {
         public final Element element;
+        /** The shade of that element it is drawn in, or null for its own colours (or one this client does not know). */
+        public final @Nullable Shade shade;
         public final int tier;
         float from, progress;
         public boolean full;
@@ -31,8 +34,9 @@ public final class ClientCharges {
         /** Client tick at which it became full, for the completion flash; -1 while charging. */
         public long fullSince = -1;
 
-        State(Element element, int tier) {
+        State(Element element, @Nullable Shade shade, int tier) {
             this.element = element;
+            this.shade = shade;
             this.tier = tier;
         }
 
@@ -53,9 +57,10 @@ public final class ClientCharges {
     /** A charge update from the server (and from the client scenes' {@code ChargePreview}). */
     public static void receive(ChargePayload p) {
         Element element = Element.values()[Math.floorMod(p.element(), Element.values().length)];
+        Shade shade = Shade.of(p.shade(), element);
         if (p.released()) {
             CHARGES.remove(p.entityId());
-            ChargeVisuals.released(p.entityId(), element, p.tier());
+            ChargeVisuals.released(p.entityId(), element, shade, p.tier());
             ChargeEffects.release(p.entityId(), element, p.tier());
             return;
         }
@@ -67,8 +72,8 @@ public final class ClientCharges {
             return;
         }
         State s = CHARGES.get(p.entityId());
-        if (s == null || s.element != element || s.tier != p.tier()) {
-            s = new State(element, p.tier());
+        if (s == null || s.element != element || s.shade != shade || s.tier != p.tier()) {
+            s = new State(element, shade, p.tier());
             s.progress = p.progress();
             CHARGES.put(p.entityId(), s);
         }
@@ -115,5 +120,10 @@ public final class ClientCharges {
     /** The element's colour (opaque RGB): the same palette its projectiles, rays and impacts are drawn in. */
     public static int color(Element e) {
         return LogosFx.coreColor(e);
+    }
+
+    /** The colour of a charge: its shade's, or its element's. */
+    public static int color(State s) {
+        return s.shade != null ? s.shade.main() : color(s.element);
     }
 }
