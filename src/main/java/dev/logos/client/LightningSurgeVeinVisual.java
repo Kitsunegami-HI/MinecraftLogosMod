@@ -37,6 +37,8 @@ final class LightningSurgeVeinVisual extends LightningVeinVisual {
     private static final float GROW = 2, BREAK = 4;
     /** The most crackles flickering on the scorch at once. */
     private static final int MAX_CRACKLES = 8;
+    /** Beyond this far from the camera only the scorch, the slash and the bolt chaining back are drawn: no small arcs, forks, crackles or sparks. */
+    private static final double DETAIL_FAR = 48;
 
     /** A crackle lying on the scorch this frame. */
     private record Crackle(Vec3 at, Vec3 a, Vec3 b, float size, float turn, int frame, float alpha) {}
@@ -106,25 +108,27 @@ final class LightningSurgeVeinVisual extends LightningVeinVisual {
         // While the clock is stopped the server still moves the head on; it stays where the last tick left it.
         Vec3 head = vein.ended() ? vein.pos() : frozen && !wake.isEmpty() ? wake.last().at() : vein.at(partialTick);
         float broken = vein.ended() ? Mth.clamp((vein.sinceEnd() - 1 + (frozen ? 0 : partialTick)) / BREAK, 0, 1) : 0;
+        boolean near = view.cam().distanceToSqr(head) < DETAIL_FAR * DETAIL_FAR;
         pose.pushPose();
         pose.translate(-camera.pos.x, -camera.pos.y, -camera.pos.z);
-        if (wake.marks().size() > 1) scorch(pose, out, now, beat);
+        if (wake.marks().size() > 1) scorch(pose, view, now, beat);
         if (broken < 1 && !wake.isEmpty()) {
             float grow = VfxParts.smooth(0, GROW, (float) (now - born)), strobe = strobe(seed, beat);
             Blade b = blade(vein, head, view, grow, broken);
             List<Bolt> bolts = new ArrayList<>(12);
             List<Flash> flashes = new ArrayList<>(8);
-            current(vein, b, head, beat, (1 - broken) * strobe, bolts, flashes);
+            current(vein, b, head, beat, (1 - broken) * strobe, near, bolts, flashes);
             if (b.alpha() > .01f) {
-                arcs(vein, b, beat, b.alpha() * strobe, bolts, flashes);
+                if (near) arcs(vein, b, beat, b.alpha() * strobe, bolts, flashes);
                 bolts.add(edge(b, beat, b.alpha() * Math.min(1, strobe), Mth.clamp(vein.width(), .7f, 1.6f)));
-                slash(pose, out, b, view, now, beat, strobe);
+                slash(pose, b, view, now, beat, strobe);
             }
-            flashes(pose, out, view, flashes);
-            bolts(pose, out, view, bolts);
+            flashes(pose, layers, view, flashes);
+            bolts(pose, layers, view, bolts);
         }
-        burst(pose, out, view, vein, now);
-        sparks.submit(pose, out.order(MOTES), STREAK, view, now);
+        burst(pose, view, vein, now);
+        if (near) layers.add(MOTES, o -> sparks.submit(pose, o, STREAK, view, now));
+        layers.flush(out, 0);
         pose.popPose();
     }
 
@@ -147,37 +151,37 @@ final class LightningSurgeVeinVisual extends LightningVeinVisual {
      * glow for the night, the web of current crackling across it (jumping every tick) and its white-hot leading edge;
      * and a ball of light at its heart, so it reads from behind as well.
      */
-    private void slash(PoseStack pose, SubmitNodeCollector out, Blade b, VfxParts.View view, double now, long beat, float strobe) {
+    private void slash(PoseStack pose, Blade b, VfxParts.View view, double now, long beat, float strobe) {
         float a = b.alpha(), jump = (float) unit(seed, 92, beat) * 3.7f;
         Vec3 glowAt = b.at().subtract(b.f().scale(b.length() * .08));
         Vec3 heart = b.at().add(b.n().scale(b.high() * .42)).add(b.f().scale(b.length() * .3));
         float hearted = a * VfxParts.fade(view.cam(), heart, 1, 2.5), r = (float) b.high() * .5f;
-        out.order(HALO).submitCustomGeometry(pose, GLOW_BODY, (p, buf) -> {
+        layers.add(HALO, pose, GLOW_BODY, (p, buf) -> {
             VeinWake.crescent(p, buf, glowAt, b.f(), b.n(), b.length() * 1.22, b.high() * 1.12, 1.25f, .5f, VfxParts.argb(.4f * a, ELECTRIC),
                     VfxParts.argb(.45f * a, ELECTRIC), VfxParts.argb(.3f * a, VIOLET), 1, 0);
             VfxParts.sprite(p, buf, view, heart, r, 0, VfxParts.argb(.4f * hearted, ELECTRIC));
         });
-        out.order(AIR).submitCustomGeometry(pose, CLOUD_BODY, (p, buf) -> VeinWake.crescent(p, buf, b.at(), b.f(), b.n(), b.length(), b.high(),
+        layers.add(AIR, pose, CLOUD_BODY, (p, buf) -> VeinWake.crescent(p, buf, b.at(), b.f(), b.n(), b.length(), b.high(),
                 .95f, .45f, VfxParts.argb(.95f * a, DEEP), VfxParts.argb(.85f * a, 0x2436D0), VfxParts.argb(.15f * a, INDIGO), .8f, (float) (-now * .05)));
-        out.order(SHEEN).submitCustomGeometry(pose, BLADE_BODY, (p, buf) -> VeinWake.crescent(p, buf, b.at(), b.f(), b.n(), b.length(), b.high(),
+        layers.add(SHEEN, pose, BLADE_BODY, (p, buf) -> VeinWake.crescent(p, buf, b.at(), b.f(), b.n(), b.length(), b.high(),
                 .95f, .4f, VfxParts.argb(.7f * a, ELECTRIC), VfxParts.argb(.55f * a, SKY), VfxParts.argb(0, VIOLET), 1.3f, (float) (-now * .07)));
-        out.order(LIGHT).submitCustomGeometry(pose, GLOW, (p, buf) -> {
+        layers.add(LIGHT, pose, GLOW, (p, buf) -> {
             VeinWake.crescent(p, buf, glowAt, b.f(), b.n(), b.length() * 1.22, b.high() * 1.12, 1.25f, .5f, VfxParts.argb(.22f * a * strobe, ELECTRIC),
                     VfxParts.argb(.25f * a * strobe, ELECTRIC), VfxParts.argb(.2f * a, VIOLET), 1, 0);
             VfxParts.sprite(p, buf, view, heart, r * .8f, 0, VfxParts.argb(.35f * hearted * strobe, ELECTRIC));
         });
-        out.order(LIGHT).submitCustomGeometry(pose, FLARE, (p, buf) -> VfxParts.sprite(p, buf, view, heart, r * .32f * Math.min(1.2f, strobe), 0,
+        layers.add(LIGHT, pose, FLARE, (p, buf) -> VfxParts.sprite(p, buf, view, heart, r * .32f * Math.min(1.2f, strobe), 0,
                 VfxParts.argb(.9f * hearted, HOT)));
-        out.order(LIGHT).submitCustomGeometry(pose, WEB, (p, buf) -> {
+        layers.add(LIGHT, pose, WEB, (p, buf) -> {
             VeinWake.crescent(p, buf, b.at(), b.f(), b.n(), b.length(), b.high(), .9f, .35f, VfxParts.argb(a * strobe, SKY),
                     VfxParts.argb(a * strobe, ELECTRIC), VfxParts.argb(.5f * a, VIOLET), 1.7f, jump - (float) (now * .3));
             VeinWake.crescent(p, buf, b.at(), b.f(), b.n(), b.length(), b.high(), .7f, .3f, VfxParts.argb(.8f * a * strobe, PALE),
                     VfxParts.argb(.7f * a, ELECTRIC), VfxParts.argb(.3f * a, VIOLET), 1.1f, -jump + (float) (now * .2));
         });
         // A forked bolt (the lightning beam's strip) running along the blade from tip to tip, re-forked every tick.
-        out.order(LIGHT).submitCustomGeometry(pose, SCAR, (p, buf) -> VeinWake.crescent(p, buf, b.at(), b.f(), b.n(), b.length(), b.high(),
+        layers.add(LIGHT, pose, SCAR, (p, buf) -> VeinWake.crescent(p, buf, b.at(), b.f(), b.n(), b.length(), b.high(),
                 .6f, .5f, VfxParts.argb(.8f * a * strobe, ELECTRIC), VfxParts.argb(a * strobe, HOT), VfxParts.argb(.6f * a, ELECTRIC), 1, jump * .27f));
-        out.order(LIGHT).submitCustomGeometry(pose, LINE, (p, buf) -> VeinWake.crescent(p, buf, b.at(), b.f(), b.n(), b.length() * 1.02,
+        layers.add(LIGHT, pose, LINE, (p, buf) -> VeinWake.crescent(p, buf, b.at(), b.f(), b.n(), b.length() * 1.02,
                 b.high() * 1.01, .22f, .5f, VfxParts.argb(.9f * a, ELECTRIC), VfxParts.argb(a * Math.min(1, strobe + .1f), HOT),
                 VfxParts.argb(.6f * a, ELECTRIC), 1, 0));
     }
@@ -231,30 +235,30 @@ final class LightningSurgeVeinVisual extends LightningVeinVisual {
      * darkens to indigo and fades; over it a web of current, white-hot, cooling to blue and violet, that jumps every
      * other tick; the forked scar burnt down its middle; and small arcs flickering on it, ever more rarely.
      */
-    private void scorch(PoseStack pose, SubmitNodeCollector out, double now, long beat) {
+    private void scorch(PoseStack pose, VfxParts.View view, double now, long beat) {
         float jump = (float) unit(seed, 51, beat / 2) * 7, end = wake.last().along();
-        List<Crackle> crackles = crackles(now, beat);
-        out.order(GROUND).submitCustomGeometry(pose, CLOUD_BODY, (p, buf) -> band(p, buf, wake.marks(), now, .58f, .45f, .012f, .35f,
+        List<Crackle> crackles = crackles(view, now, beat);
+        layers.add(GROUND, pose, CLOUD_BODY, (p, buf) -> band(p, buf, wake.marks(), now, .58f, .45f, .012f, .35f,
                 scarShift * 5, .5f, .5f, (m, age) -> {
                     float a = (float) age;
                     return VfxParts.argb(.88f * ends(m, end) * (1 - VfxParts.smooth(GONE * .45f, GONE, a)),
                             VfxParts.lerpColor(DEEP, INDIGO, VfxParts.smooth(HOT_TICKS, GONE * .6f, a)));
                 }));
-        if (!crackles.isEmpty()) out.order(GROUND).submitCustomGeometry(pose, ARCS_BODY, (p, buf) -> {
+        if (!crackles.isEmpty()) layers.add(GROUND, pose, ARCS_BODY, (p, buf) -> {
             for (Crackle c : crackles) flatFrame(p, buf, c.at(), c.a(), c.b(), c.size() * 1.05f, c.turn(), c.frame(), 2, 2, VfxParts.argb(c.alpha() * .8f, DEEP));
         });
-        out.order(LIGHT).submitCustomGeometry(pose, WEB, (p, buf) -> band(p, buf, wake.marks(), now, .52f, .3f, .02f, .8f, jump,
+        layers.add(LIGHT, pose, WEB, (p, buf) -> band(p, buf, wake.marks(), now, .52f, .3f, .02f, .8f, jump,
                 .5f, .8f, (m, age) -> {
                     float a = (float) age;
                     int c = a < HOT_TICKS ? VfxParts.lerpColor(HOT, SKY, a / HOT_TICKS) : VfxParts.lerpColor(ELECTRIC, VIOLET, VfxParts.smooth(HOT_TICKS, GONE * .7f, a));
                     return VfxParts.argb(ends(m, end) * (1 - VfxParts.smooth(GONE * .3f, GONE * .85f, a)), c);
                 }));
-        out.order(LIGHT).submitCustomGeometry(pose, SCAR, (p, buf) -> wake.ribbon(p, buf, now, .5f, .024f, .42f, scarShift, (m, age) -> {
+        layers.add(LIGHT, pose, SCAR, (p, buf) -> wake.ribbon(p, buf, now, .5f, .024f, .42f, scarShift, (m, age) -> {
             float a = (float) age;
             return VfxParts.argb(ends(m, end) * (1 - VfxParts.smooth(HOT_TICKS * .5f, GONE * .6f, a)),
                     VfxParts.lerpColor(HOT, SKY, VfxParts.smooth(0, HOT_TICKS * 2.5f, a)));
         }));
-        if (!crackles.isEmpty()) out.order(LIGHT).submitCustomGeometry(pose, ARCS, (p, buf) -> {
+        if (!crackles.isEmpty()) layers.add(LIGHT, pose, ARCS, (p, buf) -> {
             for (Crackle c : crackles) flatFrame(p, buf, c.at(), c.a(), c.b(), c.size(), c.turn(), c.frame(), 2, 2, VfxParts.argb(c.alpha(), PALE));
         });
     }
@@ -266,14 +270,14 @@ final class LightningSurgeVeinVisual extends LightningVeinVisual {
 
     /**
      * The small arcs flickering on the scorch now: each mark may have one, lit on some pairs of ticks, more rarely the
-     * older it is; the newest first, no more than {@link #MAX_CRACKLES}.
+     * older it is; the newest first, no more than {@link #MAX_CRACKLES}, none beyond {@link #DETAIL_FAR}.
      */
-    private List<Crackle> crackles(double now, long beat) {
+    private List<Crackle> crackles(VfxParts.View view, double now, long beat) {
         List<Crackle> out = new ArrayList<>(MAX_CRACKLES);
         for (Iterator<VeinWake.Mark> it = wake.marks().descendingIterator(); it.hasNext() && out.size() < MAX_CRACKLES; ) {
             VeinWake.Mark m = it.next();
             double age = now - m.tick();
-            if (age < 3 || age > GONE * .85) continue;
+            if (age < 3 || age > GONE * .85 || view.cam().distanceToSqr(m.at()) > DETAIL_FAR * DETAIL_FAR) continue;
             long cs = seed ^ m.tick() * 0x9E3779B97F4A7C15L;
             float left = 1 - (float) (age / (GONE * .85));
             if (unit(cs, 2, beat / 2) > .55 * left) continue;
@@ -291,9 +295,9 @@ final class LightningSurgeVeinVisual extends LightningVeinVisual {
      * The bolt chaining back from the slash at {@code at} over the last few blocks the head crawled, a new shape every
      * tick: a thick jagged bolt that leaves the slash's heart and hops along, striking the surface every {@link #HOP}
      * blocks or so (a flash where it does); a wilder violet strand round it; and two to four forks jumping off it to the
-     * surface on either side, each striking a flash.
+     * surface on either side, each striking a flash (only if {@code forked}).
      */
-    private void current(LiveVein vein, Blade blade, Vec3 at, long beat, float alpha, List<Bolt> bolts, List<Flash> flashes) {
+    private void current(LiveVein vein, Blade blade, Vec3 at, long beat, float alpha, boolean forked, List<Bolt> bolts, List<Flash> flashes) {
         float w = vein.width(), thick = Mth.clamp(w, .7f, 1.6f);
         // The way back: the head, then where it stood tick by tick, newest first, resampled every STEP.
         List<Vec3> way = new ArrayList<>(), ns = new ArrayList<>(), sides = new ArrayList<>();
@@ -337,7 +341,7 @@ final class LightningSurgeVeinVisual extends LightningVeinVisual {
             int i = (int) Math.round(d / got * k);
             flashes.add(new Flash(base[i], bn[i], r, alpha * (1 - (float) (d / got) * .5f), false));
         }
-        int forks = 2 + (int) (unit(seed, 54, beat) * 3);
+        int forks = forked ? 2 + (int) (unit(seed, 54, beat) * 3) : 0;
         for (int f = 0; f < forks; f++) {
             long fs = seed ^ beat * 0x632BE5ABL ^ f * 0x9E3779B9L;
             double s = .1 + .7 * unit(fs, 1, 0);

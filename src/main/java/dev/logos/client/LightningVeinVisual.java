@@ -7,7 +7,6 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 
 import dev.logos.lang.Element;
-import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
@@ -43,7 +42,8 @@ abstract class LightningVeinVisual implements VeinVisual {
      * The {@code out.order(n)} batches, drawn one after the other (why, see {@link VfxParts#layered}; within one batch
      * the blended materials draw in no set order, so each that must lie over another takes a later one): the light
      * cast on the surface (blended), the bodies lying on it, the glows standing off it, the bodies standing off it, the
-     * streaks over those, the added light, and the sparks.
+     * streaks over those, the added light, and the sparks. Everything goes into {@link #layers} first and is handed
+     * over lowest first at the end of {@code submit}, as a shader pack needs.
      */
     static final int SHINE = 1, GROUND = 2, HALO = 3, AIR = 4, SHEEN = 5, LIGHT = 6, MOTES = 7;
     /** Ticks the shock where a head stops on something plays. */
@@ -60,6 +60,8 @@ abstract class LightningVeinVisual implements VeinVisual {
 
     protected final long seed = RandomSource.create().nextLong();
     protected final VeinMotes sparks = new VeinMotes(64);
+    /** This frame's layers, filled in any order and flushed once at the end of {@code submit}. */
+    protected final VeinLayers layers = new VeinLayers();
     /** The tick the head stopped on something, for the shock; -1 if it has not. */
     private long struckAt = -1;
 
@@ -108,15 +110,15 @@ abstract class LightningVeinVisual implements VeinVisual {
      * colour against sunlit stone and a pale sky, where added light alone washes out to white. Then, added over them, a
      * faint halo for the night, a blue stroke and a white-hot core.
      */
-    static void bolts(PoseStack pose, SubmitNodeCollector out, VfxParts.View view, List<Bolt> bolts) {
+    static void bolts(PoseStack pose, VeinLayers layers, VfxParts.View view, List<Bolt> bolts) {
         if (bolts.isEmpty()) return;
-        out.order(HALO).submitCustomGeometry(pose, LINE_BODY, (p, buf) -> {
+        layers.add(HALO, pose, LINE_BODY, (p, buf) -> {
             for (Bolt b : bolts) ribbon(p, buf, view, b, b.width() * 9, b.alpha() * .42f, b.halo());
         });
-        out.order(AIR).submitCustomGeometry(pose, LINE_BODY, (p, buf) -> {
+        layers.add(AIR, pose, LINE_BODY, (p, buf) -> {
             for (Bolt b : bolts) ribbon(p, buf, view, b, b.width() * 4, b.alpha() * .95f, DEEP);
         });
-        out.order(LIGHT).submitCustomGeometry(pose, LINE, (p, buf) -> {
+        layers.add(LIGHT, pose, LINE, (p, buf) -> {
             for (Bolt b : bolts) {
                 ribbon(p, buf, view, b, b.width() * 9, b.alpha() * .2f, b.halo());
                 ribbon(p, buf, view, b, b.width() * 3, b.alpha() * .8f, ELECTRIC);
@@ -164,21 +166,21 @@ abstract class LightningVeinVisual implements VeinVisual {
      * (blended, so the colour holds at noon), a blue glow and a white-hot point over it, and for the big ones light
      * rays and a flare standing up off it.
      */
-    static void flashes(PoseStack pose, SubmitNodeCollector out, VfxParts.View view, List<Flash> flashes) {
+    static void flashes(PoseStack pose, VeinLayers layers, VfxParts.View view, List<Flash> flashes) {
         if (flashes.isEmpty()) return;
-        out.order(SHINE).submitCustomGeometry(pose, GLOW_BODY, (p, buf) -> {
+        layers.add(SHINE, pose, GLOW_BODY, (p, buf) -> {
             for (Flash f : flashes) {
                 Vec3[] ab = basis(f.n());
                 VfxParts.flat(p, buf, f.at().add(f.n().scale(.012)), ab[0], ab[1], f.r() * 1.3f, 0, VfxParts.argb(.5f * f.alpha(), ELECTRIC));
             }
         });
-        out.order(GROUND).submitCustomGeometry(pose, GLOW_BODY, (p, buf) -> {
+        layers.add(GROUND, pose, GLOW_BODY, (p, buf) -> {
             for (Flash f : flashes) {
                 Vec3[] ab = basis(f.n());
                 VfxParts.flat(p, buf, f.at().add(f.n().scale(.015)), ab[0], ab[1], f.r() * .75f, 0, VfxParts.argb(.6f * f.alpha(), DEEP));
             }
         });
-        out.order(LIGHT).submitCustomGeometry(pose, GLOW, (p, buf) -> {
+        layers.add(LIGHT, pose, GLOW, (p, buf) -> {
             for (Flash f : flashes) {
                 Vec3[] ab = basis(f.n());
                 Vec3 c = f.at().add(f.n().scale(.03));
@@ -189,7 +191,7 @@ abstract class LightningVeinVisual implements VeinVisual {
         boolean any = false;
         for (Flash f : flashes) any |= f.rays();
         if (!any) return;
-        out.order(LIGHT).submitCustomGeometry(pose, RAYS, (p, buf) -> {
+        layers.add(LIGHT, pose, RAYS, (p, buf) -> {
             for (Flash f : flashes) {
                 if (!f.rays()) continue;
                 Vec3 c = toward(view, f.at().add(f.n().scale(f.r() * .3)), f.r() * .6);
@@ -197,7 +199,7 @@ abstract class LightningVeinVisual implements VeinVisual {
                         VfxParts.argb(.75f * f.alpha(), ELECTRIC));
             }
         });
-        out.order(LIGHT).submitCustomGeometry(pose, FLARE, (p, buf) -> {
+        layers.add(LIGHT, pose, FLARE, (p, buf) -> {
             for (Flash f : flashes) {
                 if (!f.rays()) continue;
                 Vec3 c = toward(view, f.at().add(f.n().scale(f.r() * .3)), f.r() * .6);
@@ -244,7 +246,7 @@ abstract class LightningVeinVisual implements VeinVisual {
      * flare in a deep blue halo, crackles popping round it, all somewhere new every tick, and the surface lit under
      * it. The sprites are drawn a little toward the camera so a wall it runs into does not cut them.
      */
-    void head(PoseStack pose, SubmitNodeCollector out, VfxParts.View view, Vec3 at, Vec3 n, float size, double now, float alpha) {
+    void head(PoseStack pose, VfxParts.View view, Vec3 at, Vec3 n, float size, double now, float alpha) {
         // The sprites a little higher than the heart, so the surface does not cut the halo's lower edge.
         Vec3 heart = at.add(n.scale(size * .5)), c = toward(view, at.add(n.scale(size * .75)), size * 1.6);
         float a = alpha * VfxParts.fade(view.cam(), c, .6, 1.8);
@@ -270,21 +272,21 @@ abstract class LightningVeinVisual implements VeinVisual {
             double turn = Mth.TWO_PI * unit(seed, 44 + i, beat), dist = size * (.5 + .5 * unit(seed, 47 + i, beat));
             pops[i] = c.add(ab[0].scale(Math.cos(turn) * dist)).add(ab[1].scale(Math.sin(turn) * dist)).add(n.scale((unit(seed, 50 + i, beat) - .4) * size));
         }
-        out.order(GROUND).submitCustomGeometry(pose, GLOW_BODY, (p, buf) ->
+        layers.add(GROUND, pose, GLOW_BODY, (p, buf) ->
                 VfxParts.flat(p, buf, at.add(n.scale(.02)), ab[0], ab[1], size * 2.6f, 0, VfxParts.argb(a * .55f, DEEP)));
-        out.order(AIR).submitCustomGeometry(pose, GLOW_BODY, (p, buf) -> VfxParts.sprite(p, buf, view, c, size * 1.3f, 0, VfxParts.argb(a * .45f, DEEP)));
-        out.order(AIR).submitCustomGeometry(pose, POPS_BODY, (p, buf) -> {
+        layers.add(AIR, pose, GLOW_BODY, (p, buf) -> VfxParts.sprite(p, buf, view, c, size * 1.3f, 0, VfxParts.argb(a * .45f, DEEP)));
+        layers.add(AIR, pose, POPS_BODY, (p, buf) -> {
             for (int i = 0; i < 3; i++) electric(p, buf, view, pops[i], size * .55f, beat, i, VfxParts.argb(a * .85f, DEEP));
         });
-        bolts(pose, out, view, lashes);
-        out.order(LIGHT).submitCustomGeometry(pose, GLOW, (p, buf) -> {
+        bolts(pose, layers, view, lashes);
+        layers.add(LIGHT, pose, GLOW, (p, buf) -> {
             VfxParts.flat(p, buf, at.add(n.scale(.03)), ab[0], ab[1], size * 2.8f, 0, VfxParts.argb(a * .7f * flicker, ELECTRIC));
             VfxParts.sprite(p, buf, view, c, size * 1.2f, 0, VfxParts.argb(a * .6f * flicker, ELECTRIC));
         });
-        out.order(LIGHT).submitCustomGeometry(pose, POPS, (p, buf) -> {
+        layers.add(LIGHT, pose, POPS, (p, buf) -> {
             for (int i = 0; i < 3; i++) electric(p, buf, view, pops[i], size * .5f, beat, i, VfxParts.argb(a, i == 1 ? VIOLET : PALE));
         });
-        out.order(LIGHT).submitCustomGeometry(pose, FLARE, (p, buf) ->
+        layers.add(LIGHT, pose, FLARE, (p, buf) ->
                 VfxParts.sprite(p, buf, view, c, size * .7f * flicker, 0, VfxParts.argb(a, HOT)));
     }
 
@@ -299,7 +301,7 @@ abstract class LightningVeinVisual implements VeinVisual {
      * The shock where the head stopped on something, {@code BURST} ticks: a flash with light rays, the shock flipbook
      * playing through, and seven bolts running out over the surface from the spot, taking a new shape every tick.
      */
-    void burst(PoseStack pose, SubmitNodeCollector out, VfxParts.View view, LiveVein vein, double now) {
+    void burst(PoseStack pose, VfxParts.View view, LiveVein vein, double now) {
         if (struckAt < 0) return;
         double age = now - struckAt;
         if (age < 0 || age >= BURST) return;
@@ -320,23 +322,23 @@ abstract class LightningVeinVisual implements VeinVisual {
         }
         float flash = 1 - VfxParts.smooth(0, .45f, k), roll = (float) (unit(seed, 63, 0) * Mth.TWO_PI), shock = 1 - VfxParts.smooth(.5f, 1, k);
         int frame = Math.min(15, 2 + (int) (age * 14 / BURST));
-        out.order(SHINE).submitCustomGeometry(pose, GLOW_BODY, (p, buf) ->
+        layers.add(SHINE, pose, GLOW_BODY, (p, buf) ->
                 VfxParts.flat(p, buf, at.add(n.scale(.012)), ab[0], ab[1], w * 2.4f, 0, VfxParts.argb(.55f * (1 - k), ELECTRIC)));
-        out.order(GROUND).submitCustomGeometry(pose, GLOW_BODY, (p, buf) ->
+        layers.add(GROUND, pose, GLOW_BODY, (p, buf) ->
                 VfxParts.flat(p, buf, at.add(n.scale(.015)), ab[0], ab[1], w * 1.3f, 0, VfxParts.argb(.7f * (1 - k), DEEP)));
         // The shock's colour held blended under its light: a blue glow, and its flipbook in deep blue a little wider.
-        out.order(HALO).submitCustomGeometry(pose, GLOW_BODY, (p, buf) ->
+        layers.add(HALO, pose, GLOW_BODY, (p, buf) ->
                 VfxParts.sprite(p, buf, view, c, w * (1.1f + .5f * k), 0, VfxParts.argb(.5f * (1 - k), ELECTRIC)));
-        out.order(AIR).submitCustomGeometry(pose, SHOCK_BODY, (p, buf) ->
+        layers.add(AIR, pose, SHOCK_BODY, (p, buf) ->
                 frame(p, buf, view, c, w * 1.15f, roll, frame, VfxParts.argb(.9f * shock, DEEP)));
-        bolts(pose, out, view, bolts);
-        out.order(LIGHT).submitCustomGeometry(pose, SHOCK, (p, buf) ->
+        bolts(pose, layers, view, bolts);
+        layers.add(LIGHT, pose, SHOCK, (p, buf) ->
                 frame(p, buf, view, c, w * 1.05f, roll, frame, VfxParts.argb(shock, PALE)));
-        out.order(LIGHT).submitCustomGeometry(pose, RAYS, (p, buf) ->
+        layers.add(LIGHT, pose, RAYS, (p, buf) ->
                 VfxParts.sprite(p, buf, view, c, w * 1.6f * (.6f + .4f * k), (float) (unit(seed, 64, 0) * Mth.TWO_PI), VfxParts.argb(.8f * flash, ELECTRIC)));
-        out.order(LIGHT).submitCustomGeometry(pose, FLARE, (p, buf) ->
+        layers.add(LIGHT, pose, FLARE, (p, buf) ->
                 VfxParts.sprite(p, buf, view, c, w * .9f * (.5f + .5f * flash), 0, VfxParts.argb(flash, HOT)));
-        out.order(LIGHT).submitCustomGeometry(pose, GLOW, (p, buf) ->
+        layers.add(LIGHT, pose, GLOW, (p, buf) ->
                 VfxParts.flat(p, buf, at.add(n.scale(.03)), ab[0], ab[1], w * 2.4f, 0, VfxParts.argb(.5f * (1 - k), ELECTRIC)));
     }
 

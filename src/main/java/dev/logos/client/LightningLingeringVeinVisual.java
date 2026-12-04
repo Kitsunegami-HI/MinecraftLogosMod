@@ -40,13 +40,16 @@ final class LightningLingeringVeinVisual extends LightningVeinVisual {
     private static final float SNAP_LIT = 4.5f;
     /** Beyond this far from the camera no arcs or crackles are drawn, and beyond this no tiny twitches. */
     private static final double FAR = 64, TWITCH_FAR = 32;
+    /** The least distance between the strip's marks, in blocks: a slow vein lays a few a block, not ten. */
+    private static final double WAKE_SPACING = .3;
 
     /**
      * A joint of the crack: {@code on} where the head passed, {@code at} where the crack runs (a little to one side), on
-     * the surface facing {@code n}; {@code along} the way crawled up to it; laid at {@code laid}, gone at {@code until}.
+     * the surface facing {@code n}; {@code along} the way crawled up to it; laid at {@code laid}, gone at {@code until};
+     * {@code joined} unless joints were skipped (at {@link #MAX_NODES}) between it and the one before.
      */
     private record Node(int id, Vec3 on, Vec3 at, Vec3 n, Vec3 side, Vec3 dir, float width, float height, float along,
-            long laid, long until, long seed) {
+            long laid, long until, long seed, boolean joined) {
         /** 1 as it is struck, cooling to 0 over {@link #STRIKE} ticks. */
         float strike(double now) {
             return 1 - VfxParts.smooth(0, STRIKE, (float) (now - laid));
@@ -72,10 +75,12 @@ final class LightningLingeringVeinVisual extends LightningVeinVisual {
 
     private final List<Node> nodes = new ArrayList<>();
     private final VeinWake.Spacer spacer = new VeinWake.Spacer(PER_BLOCK);
-    /** Where the head stood each tick, for the strip; made once the linger is known. */
+    /** Where the head stood, for the strip, a mark every {@link #WAKE_SPACING} blocks or so; made once the linger is known. */
     private VeinWake wake;
     private int nextId;
     private float along;
+    /** Whether joints were skipped (at {@link #MAX_NODES}) since the last one laid: the crack is broken there. */
+    private boolean skipped;
 
     @Override
     public boolean tick(Level level, LiveVein vein) {
@@ -83,7 +88,7 @@ final class LightningLingeringVeinVisual extends LightningVeinVisual {
         RandomSource r = level.getRandom();
         Vec3 n = vein.normal();
         if (!vein.ended()) {
-            if (wake == null) wake = new VeinWake(Math.max(1, vein.linger()));
+            if (wake == null) wake = new VeinWake(Math.max(1, vein.linger()), WAKE_SPACING);
             wake.follow(vein, now);
             lay(vein, r, now);
             Vec3 head = vein.pos().add(n.scale(size(vein) * .4));
@@ -119,12 +124,16 @@ final class LightningLingeringVeinVisual extends LightningVeinVisual {
         float w = vein.width();
         spacer.each(vein, (on, dir, n, side) -> {
             along += (float) (1 / PER_BLOCK);
-            if (nodes.size() >= MAX_NODES) return;
+            if (nodes.size() >= MAX_NODES) {
+                skipped = true;
+                return;
+            }
             int id = nextId++;
             // Mostly to and fro, now and then twice the same way.
             float sign = (id % 2 == 0 ? 1 : -1) * (r.nextFloat() < .25f ? -1 : 1);
             Vec3 at = on.add(side.scale(sign * (.05f + .13f * r.nextFloat()) * w));
-            nodes.add(new Node(id, on, at, n, side, dir, w, vein.height(), along, now, until, r.nextLong()));
+            nodes.add(new Node(id, on, at, n, side, dir, w, vein.height(), along, now, until, r.nextLong(), !skipped));
+            skipped = false;
         });
     }
 
@@ -144,18 +153,18 @@ final class LightningLingeringVeinVisual extends LightningVeinVisual {
         pose.pushPose();
         pose.translate(-camera.pos.x, -camera.pos.y, -camera.pos.z);
         if (!nodes.isEmpty()) {
-            if (wake != null && wake.marks().size() > 1) strip(pose, out, now, beat, Math.max(1, vein.linger()));
-            crack(pose, out, view, now);
-            double close = Math.min(view.cam().distanceToSqr(nodes.getLast().at()), view.cam().distanceToSqr(nodes.getFirst().at()));
+            if (wake != null && wake.marks().size() > 1) strip(pose, now, beat, Math.max(1, vein.linger()));
+            crack(pose, view, now);
+            double close = nearest(view.cam());
             if (close < FAR * FAR) {
-                crackles(pose, out, now, beat);
+                crackles(pose, now, beat);
                 List<Bolt> arcs = new ArrayList<>(MAX_ARCS + MAX_SNAPS * 3 + MAX_TWITCHES);
                 List<Flash> flashes = new ArrayList<>(MAX_ARCS * 2 + MAX_SNAPS * 2);
                 // The tiny twitches only near enough to be made out.
                 if (close < TWITCH_FAR * TWITCH_FAR) twitches(now, beat, arcs);
                 arcs(now, beat, arcs, flashes, null);
-                flashes(pose, out, view, flashes);
-                bolts(pose, out, view, arcs);
+                flashes(pose, layers, view, flashes);
+                bolts(pose, layers, view, arcs);
             }
         }
         if (!vein.ended()) {
@@ -163,18 +172,33 @@ final class LightningLingeringVeinVisual extends LightningVeinVisual {
             Vec3 at = frozen && wake != null && !wake.isEmpty() ? wake.last().at() : vein.at(partialTick);
             float size = size(vein) * 1.25f;
             Node last = nodes.isEmpty() ? null : nodes.getLast();
-            if (last != null && last.at().distanceToSqr(at) > .01) {
+            // Not across a stretch skipped at MAX_NODES: the crack is broken there.
+            if (last != null && !skipped && last.at().distanceToSqr(at) > .01) {
                 // The bolt the head draws the crack with.
                 Vec3 from = at.add(vein.normal().scale(size * .5));
                 double len = from.distanceTo(last.at());
-                bolts(pose, out, view, List.of(new Bolt(bolt(seed ^ beat * 0x5851F42DL, from, last.at(), vein.normal(), .12 * len, .1 * len, 8),
+                bolts(pose, layers, view, List.of(new Bolt(bolt(seed ^ beat * 0x5851F42DL, from, last.at(), vein.normal(), .12 * len, .1 * len, 8),
                         .05f * Math.max(.7f, vein.width()), strobe(seed, beat), false, ELECTRIC)));
             }
-            head(pose, out, view, at, vein.normal(), size, now, 1);
+            head(pose, view, at, vein.normal(), size, now, 1);
         }
-        burst(pose, out, view, vein, now);
-        sparks.submit(pose, out.order(MOTES), STREAK, view, now);
+        burst(pose, view, vein, now);
+        layers.add(MOTES, o -> sparks.submit(pose, o, STREAK, view, now));
+        layers.flush(out, 0);
         pose.popPose();
+    }
+
+    /**
+     * The squared distance from the camera at {@code cam} to the nearest joint of the crack, or to the first found
+     * within {@link #TWITCH_FAR} (near enough for every detail).
+     */
+    private double nearest(Vec3 cam) {
+        double close = Double.MAX_VALUE;
+        for (Node nd : nodes) {
+            close = Math.min(close, cam.distanceToSqr(nd.at()));
+            if (close < TWITCH_FAR * TWITCH_FAR) break;
+        }
+        return close;
     }
 
     // ---- the strip -----------------------------------------------------------------------------
@@ -185,17 +209,17 @@ final class LightningLingeringVeinVisual extends LightningVeinVisual {
      * crawling back, and a wavy stream of light racing along its middle; all flaring white as it is struck and as it
      * discharges.
      */
-    private void strip(PoseStack pose, SubmitNodeCollector out, double now, long beat, int linger) {
+    private void strip(PoseStack pose, double now, long beat, int linger) {
         float jump = (float) unit(seed, 71, beat / 3) * .4f, end = wake.last().along();
         // The light it casts on the surface round it, across it the middle column of the glow texture: blended, so it
         // tints sunlit stone blue, and a little added light for the night.
-        out.order(SHINE).submitCustomGeometry(pose, GLOW_BODY, (p, buf) -> band(p, buf, wake.marks(), now, 1.2f, .1f, .006f, 0, .5f, .5f, 1,
+        layers.add(SHINE, pose, GLOW_BODY, (p, buf) -> band(p, buf, wake.marks(), now, 1.2f, .1f, .006f, 0, .5f, .5f, 1,
                 (m, age) -> VfxParts.argb(.42f * ends(m, end) * shown(age, linger) * (1 + .5f * hot(age, linger)), ELECTRIC)));
-        out.order(LIGHT).submitCustomGeometry(pose, GLOW, (p, buf) -> band(p, buf, wake.marks(), now, 1.1f, .1f, .03f, 0, .5f, .5f, 1,
+        layers.add(LIGHT, pose, GLOW, (p, buf) -> band(p, buf, wake.marks(), now, 1.1f, .1f, .03f, 0, .5f, .5f, 1,
                 (m, age) -> VfxParts.argb(.15f * ends(m, end) * shown(age, linger) * (1 + hot(age, linger)), ELECTRIC)));
-        out.order(GROUND).submitCustomGeometry(pose, CLOUD_BODY, (p, buf) -> band(p, buf, wake.marks(), now, .5f, .5f, .012f, .3f,
+        layers.add(GROUND, pose, CLOUD_BODY, (p, buf) -> band(p, buf, wake.marks(), now, .5f, .5f, .012f, .3f,
                 (float) unit(seed, 72, 0) * 5, .5f, .6f, (m, age) -> VfxParts.argb(.88f * ends(m, end) * shown(age, linger), DEEP)));
-        out.order(LIGHT).submitCustomGeometry(pose, WEB, (p, buf) -> {
+        layers.add(LIGHT, pose, WEB, (p, buf) -> {
             band(p, buf, wake.marks(), now, .47f, .35f, .02f, .55f, jump - (float) (now * .05), .5f, .8f, (m, age) -> {
                 float hot = hot(age, linger);
                 return VfxParts.argb(.85f * ends(m, end) * shown(age, linger) * (1 + hot), VfxParts.lerpColor(ELECTRIC, PALE, hot));
@@ -203,7 +227,7 @@ final class LightningLingeringVeinVisual extends LightningVeinVisual {
             band(p, buf, wake.marks(), now, .42f, .3f, .022f, .38f, (float) (now * .03) - jump, .3f, .6f, (m, age) ->
                     VfxParts.argb(.6f * ends(m, end) * shown(age, linger), VIOLET));
         });
-        out.order(LIGHT).submitCustomGeometry(pose, CURRENT, (p, buf) -> band(p, buf, wake.marks(), now, .36f, .4f, .025f, .45f,
+        layers.add(LIGHT, pose, CURRENT, (p, buf) -> band(p, buf, wake.marks(), now, .36f, .4f, .025f, .45f,
                 (float) (-now * .14), .5f, 1, (m, age) -> {
                     float hot = hot(age, linger);
                     return VfxParts.argb(.6f * ends(m, end) * shown(age, linger) * (1 + hot), VfxParts.lerpColor(ELECTRIC, HOT, hot));
@@ -249,11 +273,11 @@ final class LightningLingeringVeinVisual extends LightningVeinVisual {
      * The crack down the strip's middle, joint to joint (not round a corner): a deep blue stroke, and over it a blue
      * glow and a white core, pulses of white light running along it.
      */
-    private void crack(PoseStack pose, SubmitNodeCollector out, VfxParts.View view, double now) {
+    private void crack(PoseStack pose, VfxParts.View view, double now) {
         Vec3 cam = view.cam();
-        out.order(GROUND).submitCustomGeometry(pose, LINE_BODY, (p, buf) -> segments(p, buf, cam, .016, .28f, (nd, k) ->
+        layers.add(GROUND, pose, LINE_BODY, (p, buf) -> segments(p, buf, cam, .016, .28f, (nd, k) ->
                 VfxParts.argb(.9f * nd.shown(now) * k, DEEP)));
-        out.order(LIGHT).submitCustomGeometry(pose, LINE, (p, buf) -> {
+        layers.add(LIGHT, pose, LINE, (p, buf) -> {
             segments(p, buf, cam, .028, .42f, (nd, k) -> VfxParts.argb(.5f * Math.min(1.6f, bright(nd, now)) * k, ELECTRIC));
             segments(p, buf, cam, .03, .16f, (nd, k) -> VfxParts.argb(.85f * Math.min(1.3f, bright(nd, now)) * k, ELECTRIC));
             segments(p, buf, cam, .032, .07f, (nd, k) -> VfxParts.argb(Math.min(1, (.55f + .45f * white(nd, now)) * bright(nd, now)) * k,
@@ -277,7 +301,7 @@ final class LightningLingeringVeinVisual extends LightningVeinVisual {
         int ca = 0;
         for (Node b : nodes) {
             int cb = tint.argb(b, VfxParts.fade(cam, b.at(), .3, 1.2) * starts(b.along()));
-            if (a != null && a.id() + 1 == b.id() && a.n().equals(b.n()) && (ca >>> 24 != 0 || cb >>> 24 != 0)) {
+            if (a != null && a.id() + 1 == b.id() && b.joined() && a.n().equals(b.n()) && (ca >>> 24 != 0 || cb >>> 24 != 0)) {
                 Vec3 lifted = a.n().scale(lift);
                 Vec3 mid = a.at().lerp(b.at(), .5).add(a.side().scale((unit(a.seed(), 1, 0) - .5) * .12 * a.width()));
                 int cm = VfxParts.lerpColor(ca, cb, .5f) | ((ca >>> 24) + (cb >>> 24)) / 2 << 24;
@@ -375,8 +399,8 @@ final class LightningLingeringVeinVisual extends LightningVeinVisual {
             // Mostly short hops, now and then one bridging two or three blocks.
             double reach = .5 + 2.4 * Math.pow(unit(s, 2, 0), 2.2);
             int gap = Math.max(1, (int) Math.round(reach * PER_BLOCK));
-            Node nb = node(na.id() + (unit(s, 3, 0) < .5 ? gap : -gap));
-            if (nb == null) nb = node(na.id() + (unit(s, 3, 0) < .5 ? -gap : gap));
+            Node nb = partner(na, unit(s, 3, 0) < .5 ? gap : -gap);
+            if (nb == null) nb = partner(na, unit(s, 3, 0) < .5 ? -gap : gap);
             if (nb == null || !na.n().equals(nb.n())) continue;
             alpha *= Math.min(1, nb.shown(now) / Math.max(.05f, alive));
             Vec3 to = nb.at().add(n.scale(.03));
@@ -393,6 +417,15 @@ final class LightningLingeringVeinVisual extends LightningVeinVisual {
             flashes.add(new Flash(from, n, .26f * w, alpha * .8f, false));
             flashes.add(new Flash(to, n, .26f * w, alpha * .8f, false));
         }
+    }
+
+    /**
+     * The joint {@code by} ids from {@code na} for an arc to leap to, if it is still there and the way between them is
+     * about as long as the ids say: joints skipped at {@link #MAX_NODES} keep the ids running on over a far longer way.
+     */
+    private Node partner(Node na, int by) {
+        Node nb = node(na.id() + by);
+        return nb != null && Math.abs(nb.along() - na.along()) <= Math.abs(by) / PER_BLOCK * 1.5 ? nb : null;
     }
 
     /** A tall bolt snapping up out of the strip at {@code from}, forking at the top, with a flash and a pool of light at its foot. */
@@ -418,7 +451,7 @@ final class LightningLingeringVeinVisual extends LightningVeinVisual {
      * Crackles on the strip: small arcs lying flat on it, popping up somewhere new every few ticks for a couple of ticks
      * each; and as each stretch discharges, one on every joint of it, flickering.
      */
-    private void crackles(PoseStack pose, SubmitNodeCollector out, double now, long beat) {
+    private void crackles(PoseStack pose, double now, long beat) {
         record Pop(Vec3 at, Vec3 a, Vec3 b, float r, float turn, int frame, float alpha, int rgb) {}
         List<Pop> pops = new ArrayList<>(MAX_POPS + 16);
         int first = nodes.getFirst().id(), span = nodes.getLast().id() - first;
@@ -442,10 +475,10 @@ final class LightningLingeringVeinVisual extends LightningVeinVisual {
                     (float) (unit(nd.seed(), 10, beat) * Mth.TWO_PI), (int) (unit(nd.seed(), 11, beat) * 4), 1 - d / .75f, HOT));
         }
         if (pops.isEmpty()) return;
-        out.order(GROUND).submitCustomGeometry(pose, ARCS_BODY, (p, buf) -> {
+        layers.add(GROUND, pose, ARCS_BODY, (p, buf) -> {
             for (Pop c : pops) flatFrame(p, buf, c.at(), c.a(), c.b(), c.r() * 1.08f, c.turn(), c.frame(), 2, 2, VfxParts.argb(.85f * c.alpha(), DEEP));
         });
-        out.order(LIGHT).submitCustomGeometry(pose, ARCS, (p, buf) -> {
+        layers.add(LIGHT, pose, ARCS, (p, buf) -> {
             for (Pop c : pops) flatFrame(p, buf, c.at(), c.a(), c.b(), c.r(), c.turn(), c.frame(), 2, 2, VfxParts.argb(c.alpha(), c.rgb()));
         });
     }
