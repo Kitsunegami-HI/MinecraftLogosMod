@@ -194,9 +194,11 @@ public class AlchemyTableBlock extends HorizontalDirectionalBlock implements Ent
     /**
      * With a wand: hand the table some of one's own mana. With a bucket or other fluid container:
      * fill or drain the tank. With a water bottle or an empty bottle: pour or draw one bottle (250 mB).
+     * A Hermes case is set down against the table instead of opening it.
      */
     @Override
     protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
+        if (stack.getItem() instanceof HermesCaseItem) return InteractionResult.PASS;
         AlchemyTableBlockEntity table = table(level, pos, state);
         if (table == null) return InteractionResult.TRY_WITH_EMPTY_HAND;
         if (stack.getItem() instanceof WandItem) {

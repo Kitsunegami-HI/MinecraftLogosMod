@@ -298,7 +298,7 @@ public final class ProcessCard {
         return recipes;
     }
 
-    /** A slot the card may take from: its own inputs first, then the table's storage holding designated items. */
+    /** A slot the card may take from: its own inputs first, then the table's storage (and the Hermes cases beside it) holding designated items. */
     private record Source(ResourceHandler<ItemResource> handler, int index) {
         ItemResource resource() {
             return handler.getResource(index);
@@ -312,9 +312,11 @@ public final class ProcessCard {
             out.add(new Source(inputs, i));
             if (!designated[i].isEmpty()) wanted.add(designated[i]);
         }
-        for (int i = 0; i < table.items().size(); i++) {
-            ItemResource r = table.items().getResource(i);
-            if (!r.isEmpty() && wanted.contains(r)) out.add(new Source(table.items(), i));
+        for (ResourceHandler<ItemResource> store : table.stores()) {
+            for (int i = 0; i < store.size(); i++) {
+                ItemResource r = store.getResource(i);
+                if (!r.isEmpty() && wanted.contains(r)) out.add(new Source(store, i));
+            }
         }
         return out;
     }

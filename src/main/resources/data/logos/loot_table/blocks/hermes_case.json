@@ -1,0 +1,25 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "bonus_rolls": 0.0,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "functions": [
+            {
+              "function": "minecraft:copy_components",
+              "include": [
+                "logos:case_contents"
+              ],
+              "source": "block_entity"
+            }
+          ],
+          "name": "logos:hermes_case"
+        }
+      ],
+      "rolls": 1.0
+    }
+  ],
+  "random_sequence": "logos:blocks/hermes_case"
+}
