@@ -188,8 +188,19 @@ public class HermesCaseScenario implements UIScenario {
                 })
                 .awaitModularUI()
                 .ticks(5)
-                .shiftClick("#inventory_9")
-                .shiftClick("#inventory_10")
+                // 1.21.1's LDLib2 reads shift from the real keyboard, which the headless driver's key events do not press, so
+                // its shiftClick arrives as a plain click: the two shift-clicks go to the server's menu as a client's would.
+                .server("shift-click the sulfur, then the cobblestone", sc -> {
+                    var menu = sc.player().containerMenu;
+                    for (int from : new int[] {9, 10}) {
+                        for (var slot : menu.slots) {
+                            if (slot.container == sc.player().getInventory() && slot.getContainerSlot() == from) {
+                                menu.clicked(slot.index, 0, net.minecraft.world.inventory.ClickType.QUICK_MOVE, sc.player());
+                            }
+                        }
+                    }
+                    menu.broadcastChanges();
+                })
                 .waitUntilServer("the sulfur is in its compartment, the cobblestone in a general slot", sc -> {
                     var box = ((HermesCaseBlockEntity) sc.player().level().getBlockEntity(TABLE.east())).storage();
                     int first = HermesCaseContents.firstGeneral();
