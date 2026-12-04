@@ -118,8 +118,8 @@ gh pr create --fill                # 或在网页上开 PR
   - 谁会被法术碰到（`runtime/Targeting`）：规则要能从术式文本里看出来，代码不替玩家猜意图、不替玩家兜底。
     - 形态不分敌我，也不看事件里写了什么。领域里站着的生物都算进入，施法者自己也算（`touches`）；魔弹、射线、光柱、游脉碰到的生物都算，宠物、使魔、队友也一样，只有施法者自己和与施法者同乘的不算（`strikes`）。
     - 效果对它拿到的目标生效。唯一的保护是启式的 `:players`：没开时不影响其他玩家（`mayAffect`）。
-    - 区分敌我由玩家在术式里写：`(is target (kind …))`，以及名字里就带「敌人」的词（`enemies`、`nearest`、`marked`、`(kind enemies)`、`(kind hostile)`、追踪运动找目标）。「敌人」的定义只在 `isEnemy` 一处；新的形态和效果不要用它替玩家过滤目标。
-    - `entities` 只看筛选，施法者符合就选上，`(kind not-caster)` 把施法者排除；`players`、`nearest-player`、`(kind players)` 永远是其他玩家。
+    - 区分敌我由玩家在术式里写：`(is target (kind …))`，以及名字里就带「敌人」「友方」的词（`enemies`、`nearest`、`marked`、`(kind enemies)`、`(kind hostile)`、`(kind allies)`、追踪运动找目标）。「敌人」的定义只在 `isEnemy` 一处，「自己以外的友方」`(kind allies)` 就是法术碰得到、又不是施法者和敌人的生物；新的形态和效果不要用它们替玩家过滤目标。
+    - `entities` 只看筛选，施法者符合就选上，`(kind not-caster)` 把施法者排除，`(kind caster)` 只选施法者；`players`、`nearest-player`、`(kind players)` 永远是其他玩家。
     - 落雷和雷暴区域的闪电劈到谁算谁，`:players` 仍然保护其他玩家。使魔自己的攻击（近战、爆炸）不伤主人一方，它施放的法术照常生效（`FamiliarEvents.onDamage`）。
 - `graph/`：LDLib2 节点编辑器。`RuneNodes` 每个符文一个节点类，`GraphCompiler` 图 → 源码，`GraphBuilder` 源码 → 图。`RuneNodes` 这个文件不能拆，里面的类也不能改名或挪走：玩家保存的节点图按 Java 类名记每个节点（如 `dev.logos.graph.RuneNodes$Projectile`），类名一变，旧图里的那些节点就读不出来了。
   - 源码注释画进图里（`lang/SourceNotes`）：紧贴在一个形式前面、以 `;;` 开头的几行是一个注释块。

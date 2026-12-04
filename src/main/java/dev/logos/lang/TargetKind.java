@@ -15,6 +15,12 @@ public enum TargetKind {
     ITEMS("items", "掉落物", false),
     PROJECTILES("projectiles", "弹射物", false),
     NOT_CASTER("not-caster", "施法者以外", false),
+    /** Creatures the spell may touch that are neither the caster nor its enemies: pets, familiars, teammates. */
+    ALLIES("allies", "自己以外的友方", false),
+    /** The caster's own familiars. */
+    FAMILIARS("familiars", "使魔", false),
+    /** The caster alone, the other side of {@link #NOT_CASTER}. */
+    CASTER("caster", "施法者自身", false),
     /** Nothing at all: a construct that stops nobody, only notices what passes (on-pass). */
     NONE("none", "无", true);
 

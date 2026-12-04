@@ -119,6 +119,41 @@ public final class RuneNodes {
         }
     }
 
+    @NodeAttribute(name = "marked_with", group = BINDING, graphTypes = SpellGraph.class)
+    public static class MarkedWith extends RuneNode {
+        public MarkedWith() {
+            super("marked-with");
+        }
+    }
+
+    @NodeAttribute(name = "among", group = BINDING, graphTypes = SpellGraph.class)
+    public static class Among extends RuneNode {
+        public Among() {
+            super("among");
+        }
+    }
+
+    @NodeAttribute(name = "where", group = BINDING, graphTypes = SpellGraph.class)
+    public static class Where extends RuneNode {
+        public Where() {
+            super("where");
+        }
+    }
+
+    @NodeAttribute(name = "pick", group = BINDING, graphTypes = SpellGraph.class)
+    public static class Pick extends RuneNode {
+        public Pick() {
+            super("pick");
+        }
+    }
+
+    @NodeAttribute(name = "take", group = BINDING, graphTypes = SpellGraph.class)
+    public static class Take extends RuneNode {
+        public Take() {
+            super("take");
+        }
+    }
+
     @NodeAttribute(name = "pos_of", group = BINDING, graphTypes = SpellGraph.class)
     public static class PosOf extends RuneNode {
         public PosOf() {
@@ -277,6 +312,13 @@ public final class RuneNodes {
     public static class Imbue extends RuneNode {
         public Imbue() {
             super("imbue");
+        }
+    }
+
+    @NodeAttribute(name = "dispel", group = EFFECT, graphTypes = SpellGraph.class)
+    public static class Dispel extends RuneNode {
+        public Dispel() {
+            super("dispel");
         }
     }
 
@@ -1027,6 +1069,11 @@ public final class RuneNodes {
         BY_RUNE.put("enemies", Enemies::new);
         BY_RUNE.put("hit-list", HitList::new);
         BY_RUNE.put("marked", Marked::new);
+        BY_RUNE.put("marked-with", MarkedWith::new);
+        BY_RUNE.put("among", Among::new);
+        BY_RUNE.put("where", Where::new);
+        BY_RUNE.put("pick", Pick::new);
+        BY_RUNE.put("take", Take::new);
         BY_RUNE.put("pos-of", PosOf::new);
         BY_RUNE.put("above", Above::new);
         BY_RUNE.put("ahead", Ahead::new);
@@ -1050,6 +1097,7 @@ public final class RuneNodes {
         BY_RUNE.put("equip", Equip::new);
         BY_RUNE.put("potion", Potion::new);
         BY_RUNE.put("imbue", Imbue::new);
+        BY_RUNE.put("dispel", Dispel::new);
         BY_RUNE.put("resize", Resize::new);
         BY_RUNE.put("water-walk", WaterWalk::new);
         BY_RUNE.put("possess", Possess::new);

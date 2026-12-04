@@ -303,6 +303,14 @@ public final class SpecialNodes {
         }
     }
 
+    /** 候选者: inside a where's condition, the candidate being asked. */
+    @NodeAttribute(name = "ctx_it", group = CONTEXT, graphTypes = SpellGraph.class)
+    public static class It extends ContextValue {
+        public It() {
+            super("it", Type.ENTITY);
+        }
+    }
+
     @NodeAttribute(name = "ctx_i", group = CONTEXT, graphTypes = SpellGraph.class)
     public static class Index extends ContextValue {
         public Index() {
