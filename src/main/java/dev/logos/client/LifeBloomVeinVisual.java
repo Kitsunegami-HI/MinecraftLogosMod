@@ -23,7 +23,7 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
@@ -70,11 +70,15 @@ final class LifeBloomVeinVisual implements VeinVisual {
     private static final int OWN_LIGHT = 9;
     /** Sprouts, leaves and motes per block crawled. */
     private static final double SPROUTS_PER_BLOCK = 3.2, LEAVES_PER_BLOCK = 5, MOTES_PER_BLOCK = 1.4;
+    /** The fastest a vein crawls, in blocks a tick. */
+    private static final double FASTEST = 2;
+    /** Flowers in the ring it blooms in where it stopped on something. */
+    private static final int RING_FLOWERS = 9;
     /**
-     * The most sprouts one head keeps for each plant a spot gets (one a block of the vein's width), and the most in all;
-     * when it is full the one furthest gone makes way.
+     * The most sprouts one head keeps however wide and fast it is. Each is eight vertices, so a ring of 32 heads draws
+     * fewer than the same ring's crystals would (240 of 32 vertices a head).
      */
-    private static final int SPROUTS_A_PLANT = 64, MAX_SPROUTS = 192;
+    private static final int MAX_SPROUTS = 768;
     /** The most leaves and motes one head keeps. */
     private static final int MAX_LEAVES = 64, MAX_MOTES = 40;
     /**
@@ -97,7 +101,12 @@ final class LifeBloomVeinVisual implements VeinVisual {
      * {@code born}, settling back from {@code wilt}.
      */
     private record Sprout(Vec3 at, Vec3 n, Vec3 a, Vec3 b, float high, TextureAtlasSprite sprite, int tint, int light, float seed, long born,
-            long wilt) {}
+            long wilt) {
+        /** The same sprout settling back from {@code now} on. */
+        Sprout settlingFrom(long now) {
+            return new Sprout(at, n, a, b, high, sprite, tint, light, seed, born, now);
+        }
+    }
 
     /** The ring it blooms in where it stopped on something: at {@code at} on the surface, {@code a} and {@code b} along it. */
     private record Ring(Vec3 at, Vec3 a, Vec3 b, float width, long born) {}
@@ -116,17 +125,21 @@ final class LifeBloomVeinVisual implements VeinVisual {
         if (!vein.ended()) {
             wake.follow(vein, now);
             sprouting.each(vein, (at, dir, n, side) -> sprout(level, vein, r, at, dir, n, side, now));
-            leafing.each(vein, (at, dir, n, side) -> whirl(level, vein, r, vein.pos(), dir, n, side, now));
-            glimmering.each(vein, (at, dir, n, side) -> glimmer(r, at.add(side.scale((r.nextDouble() - .5) * vein.width() * .9)), n, now, 1,
-                    30 + r.nextInt(22)));
+            // The leaves and motes along the way are skipped while the lists are full, so none is pushed out still bright.
+            leafing.each(vein, (at, dir, n, side) -> {
+                if (!leaves.full()) whirl(level, vein, r, vein.pos(), dir, n, side, now);
+            });
+            glimmering.each(vein, (at, dir, n, side) -> {
+                if (!motes.full()) glimmer(r, at.add(side.scale((r.nextDouble() - .5) * vein.width() * .9)), n, now, 1, 30 + r.nextInt(22));
+            });
             if (now % 4 == 0) LogosFx.accents(level, Element.LIFE, vein.pos().add(vein.normal().scale(vein.height() * .6)), 1,
                     vein.width() * .3, .02);
         } else if (vein.sinceEnd() == 1) {
             if (vein.struck()) bloom(level, vein, r, now);
             else for (int k = 0; k < 5; k++) whirl(level, vein, r, vein.pos(), vein.dir(), vein.normal(), side(vein.dir(), vein.normal()), now);
         }
-        // Each plant gives back a mote of light as it settles.
-        for (Sprout s : sprouts) if (s.wilt() == now) glimmer(r, s.at().add(s.n().scale(s.high() * .6)), s.n(), now, .8f,
+        // Each plant gives back a mote of light as it settles (while there is room for one).
+        for (Sprout s : sprouts) if (s.wilt() == now && !motes.full()) glimmer(r, s.at().add(s.n().scale(s.high() * .6)), s.n(), now, .8f,
                 LET_GO + r.nextInt(LET_GO_MORE));
         wake.prune(now);
         sprouts.removeIf(s -> now >= s.wilt() + WILT);
@@ -146,7 +159,7 @@ final class LifeBloomVeinVisual implements VeinVisual {
             Block block = flower ? FLOWERS[r.nextInt(FLOWERS.length)] : r.nextFloat() < .15f ? Blocks.FERN : Blocks.SHORT_GRASS;
             long born = now + 1 + r.nextInt(2);
             plant(level, vein, r, at, n, block, size * (flower ? .46f + .14f * r.nextFloat() : .4f + .2f * r.nextFloat()), born,
-                    born + STAND + r.nextInt(STAND_MORE));
+                    born + STAND + r.nextInt(STAND_MORE), now);
         }
     }
 
@@ -155,19 +168,37 @@ final class LifeBloomVeinVisual implements VeinVisual {
         return Math.max(1, Math.round(vein.width()));
     }
 
+    /**
+     * How many sprouts this head keeps before each new one makes another settle early: as many as the fastest vein of its
+     * width has at once (each keeps its place from a tick or two before it springs up until it has settled), and the ring
+     * where it stops, so only a wide, fast vein ever runs short. But no more than leaves room under {@link #MAX_SPROUTS}
+     * for those settling early meanwhile: up to a tick's plants for every tick they take to settle.
+     */
+    private static int most(LiveVein vein) {
+        int plants = plants(vein), held = 2 + STAND + STAND_MORE - 1 + (int) WILT;
+        int all = (int) Math.ceil(SPROUTS_PER_BLOCK * FASTEST * held) * plants + RING_FLOWERS;
+        int settling = (int) Math.ceil(SPROUTS_PER_BLOCK * FASTEST) * ((int) WILT + 1) * plants + RING_FLOWERS;
+        return Math.min(all, MAX_SPROUTS - settling);
+    }
+
     /** A plant of {@code block} at {@code at}, if the surface there is solid ground and there is room for it. */
-    private void plant(Level level, LiveVein vein, RandomSource r, Vec3 at, Vec3 n, Block block, float high, long born, long wilt) {
-        BlockState ground = level.getBlockState(BlockPos.containing(at.subtract(n.scale(.1))));
-        if (ground.isAir() || !ground.getFluidState().isEmpty()) return;
-        // Room for it: it stands in air or something as easily pushed aside, not inside a wall or a step.
-        if (!level.getBlockState(BlockPos.containing(at.add(n.scale(.1)))).canBeReplaced()) return;
+    private void plant(Level level, LiveVein vein, RandomSource r, Vec3 at, Vec3 n, Block block, float high, long born, long wilt, long now) {
+        // Ground just under its foot, and nothing solid just over it: it may stand in the ground's own block (on a slab, a
+        // carpet, mud) or among grass and flowers already there, but not inside a wall or a step.
+        Vec3 under = at.subtract(n.scale(.1));
+        if (!solid(level, under) || !level.getFluidState(BlockPos.containing(under)).isEmpty() || solid(level, at.add(n.scale(.1)))) return;
         TextureAtlasSprite sprite = sprite(block);
         if (sprite == null) return;
-        // Full: the one furthest gone (the first to settle) makes way, so the whole way and a ring where it stopped get plants.
-        if (sprouts.size() >= Math.min(MAX_SPROUTS, SPROUTS_A_PLANT * plants(vein))) {
-            int first = 0;
-            for (int i = 1; i < sprouts.size(); i++) if (sprouts.get(i).wilt() < sprouts.get(first).wilt()) first = i;
-            sprouts.remove(first);
+        if (sprouts.size() >= MAX_SPROUTS) return;
+        // Full: rather than pull a plant out of the way at full height, the standing one that would settle first starts
+        // settling now, so the plants behind a wide, fast vein stand for less time but the whole way still blooms.
+        if (sprouts.size() >= most(vein)) {
+            int first = -1;
+            for (int i = 0; i < sprouts.size(); i++) {
+                long settles = sprouts.get(i).wilt();
+                if (settles > now && (first < 0 || settles < sprouts.get(first).wilt())) first = i;
+            }
+            if (first >= 0) sprouts.set(first, sprouts.get(first).settlingFrom(now));
         }
         Vec3 u = perpendicular(n), w = n.cross(u);
         double turn = r.nextDouble() * Math.PI;
@@ -203,6 +234,16 @@ final class LifeBloomVeinVisual implements VeinVisual {
                 .alpha(.95f).fade(.08f, .6f).frame(r.nextInt(4));
     }
 
+    /** Whether {@code p} is inside something solid: the collision shape of the block it is in. */
+    private static boolean solid(Level level, Vec3 p) {
+        BlockPos pos = BlockPos.containing(p);
+        VoxelShape shape = level.getBlockState(pos).getCollisionShape(level, pos);
+        if (shape.isEmpty()) return false;
+        Vec3 in = p.subtract(pos.getX(), pos.getY(), pos.getZ());
+        for (AABB box : shape.toAabbs()) if (box.contains(in)) return true;
+        return false;
+    }
+
     /** The top of the first thing to stand on at most {@link #LEAF_GROUND} blocks under {@code p}; NaN if none (or {@code p} is in it). */
     private static double groundUnder(Level level, Vec3 p) {
         BlockPos.MutableBlockPos at = BlockPos.containing(p).mutable();
@@ -228,12 +269,11 @@ final class LifeBloomVeinVisual implements VeinVisual {
         Vec3 n = vein.normal(), at = vein.pos(), a = side(vein.dir(), n), b = n.cross(a);
         float w = Math.max(.6f, vein.width());
         ring = new Ring(at, a, b, w, now);
-        int flowers = 9;
-        for (int k = 0; k < flowers; k++) {
-            double turn = Math.PI * 2 * (k + .3 * r.nextDouble()) / flowers, radius = w * (.5 + .45 * r.nextDouble());
+        for (int k = 0; k < RING_FLOWERS; k++) {
+            double turn = Math.PI * 2 * (k + .3 * r.nextDouble()) / RING_FLOWERS, radius = w * (.5 + .45 * r.nextDouble());
             Vec3 p = at.add(a.scale(Math.cos(turn) * radius)).add(b.scale(Math.sin(turn) * radius));
             long born = now + k % 3;
-            plant(level, vein, r, p, n, FLOWERS[r.nextInt(FLOWERS.length)], .5f + .15f * r.nextFloat(), born, born + 30 + r.nextInt(12));
+            plant(level, vein, r, p, n, FLOWERS[r.nextInt(FLOWERS.length)], .5f + .15f * r.nextFloat(), born, born + 30 + r.nextInt(12), now);
         }
         for (int k = 0; k < 14; k++) {
             double turn = r.nextDouble() * Math.PI * 2;
