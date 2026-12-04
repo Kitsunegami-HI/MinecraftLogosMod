@@ -250,7 +250,7 @@ final class AlchemyGameTests {
     }
 
     /** How many of {@code item} lie in {@code handler}. */
-    private static int count(ResourceHandler<ItemResource> handler, net.minecraft.world.item.Item item) {
+    static int count(ResourceHandler<ItemResource> handler, net.minecraft.world.item.Item item) {
         int n = 0;
         for (int i = 0; i < handler.size(); i++) if (handler.getResource(i).is(item)) n += handler.getAmountAsInt(i);
         return n;

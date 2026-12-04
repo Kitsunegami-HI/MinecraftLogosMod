@@ -2,8 +2,8 @@ package dev.logos.alchemy;
 
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -84,8 +84,8 @@ public final class ProcessCard {
             changed.run();
         }
     };
-    /** Where each product goes, by its exact kind (a potion of healing and an awkward potion are wired apart). */
-    private final Map<ItemResource, Integer> routes = new HashMap<>();
+    /** Where each product goes, by its exact kind (a potion of healing and an awkward potion are wired apart), in the order wired. */
+    private final Map<ItemResource, Integer> routes = new LinkedHashMap<>();
     private final Set<ItemResource> made = new java.util.LinkedHashSet<>();
     private int defaultRoute = KEEP;
     private int progress;
@@ -494,8 +494,9 @@ public final class ProcessCard {
     /** Routes as saved before products were told apart exactly: item id to target. */
     private static final Codec<Map<Item, Integer>> OLD_ROUTES = Codec.unboundedMap(BuiltInRegistries.ITEM.byNameCodec(), Codec.INT);
 
-    private record Route(ItemResource product, int target) {
-        static final Codec<Route> CODEC = com.mojang.serialization.codecs.RecordCodecBuilder.create(i -> i.group(
+    /** Where one product goes: {@link ProcessCard#KEEP}, {@link ProcessCard#PRODUCTS} or another card's index. */
+    public record Route(ItemResource product, int target) {
+        public static final Codec<Route> CODEC = com.mojang.serialization.codecs.RecordCodecBuilder.create(i -> i.group(
                 ItemResource.CODEC.fieldOf("product").forGetter(Route::product), Codec.INT.fieldOf("target").forGetter(Route::target)).apply(i, Route::new));
     }
 
@@ -506,7 +507,7 @@ public final class ProcessCard {
         }
         inputs.serialize(out.child("inputs"));
         outputs.serialize(out.child("outputs"));
-        out.store("wires", Route.CODEC.listOf(), routes.entrySet().stream().map(e -> new Route(e.getKey(), e.getValue())).toList());
+        out.store("wires", Route.CODEC.listOf(), wires());
         out.store("products", ItemResource.CODEC.listOf(), List.copyOf(made));
         out.putInt("default_route", defaultRoute);
         out.putInt("progress", progress);
@@ -538,6 +539,39 @@ public final class ProcessCard {
         card.status = in.read("status", ComponentSerialization.CODEC).orElse(Component.empty());
         card.x = in.getIntOr("x", 0);
         card.y = in.getIntOr("y", 0);
+        return card;
+    }
+
+    /**
+     * How the card is set up, without what it holds or how far it has got: its step of the table's
+     * production line, with no more products and routes than a line holds (a card may have made more
+     * kinds, and one saved before routes were bounded may have wired more).
+     */
+    public ProductionLine.Step plan() {
+        return new ProductionLine.Step(process, x, y, List.of(designated), made.stream().limit(MAX_ROUTES).toList(),
+                wires().stream().limit(MAX_ROUTES).toList(), defaultRoute);
+    }
+
+    private List<Route> wires() {
+        return routes.entrySet().stream().map(e -> new Route(e.getKey(), e.getValue())).toList();
+    }
+
+    /**
+     * A card set up as {@code step} says, holding nothing: designations past the ninth are left out, and
+     * every wired product counts as made, so its wire shows. Places and routes are taken as they are (a
+     * place left out is the canvas's corner; the table lays such a step at its default place instead).
+     */
+    public static ProcessCard of(ProductionLine.Step step) {
+        ProcessCard card = new ProcessCard(step.process());
+        for (int i = 0; i < Math.min(SLOTS, step.designations().size()); i++) card.designated[i] = step.designations().get(i);
+        card.made.addAll(step.products());
+        for (Route r : step.routes()) {
+            card.routes.put(r.product(), r.target());
+            card.made.add(r.product());
+        }
+        card.defaultRoute = step.defaultRoute();
+        card.x = step.x().orElse(0);
+        card.y = step.y().orElse(0);
         return card;
     }
 }

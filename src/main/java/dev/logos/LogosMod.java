@@ -83,6 +83,9 @@ public class LogosMod {
     /** What a Hermes case holds, carried by the item; it changes while the case is open in hand, which is not lowered and raised again for it. */
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<dev.logos.block.HermesCaseContents>> CASE_CONTENTS = COMPONENTS.registerComponentType("case_contents",
             b -> b.persistent(dev.logos.block.HermesCaseContents.CODEC).networkSynchronized(dev.logos.block.HermesCaseContents.STREAM_CODEC));
+    /** The production line written in an alchemy manuscript. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<dev.logos.alchemy.ProductionLine>> PRODUCTION_LINE = COMPONENTS.registerComponentType("production_line",
+            b -> b.persistent(dev.logos.alchemy.ProductionLine.CODEC).networkSynchronized(dev.logos.alchemy.ProductionLine.STREAM_CODEC));
 
     public static final dev.logos.port.BlockRegister BLOCKS = new dev.logos.port.BlockRegister(MODID);
     public static final DeferredRegister<net.minecraft.world.level.block.entity.BlockEntityType<?>> BLOCK_ENTITIES =
@@ -589,6 +592,9 @@ public class LogosMod {
             p -> p.mapColor(net.minecraft.world.level.material.MapColor.WOOD).strength(2.5f).noOcclusion()
                     .sound(net.minecraft.world.level.block.SoundType.WOOD));
     public static final DeferredItem<net.minecraft.world.item.BlockItem> APPARATUS_RACK_ITEM = ITEMS.registerSimpleBlockItem("apparatus_rack", APPARATUS_RACK);
+    /** 炼金术手稿: writes down an alchemy table's production line and lays it out on another table. */
+    public static final DeferredItem<dev.logos.alchemy.AlchemyManuscriptItem> ALCHEMY_MANUSCRIPT = ITEMS.registerItem("alchemy_manuscript",
+            dev.logos.alchemy.AlchemyManuscriptItem::new, p -> p.stacksTo(16));
 
     // Mana in the air (dev.logos.runtime.ManaField): spreaders pour it out, collectors take it in and pass it on.
     /** 魔力散布器: burns mana fuel into the air of its chunk. */

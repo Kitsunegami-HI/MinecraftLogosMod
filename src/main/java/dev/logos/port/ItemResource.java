@@ -24,6 +24,9 @@ import net.minecraft.world.level.ItemLike;
 public final class ItemResource implements Resource {
     public static final ItemResource EMPTY = new ItemResource(ItemStack.EMPTY);
     public static final Codec<ItemResource> CODEC = ItemStack.SINGLE_ITEM_CODEC.xmap(ItemResource::of, ItemResource::toStack);
+    /** Same format as {@link #CODEC}, and also takes the empty resource (as an empty map). */
+    public static final Codec<ItemResource> OPTIONAL_CODEC = net.minecraft.util.ExtraCodecs.optionalEmptyMap(CODEC).xmap(
+            optional -> optional.orElse(EMPTY), resource -> resource.isEmpty() ? java.util.Optional.empty() : java.util.Optional.of(resource));
     public static final StreamCodec<RegistryFriendlyByteBuf, ItemResource> STREAM_CODEC =
             ItemStack.OPTIONAL_STREAM_CODEC.map(ItemResource::of, ItemResource::toStack);
 

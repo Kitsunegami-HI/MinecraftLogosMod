@@ -14,12 +14,14 @@ import software.bernie.geckolib.util.GeckoLibUtil;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.function.IntUnaryOperator;
 
 import javax.annotation.Nullable;
 
 import dev.logos.LogosMod;
 import dev.logos.alchemy.Process;
 import dev.logos.alchemy.ProcessCard;
+import dev.logos.alchemy.ProductionLine;
 import dev.logos.item.ManaCasketItem;
 import dev.logos.runtime.FreeManaEntity;
 import dev.logos.runtime.Lifeforms;
@@ -213,6 +215,39 @@ public class AlchemyTableBlockEntity extends BlockEntity implements GeoBlockEnti
         }
         for (ProcessCard other : cards) other.cardRemoved(index);
         changed();
+    }
+
+    /** The cards as a production line, to be written down (in an alchemy manuscript); null while there are none. */
+    public @Nullable ProductionLine line() {
+        return cards.isEmpty() ? null : new ProductionLine(cards.stream().map(ProcessCard::plan).toList());
+    }
+
+    /**
+     * Lays out {@code line}'s cards, empty, on a table that has none and room for them all ({@link #cardCap}); returns
+     * whether it did. Their blocks are not asked for: a card whose block is not beside the table waits,
+     * saying so. A line comes from an item, whose data can be forged, so it is put right as it is laid.
+     */
+    public boolean lay(ProductionLine line) {
+        int count = line.steps().size();
+        if (!cards.isEmpty() || count > cardCap()) return false;
+        for (int i = 0; i < count; i++) {
+            ProcessCard card = ProcessCard.of(fitted(line.steps().get(i), i, count));
+            card.onChange(this::changed);
+            cards.add(card);
+        }
+        changed();
+        return true;
+    }
+
+    /**
+     * Step {@code index} of a line of {@code count}, kept on the canvas (where the table puts its {@code index}th card
+     * when the step leaves its place out) and routed only to keeping, the product area or another card of the line.
+     */
+    private static ProductionLine.Step fitted(ProductionLine.Step step, int index, int count) {
+        IntUnaryOperator target = t -> t == ProcessCard.KEEP || t == ProcessCard.PRODUCTS || t >= 0 && t < count && t != index ? t : ProcessCard.KEEP;
+        return new ProductionLine.Step(step.process(), AlchemyTableUI.clampX(step.x().orElse(AlchemyTableUI.defaultX(index))),
+                AlchemyTableUI.clampY(step.y().orElse(AlchemyTableUI.defaultY(index))), step.designations(), step.products(),
+                step.routes().stream().map(r -> new ProcessCard.Route(r.product(), target.applyAsInt(r.target()))).toList(), target.applyAsInt(step.defaultRoute()));
     }
 
     /** Whether some card of {@code process} is mid-craft; known on clients too, a moment late. */

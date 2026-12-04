@@ -10,6 +10,9 @@ import com.lowdragmc.lowdraglib2.gui.ui.ModularUI;
 import com.mojang.serialization.MapCodec;
 
 import dev.logos.LogosMod;
+import dev.logos.alchemy.AlchemyManuscriptItem;
+import dev.logos.alchemy.LineCarrier;
+import dev.logos.alchemy.ProductionLine;
 import dev.logos.item.WandItem;
 import dev.logos.runtime.ManaVessel;
 import dev.logos.runtime.PlayerMagic;
@@ -17,7 +20,9 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -49,6 +54,7 @@ import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
@@ -192,8 +198,10 @@ public class AlchemyTableBlock extends HorizontalDirectionalBlock implements Ent
     }
 
     /**
-     * With a wand: hand the table some of one's own mana. With a bucket or other fluid container:
-     * fill or drain the tank. With a water bottle or an empty bottle: pour or draw one bottle (250 mB).
+     * With a wand: hand the table some of one's own mana. With a blank alchemy manuscript, at a table
+     * with cards: write its production line down. With a line carrier (a written manuscript), at a table
+     * without cards: lay the line out. With a bucket or other fluid container: fill or drain the tank.
+     * With a water bottle or an empty bottle: pour or draw one bottle (250 mB).
      * A Hermes case is set down against the table instead of opening it.
      * An apparatus rack held to its top is set on the table instead of opening it.
      */
@@ -205,6 +213,19 @@ public class AlchemyTableBlock extends HorizontalDirectionalBlock implements Ent
         if (hit.getDirection() == Direction.UP && stack.is(LogosMod.APPARATUS_RACK_ITEM.get())) return ItemInteractionResult.SKIP_DEFAULT_BLOCK_INTERACTION;
         if (stack.getItem() instanceof WandItem) {
             if (!level.isClientSide()) charge(table, player);
+            return ItemInteractionResult.SUCCESS;
+        }
+        ProductionLine line = stack.getItem() instanceof LineCarrier carrier ? carrier.line(stack, level) : null;
+        if (stack.getItem() instanceof AlchemyManuscriptItem && line == null && !table.cards().isEmpty()) {
+            if (!level.isClientSide()) {
+                player.setItemInHand(hand, ItemUtils.createFilledResult(stack, player, AlchemyManuscriptItem.written(table.line())));
+                level.playSound(null, pos, SoundEvents.UI_CARTOGRAPHY_TABLE_TAKE_RESULT, SoundSource.BLOCKS, 1, 1);
+            }
+            return ItemInteractionResult.SUCCESS;
+        }
+        // The client only swings the hand. A line the table has no room for is not laid, and the screen opens as usual.
+        if (line != null && table.cards().isEmpty() && (level.isClientSide() || table.lay(line))) {
+            if (level instanceof ServerLevel server) inscribe(server, table);
             return ItemInteractionResult.SUCCESS;
         }
         if (stack.is(Items.POTION) && stack.getOrDefault(DataComponents.POTION_CONTENTS, PotionContents.EMPTY).is(Potions.WATER)) {
@@ -233,6 +254,19 @@ public class AlchemyTableBlock extends HorizontalDirectionalBlock implements Ent
             tx.commit();
             return true;
         }
+    }
+
+    /** Glyphs drift down onto the table top, as onto an enchanting table, when a line is laid out on it. */
+    private static void inscribe(ServerLevel level, AlchemyTableBlockEntity table) {
+        BlockPos main = table.getBlockPos();
+        Vec3 from = Vec3.atCenterOf(main), to = Vec3.atCenterOf(otherHalf(main, table.getBlockState()));
+        RandomSource random = level.getRandom();
+        for (int i = 0; i < 40; i++) {
+            // A glyph flies from where its motion says to where it is sent, and sinks 1.2 blocks as it lands: here, on the bench top.
+            Vec3 at = from.lerp(to, random.nextDouble()).add(0, 1.4, 0);
+            level.sendParticles(ParticleTypes.ENCHANT, at.x, at.y, at.z, 0, random.nextDouble() * 2.4 - 1.2, random.nextDouble() - 0.5, random.nextDouble() * 2.4 - 1.2, 1);
+        }
+        level.playSound(null, main, SoundEvents.ENCHANTMENT_TABLE_USE, SoundSource.BLOCKS, 1, 1);
     }
 
     private static void charge(AlchemyTableBlockEntity table, Player player) {
