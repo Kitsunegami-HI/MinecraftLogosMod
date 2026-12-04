@@ -61,7 +61,9 @@ public class CopyTableBlock extends HorizontalDirectionalBlock implements Entity
             if (stack.isEmpty()) return NONE;
             if (SpellPages.isEmber(stack)) return EMBER;
             PageTier tier = SpellPages.tier(stack);
-            return tier == null ? NONE : valueOf(tier.name());
+            if (tier != null) return valueOf(tier.name());
+            // Another mod's item the table writes from: plain paper, so the stand is not left bare.
+            return SpellPages.transcriber(stack) != null ? BASIC : NONE;
         }
 
         @Override
@@ -126,7 +128,7 @@ public class CopyTableBlock extends HorizontalDirectionalBlock implements Entity
         ItemSlot original = slot(new Slot(table.inputs(), CopyTableBlockEntity.ORIGINAL, 0, 0) {
             @Override
             public boolean mayPlace(ItemStack stack) {
-                return CopyTableBlockEntity.isOriginal(stack);
+                return CopyTableBlockEntity.takesOriginal(stack);
             }
 
             @Override
