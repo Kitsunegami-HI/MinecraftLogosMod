@@ -15,6 +15,7 @@ import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.util.Mth;
@@ -24,6 +25,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.VoxelShape;
 
 /**
  * A life vein passing over the ground (see VEIN_VFX.md): a wave of growth rushing along it, after the Nature slash,
@@ -68,8 +70,24 @@ final class LifeBloomVeinVisual implements VeinVisual {
     private static final int OWN_LIGHT = 9;
     /** Sprouts, leaves and motes per block crawled. */
     private static final double SPROUTS_PER_BLOCK = 3.2, LEAVES_PER_BLOCK = 5, MOTES_PER_BLOCK = 1.4;
-    /** The most sprouts, leaves and motes one head keeps. */
-    private static final int MAX_SPROUTS = 64, MAX_LEAVES = 64, MAX_MOTES = 40;
+    /**
+     * The most sprouts one head keeps for each plant a spot gets (one a block of the vein's width), and the most in all;
+     * when it is full the one furthest gone makes way.
+     */
+    private static final int SPROUTS_A_PLANT = 64, MAX_SPROUTS = 192;
+    /** The most leaves and motes one head keeps. */
+    private static final int MAX_LEAVES = 64, MAX_MOTES = 40;
+    /**
+     * Ticks the mote a plant lets go as it settles lasts at least, and at most this many more: short, so all the head
+     * leaves behind is gone about three seconds after it stops.
+     */
+    private static final int LET_GO = 12, LET_GO_MORE = 5;
+    /** How hard the world pulls a leaf down, a tick each tick, at most. */
+    private static final double LEAF_PULL = .006;
+    /** The share of its speed a leaf keeps a tick. */
+    private static final float LEAF_DRAG = .9f;
+    /** How many blocks under a leaf it looks for the ground it falls onto. */
+    private static final int LEAF_GROUND = 4;
     /** Beyond these distances from the camera the plants, and the leaves and motes (from both ends of the way), are not drawn. */
     private static final double FAR = 64, FAR_MOTES = 56;
 
@@ -98,16 +116,18 @@ final class LifeBloomVeinVisual implements VeinVisual {
         if (!vein.ended()) {
             wake.follow(vein, now);
             sprouting.each(vein, (at, dir, n, side) -> sprout(level, vein, r, at, dir, n, side, now));
-            leafing.each(vein, (at, dir, n, side) -> whirl(vein, r, vein.pos(), dir, n, side, now));
-            glimmering.each(vein, (at, dir, n, side) -> glimmer(r, at.add(side.scale((r.nextDouble() - .5) * vein.width() * .9)), n, now, 1));
+            leafing.each(vein, (at, dir, n, side) -> whirl(level, vein, r, vein.pos(), dir, n, side, now));
+            glimmering.each(vein, (at, dir, n, side) -> glimmer(r, at.add(side.scale((r.nextDouble() - .5) * vein.width() * .9)), n, now, 1,
+                    30 + r.nextInt(22)));
             if (now % 4 == 0) LogosFx.accents(level, Element.LIFE, vein.pos().add(vein.normal().scale(vein.height() * .6)), 1,
                     vein.width() * .3, .02);
         } else if (vein.sinceEnd() == 1) {
             if (vein.struck()) bloom(level, vein, r, now);
-            else for (int k = 0; k < 5; k++) whirl(vein, r, vein.pos(), vein.dir(), vein.normal(), side(vein.dir(), vein.normal()), now);
+            else for (int k = 0; k < 5; k++) whirl(level, vein, r, vein.pos(), vein.dir(), vein.normal(), side(vein.dir(), vein.normal()), now);
         }
         // Each plant gives back a mote of light as it settles.
-        for (Sprout s : sprouts) if (s.wilt() == now) glimmer(r, s.at().add(s.n().scale(s.high() * .6)), s.n(), now, .8f);
+        for (Sprout s : sprouts) if (s.wilt() == now) glimmer(r, s.at().add(s.n().scale(s.high() * .6)), s.n(), now, .8f,
+                LET_GO + r.nextInt(LET_GO_MORE));
         wake.prune(now);
         sprouts.removeIf(s -> now >= s.wilt() + WILT);
         leaves.prune(now);
@@ -116,27 +136,39 @@ final class LifeBloomVeinVisual implements VeinVisual {
         return !vein.ended() || !wake.isEmpty() || !sprouts.isEmpty() || !leaves.isEmpty() || !motes.isEmpty() || ring != null;
     }
 
-    /** Springs up a tuft or a flower (two, three on a wide vein) about {@code on}, on the surface it crawled. */
+    /** Springs up tufts and flowers about {@code on} (one a block of the vein's width, at least one), on the surface it crawled. */
     private void sprout(Level level, LiveVein vein, RandomSource r, Vec3 on, Vec3 dir, Vec3 n, Vec3 side, long now) {
-        int count = Math.max(1, Math.round(vein.width()));
+        int count = plants(vein);
         float size = Mth.clamp((float) Math.sqrt(vein.width()), .7f, 1.4f);
         for (int k = 0; k < count; k++) {
             Vec3 at = on.add(side.scale(Mth.clamp(r.nextGaussian() * .3, -.5, .5) * vein.width())).add(dir.scale((r.nextDouble() - .5) * .3));
             boolean flower = r.nextFloat() < .45f;
             Block block = flower ? FLOWERS[r.nextInt(FLOWERS.length)] : r.nextFloat() < .15f ? Blocks.FERN : Blocks.SHORT_GRASS;
             long born = now + 1 + r.nextInt(2);
-            plant(level, r, at, n, block, size * (flower ? .46f + .14f * r.nextFloat() : .4f + .2f * r.nextFloat()), born,
+            plant(level, vein, r, at, n, block, size * (flower ? .46f + .14f * r.nextFloat() : .4f + .2f * r.nextFloat()), born,
                     born + STAND + r.nextInt(STAND_MORE));
         }
     }
 
+    /** How many plants each spot gets: one a block of the vein's width, at least one. */
+    private static int plants(LiveVein vein) {
+        return Math.max(1, Math.round(vein.width()));
+    }
+
     /** A plant of {@code block} at {@code at}, if the surface there is solid ground and there is room for it. */
-    private void plant(Level level, RandomSource r, Vec3 at, Vec3 n, Block block, float high, long born, long wilt) {
-        if (sprouts.size() >= MAX_SPROUTS) return;
+    private void plant(Level level, LiveVein vein, RandomSource r, Vec3 at, Vec3 n, Block block, float high, long born, long wilt) {
         BlockState ground = level.getBlockState(BlockPos.containing(at.subtract(n.scale(.1))));
         if (ground.isAir() || !ground.getFluidState().isEmpty()) return;
+        // Room for it: it stands in air or something as easily pushed aside, not inside a wall or a step.
+        if (!level.getBlockState(BlockPos.containing(at.add(n.scale(.1)))).canBeReplaced()) return;
         TextureAtlasSprite sprite = sprite(block);
         if (sprite == null) return;
+        // Full: the one furthest gone (the first to settle) makes way, so the whole way and a ring where it stopped get plants.
+        if (sprouts.size() >= Math.min(MAX_SPROUTS, SPROUTS_A_PLANT * plants(vein))) {
+            int first = 0;
+            for (int i = 1; i < sprouts.size(); i++) if (sprouts.get(i).wilt() < sprouts.get(first).wilt()) first = i;
+            sprouts.remove(first);
+        }
         Vec3 u = perpendicular(n), w = n.cross(u);
         double turn = r.nextDouble() * Math.PI;
         Vec3 a = u.scale(Math.cos(turn)).add(w.scale(Math.sin(turn))), b = n.cross(a);
@@ -147,7 +179,7 @@ final class LifeBloomVeinVisual implements VeinVisual {
     }
 
     /** A leaf, now and then a petal, whirled up out of the wave at {@code at} and left to drift down behind it. */
-    private void whirl(LiveVein vein, RandomSource r, Vec3 at, Vec3 dir, Vec3 n, Vec3 side, long now) {
+    private void whirl(Level level, LiveVein vein, RandomSource r, Vec3 at, Vec3 dir, Vec3 n, Vec3 side, long now) {
         double high = Math.max(.8, vein.height()) * WAVE_HIGH, length = Math.max(.8, vein.width()) * WAVE_LONG;
         // Off the crescent's leading curve, somewhere between its foot and its crest.
         double t = .2 + .6 * r.nextDouble(), s = 1 - t;
@@ -158,16 +190,36 @@ final class LifeBloomVeinVisual implements VeinVisual {
         boolean petal = r.nextFloat() < .22f;
         int tint = petal ? PETAL[r.nextInt(PETAL.length)] : LEAF[r.nextInt(LEAF.length)];
         float size = (petal ? .09f : .13f) + .06f * r.nextFloat();
-        leaves.add(p, now, 22 + r.nextInt(14)).vel(v).drag(.9f).accel(new Vec3(0, -.006, 0)).size(size * .6f, size)
+        int life = 22 + r.nextInt(14);
+        // It falls with the world's pull, but no harder than lands it on the ground under it as it dies: it settles on the
+        // surface instead of sinking through it. (Its fall is lowest at an end of its life, so that is all to check.)
+        double pull = LEAF_PULL, ground = groundUnder(level, p);
+        if (!Double.isNaN(ground)) {
+            double rise = v.y * (1 - Math.pow(LEAF_DRAG, life)) / (1 - LEAF_DRAG);
+            pull = Mth.clamp(2 * (p.y + rise - ground - size) / ((double) life * life), 0, LEAF_PULL);
+        }
+        leaves.add(p, now, life).vel(v).drag(LEAF_DRAG).accel(new Vec3(0, -pull, 0)).size(size * .6f, size)
                 .roll(r.nextFloat() * Mth.TWO_PI, (r.nextFloat() - .5f) * .5f).color(tint, petal ? tint : VfxParts.lerpColor(tint, 0xD8E070, .35f))
                 .alpha(.95f).fade(.08f, .6f).frame(r.nextInt(4));
     }
 
-    /** A mote of golden-green light drifting up off the surface at {@code at}. */
-    private void glimmer(RandomSource r, Vec3 at, Vec3 n, long now, float scale) {
+    /** The top of the first thing to stand on at most {@link #LEAF_GROUND} blocks under {@code p}; NaN if none (or {@code p} is in it). */
+    private static double groundUnder(Level level, Vec3 p) {
+        BlockPos.MutableBlockPos at = BlockPos.containing(p).mutable();
+        for (int k = 0; k <= LEAF_GROUND; k++, at.move(Direction.DOWN)) {
+            VoxelShape shape = level.getBlockState(at).getCollisionShape(level, at);
+            if (shape.isEmpty()) continue;
+            double top = at.getY() + shape.max(Direction.Axis.Y);
+            return top <= p.y ? top : Double.NaN;
+        }
+        return Double.NaN;
+    }
+
+    /** A mote of golden-green light drifting up off the surface at {@code at}, for {@code life} ticks. */
+    private void glimmer(RandomSource r, Vec3 at, Vec3 n, long now, float scale, int life) {
         Vec3 p = at.add(n.scale(.08 + .2 * r.nextDouble()));
         Vec3 v = n.scale(.012 + .012 * r.nextDouble()).add(0, .008, 0).add(r.nextGaussian() * .006, r.nextGaussian() * .006, r.nextGaussian() * .006);
-        motes.add(p, now, 30 + r.nextInt(22)).vel(v).drag(.985f).size((.06f + .045f * r.nextFloat()) * scale)
+        motes.add(p, now, life).vel(v).drag(.985f).size((.06f + .045f * r.nextFloat()) * scale)
                 .color(MOTE[r.nextInt(MOTE.length)], WARM).alpha(.9f).fade(.15f, .5f);
     }
 
@@ -181,14 +233,15 @@ final class LifeBloomVeinVisual implements VeinVisual {
             double turn = Math.PI * 2 * (k + .3 * r.nextDouble()) / flowers, radius = w * (.5 + .45 * r.nextDouble());
             Vec3 p = at.add(a.scale(Math.cos(turn) * radius)).add(b.scale(Math.sin(turn) * radius));
             long born = now + k % 3;
-            plant(level, r, p, n, FLOWERS[r.nextInt(FLOWERS.length)], .5f + .15f * r.nextFloat(), born, born + 30 + r.nextInt(12));
+            plant(level, vein, r, p, n, FLOWERS[r.nextInt(FLOWERS.length)], .5f + .15f * r.nextFloat(), born, born + 30 + r.nextInt(12));
         }
         for (int k = 0; k < 14; k++) {
             double turn = r.nextDouble() * Math.PI * 2;
             Vec3 out = a.scale(Math.cos(turn)).add(b.scale(Math.sin(turn)));
-            whirl(vein, r, at, out, n, n.cross(out), now);
+            whirl(level, vein, r, at, out, n, n.cross(out), now);
         }
-        for (int k = 0; k < 6; k++) glimmer(r, at.add(a.scale(r.nextGaussian() * w * .4)).add(b.scale(r.nextGaussian() * w * .4)), n, now, 1.2f);
+        for (int k = 0; k < 6; k++) glimmer(r, at.add(a.scale(r.nextGaussian() * w * .4)).add(b.scale(r.nextGaussian() * w * .4)), n, now, 1.2f,
+                30 + r.nextInt(22));
         LogosFx.accents(level, Element.LIFE, at.add(n.scale(vein.height() / 2)), 8, w / 2, .06);
     }
 
