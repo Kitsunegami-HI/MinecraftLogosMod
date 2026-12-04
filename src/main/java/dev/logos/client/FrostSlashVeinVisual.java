@@ -78,9 +78,11 @@ final class FrostSlashVeinVisual implements VeinVisual {
     private static final double FALL = .025, DRAG = .86;
     /** The most shards and crystals one head keeps at once. */
     private static final int MAX_SHARDS = 64, MAX_CRYSTALS = 60;
+    /** About how many ticks a crystal sprouted from the path is kept, from when it is laid until it has melted. */
+    private static final double SPROUT_TICKS = 36;
     /** The teeth of ice along the blade's edge. */
     private static final int TEETH = 6;
-    /** Beyond this far from the camera, the small things (shards, flakes, glints) are not drawn. */
+    /** While the head is beyond this far from the camera, none of the small things (shards, flakes, glints) are drawn. */
     private static final double FAR = 40;
     /** Darker than this where the head is, mist glows faintly instead of lying pale over the dark. */
     private static final float NIGHT = .45f;
@@ -155,50 +157,53 @@ final class FrostSlashVeinVisual implements VeinVisual {
             for (int k = 0; k < TEETH; k++) teeth.add(new Tooth((.26f + .64f * (k + .2f + .6f * r.nextFloat()) / TEETH), .1f + .09f * r.nextFloat(),
                     (r.nextFloat() - .3f) * .9f, (r.nextFloat() - .5f) * .5f, r.nextFloat() * Mth.TWO_PI, r.nextFloat(), r.nextFloat()));
         }
+        // What has played out goes first, so it holds no place the trail or the burst where the head stops needs.
+        wake.prune(now);
+        crystals.prune(now);
+        shards.removeIf(s -> now - s.born() >= s.life());
+        for (VeinMotes m : List.of(mist, flakes, stars, patches, blooms, flashes, flowers, flowerBeds)) m.prune(now);
         if (!vein.ended()) {
-            int crowd = 0;
-            for (LiveVein v : VeinVisuals.all()) if (v.id() == vein.id()) crowd++;
-            heads = Math.max(heads, crowd);
+            heads = Math.max(heads, VeinVisuals.crawling(vein.id()).size());
             light = level.getMaxLocalRawBrightness(BlockPos.containing(vein.pos().add(vein.normal().scale(.5)))) / 15f;
             wake.follow(vein, now);
-            lay(level, vein, r, now);
+            lay(vein, r, now);
             Blade b = blade(vein, vein.pos(), now, 0);
             pour(vein, b, r, now);
             if (r.nextInt(2) == 0) fling(vein, b, r, now);
             // Glints left glittering in the air where the leading edge swept by.
             if (r.nextInt(2) == 0 && !stars.full()) stars.add(b.point(.2 + .7 * r.nextDouble(), -.01), now, 6 + r.nextInt(5))
                     .size(.12f + .1f * r.nextFloat()).roll(r.nextFloat() * 6, .05f).color(0xFFFFFF, CYAN).fade(.1f, .4f);
-            flake(vein, r, b.point(.3 + .6 * r.nextDouble(), .3 + .5 * r.nextDouble()), b.f().scale(-1), now, .03);
+            if (!flakes.full()) flake(vein, r, b.point(.3 + .6 * r.nextDouble(), .3 + .5 * r.nextDouble()), b.f().scale(-1), now, .03);
         } else if (vein.sinceEnd() == 1) {
             // The last stretch, up to where it stopped.
             wake.follow(vein, now);
-            lay(level, vein, r, now);
-            shatter(level, vein, r, now);
+            lay(vein, r, now);
+            shatter(vein, r, now);
         }
         crack(r, now);
         glint(r, now);
-        wake.prune(now);
-        crystals.prune(now);
-        shards.removeIf(s -> now - s.born() >= s.life());
-        for (VeinMotes m : List.of(mist, flakes, stars, patches, blooms, flashes, flowers, flowerBeds)) m.prune(now);
         return !vein.ended() || !wake.isEmpty() || !crystals.isEmpty() || !shards.isEmpty() || !mist.isEmpty() || !flakes.isEmpty()
                 || !stars.isEmpty() || !flowers.isEmpty() || !blooms.isEmpty() || !flashes.isEmpty();
     }
 
     /** Along what the head crawled since the last tick: crystals, frost flowers, shards and mist. */
-    private void lay(Level level, LiveVein vein, RandomSource r, long now) {
+    private void lay(LiveVein vein, RandomSource r, long now) {
+        // A fast head would lay more crystals than it keeps before the first have melted: thinned out evenly instead, so
+        // they sprout along the whole way rather than stopping once it has laid as many as it keeps.
+        double crawled = vein.prev().distanceTo(vein.pos());
+        float keep = (float) Math.min(1, MAX_CRYSTALS / Math.max(1e-6, CRYSTALS_PER_BLOCK * crawled * SPROUT_TICKS));
         sprouts.each(vein, (at, dir, n, side) -> {
             // Thinned out where the heads of a ring crowd together, so the crystals stand as thick there as anywhere.
-            if (r.nextFloat() * crowd(vein.width(), at) <= 1) sprout(vein, r, at, dir, n, side, now, false);
+            if (r.nextFloat() * crowd(vein.width(), at) <= keep) sprout(vein, r, at, dir, n, side, now, false);
         });
         flowerSpacer.each(vein, (at, dir, n, side) -> {
-            if (r.nextFloat() * crowd(vein.width(), at) <= 1) flower(vein, r, at, dir, n, side, now);
+            if (!flowers.full() && !flowerBeds.full() && r.nextFloat() * crowd(vein.width(), at) <= 1) flower(vein, r, at, dir, n, side, now);
         });
         chips.each(vein, (at, dir, n, side) -> {
             if (r.nextFloat() * crowd(vein.width(), at) <= 1) chip(vein, r, at, dir, n, side, now);
         });
         puffs.each(vein, (at, dir, n, side) -> {
-            if (r.nextFloat() * crowd(vein.width(), at) <= 1) puff(vein, r, at, dir, n, side, now);
+            if (!mist.full() && r.nextFloat() * crowd(vein.width(), at) <= 1) puff(vein, r, at, dir, n, side, now);
         });
     }
 
@@ -217,7 +222,11 @@ final class FrostSlashVeinVisual implements VeinVisual {
      * frost lies under it.
      */
     private void sprout(LiveVein vein, RandomSource r, Vec3 at, Vec3 dir, Vec3 n, Vec3 side, long now, boolean burst) {
-        if (crystals.crystals().size() >= MAX_CRYSTALS) return;
+        if (crystals.crystals().size() >= MAX_CRYSTALS) {
+            // The burst must show: it takes the place of the oldest crystal, melting away by now.
+            if (!burst) return;
+            crystals.crystals().pollFirst();
+        }
         float w = vein.width(), scale = Mth.clamp((float) Math.sqrt(vein.height()), .6f, 1.6f);
         float across = burst ? (float) (r.nextGaussian() * .3) : Mth.clamp((float) r.nextGaussian() * .32f, -.6f, .6f);
         float tall = scale * (burst ? .35f + .4f * r.nextFloat() : .2f + .3f * r.nextFloat() * r.nextFloat() + .08f * r.nextFloat());
@@ -312,7 +321,6 @@ final class FrostSlashVeinVisual implements VeinVisual {
 
     /** A snowflake shed off the blade at {@code at}, drifting off along {@code away}. */
     private void flake(LiveVein vein, RandomSource r, Vec3 at, Vec3 away, long now, double speed) {
-        if (flakes.full()) return;
         Vec3 p = at.add(randomUnit(r).scale(.15 * vein.width()));
         flakes.add(p, now, 18 + r.nextInt(14)).vel(away.scale(speed).add(vein.normal().scale(.015)).add(randomUnit(r).scale(.02)))
                 .drag(.94f).accel(new Vec3(0, -.0015, 0)).size(.035f + .045f * r.nextFloat())
@@ -362,7 +370,7 @@ final class FrostSlashVeinVisual implements VeinVisual {
     }
 
     /** The head has stopped: on something, the blade shatters into ice and crystals burst up; else it breaks up into snow. */
-    private void shatter(Level level, LiveVein vein, RandomSource r, long now) {
+    private void shatter(LiveVein vein, RandomSource r, long now) {
         Vec3 n = vein.normal(), at = vein.pos(), dir = vein.dir();
         float w = vein.width();
         Vec3 side = dir.cross(n);
@@ -372,10 +380,9 @@ final class FrostSlashVeinVisual implements VeinVisual {
         for (int k = 0; k < 8; k++) flake(vein, r, b.point(r.nextDouble(), r.nextDouble()), randomUnit(r), now, .05);
         // The teeth break off the blade.
         for (Tooth t : teeth) {
-            if (shards.size() >= MAX_SHARDS) break;
             Vec3 vel = b.outward(t.t()).scale(.08 + .08 * r.nextDouble()).add(randomUnit(r).scale(.04));
-            shards.add(new Shard(b.point(t.t(), 0), vel, n, randomUnit(r), (r.nextFloat() - .5f) * 1.2f, r.nextFloat() * Mth.TWO_PI,
-                    w * (.06f + .04f * r.nextFloat()), t.u(), t.v(), now, 14 + r.nextInt(8)));
+            burst(new Shard(b.point(t.t(), 0), vel, n, randomUnit(r), (r.nextFloat() - .5f) * 1.2f, r.nextFloat() * Mth.TWO_PI,
+                    w * (.06f + .04f * r.nextFloat()), t.u(), t.v(), now, 14 + r.nextInt(8)), now);
         }
         if (!vein.struck()) return;
         // A little back from what it struck, so a wall does not cut the bloom in half; the flash lies flat against it, so
@@ -393,17 +400,39 @@ final class FrostSlashVeinVisual implements VeinVisual {
             sprout(vein, r, back.add(out.scale(.3 * w)), dir, n, side, now, true);
         }
         for (int k = 0; k < 14; k++) flake(vein, r, mid, randomUnit(r), now, .1);
-        for (int k = 0; k < 16 && shards.size() < MAX_SHARDS; k++) {
+        for (int k = 0; k < 16; k++) {
             Vec3 out = randomUnit(r);
             out = out.subtract(n.scale(out.dot(n))).normalize();
             Vec3 vel = n.scale(.12 + .16 * r.nextDouble()).add(out.scale(.08 + .12 * r.nextDouble()));
-            shards.add(new Shard(at.add(n.scale(.3 * b.high() * r.nextDouble())), vel, n, randomUnit(r), (r.nextFloat() - .5f) * 1.2f,
-                    r.nextFloat() * Mth.TWO_PI, w * (.06f + .07f * r.nextFloat()), r.nextFloat(), r.nextFloat(), now, 14 + r.nextInt(10)));
+            burst(new Shard(at.add(n.scale(.3 * b.high() * r.nextDouble())), vel, n, randomUnit(r), (r.nextFloat() - .5f) * 1.2f,
+                    r.nextFloat() * Mth.TWO_PI, w * (.06f + .07f * r.nextFloat()), r.nextFloat(), r.nextFloat(), now, 14 + r.nextInt(10)), now);
         }
         for (int k = 0; k < 4; k++) {
             Vec3 out = randomUnit(r);
             puff(vein, r, at.add(out.subtract(n.scale(out.dot(n))).scale(.4 * w)), dir, n, side, now);
         }
+    }
+
+    /**
+     * Keeps a shard of the burst where the head stopped: when there are as many as one keeps, it takes the place of the
+     * one furthest through its life, so the burst shows however much the trail has strewn.
+     */
+    private void burst(Shard s, long now) {
+        if (shards.size() < MAX_SHARDS) {
+            shards.add(s);
+            return;
+        }
+        int oldest = -1;
+        float most = 0;
+        for (int i = 0; i < shards.size(); i++) {
+            Shard o = shards.get(i);
+            float k = (now - o.born()) / (float) o.life();
+            if (k > most) {
+                most = k;
+                oldest = i;
+            }
+        }
+        if (oldest >= 0) shards.set(oldest, s);
     }
 
     /** The blade standing at {@code at}: it swells as the head sets off and, {@code broken} of the way, once it has stopped. */
