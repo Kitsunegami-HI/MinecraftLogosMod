@@ -211,6 +211,8 @@ final class HermesCaseGameTests {
         HermesCaseBlockEntity box = placeCase(h, AT);
         @SuppressWarnings("removal")
         ServerPlayer p = MockPlayers.inLevel(h);
+        // The number key below swaps into an empty first hotbar slot; Touhou Little Maid hands a new player a smart slab there.
+        p.getInventory().clearContent();
         int g = HermesCaseContents.firstGeneral();
         box.storage().set(g, ItemResource.of(Items.COBBLESTONE), 1024);
         AbstractContainerMenu menu = screen(h, p, AT);
