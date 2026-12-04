@@ -1,7 +1,5 @@
 package dev.logos.client;
 
-import java.lang.reflect.InvocationTargetException;
-import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -220,7 +218,7 @@ final class LifeBloomVeinVisual implements VeinVisual {
             bodies.submitCustomGeometry(pose, WAVE_BODY, (p, buf) -> wave(p, buf, vein, view, head, now, broken, false));
         }
         if (blooming) bodies.submitCustomGeometry(pose, RING_BODY, (p, buf) -> ring(p, buf, now, false));
-        if (near && !leaves.isEmpty()) leaves.submit(pose, layer(out, 3), LEAVES, view, now);
+        if (near && !leaves.isEmpty()) leaves.submit(pose, out.order(3), LEAVES, view, now);
         OrderedSubmitNodeCollector glows = out.order(4);
         if (trailing) glows.submitCustomGeometry(pose, GROUND_GLOW, (p, buf) -> wake.ribbon(p, buf, now, .6f, .025f, .5f, 0,
                 (m, age) -> VfxParts.argb(.75f * trail(age), age < 4 ? VfxParts.lerpColor(WARM, LIME, (float) age / 4)
@@ -234,7 +232,7 @@ final class LifeBloomVeinVisual implements VeinVisual {
             glows.submitCustomGeometry(pose, FLASH, (p, buf) -> flash(p, buf, view, now, true));
             glows.submitCustomGeometry(pose, POOL_GLOW, (p, buf) -> flash(p, buf, view, now, false));
         }
-        if (near && !motes.isEmpty()) motes.submit(pose, layer(out, 5), MOTES, view, now);
+        if (near && !motes.isEmpty()) motes.submit(pose, out.order(5), MOTES, view, now);
         pose.popPose();
     }
 
@@ -330,23 +328,6 @@ final class LifeBloomVeinVisual implements VeinVisual {
         TextureAtlasSprite sprite = Minecraft.getInstance().getModelManager().getBlockStateModelSet().getParticleMaterial(block.defaultBlockState())
                 .sprite();
         return sprite.atlasLocation().getPath().contains("blocks") ? sprite : null;
-    }
-
-    /**
-     * {@code out}'s layer {@code order} as the collector {@link VeinMotes#submit} takes, so the leaves draw over the
-     * blended bodies and the motes over everything, rather than under them in the default layer.
-     */
-    private static SubmitNodeCollector layer(SubmitNodeCollector out, int order) {
-        OrderedSubmitNodeCollector layer = out.order(order);
-        if (layer instanceof SubmitNodeCollector whole) return whole;
-        return (SubmitNodeCollector) Proxy.newProxyInstance(SubmitNodeCollector.class.getClassLoader(), new Class<?>[] {SubmitNodeCollector.class},
-                (proxy, method, args) -> {
-                    try {
-                        return method.invoke(layer, args);
-                    } catch (InvocationTargetException e) {
-                        throw e.getCause();
-                    }
-                });
     }
 
     /** Across {@code dir} on the surface facing {@code n}. */
