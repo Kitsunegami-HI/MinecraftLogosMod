@@ -40,6 +40,8 @@ final class ArcaneLingeringVeinVisual extends CrystalVeinVisual {
     private static final float GO = 12;
     /** Runes written into the band per block crawled; the longest way a head crawls, a full sweep round the widest arc. */
     private static final double WRITTEN_PER_BLOCK = 1.1, LONGEST = 2 * Math.PI * 32;
+    /** How much longer the way along the surface is than its stride, over steps up and drops down a ledge. */
+    private static final double UNEVEN = 1.3;
     /** How far apart (blocks) the band's marks are kept, so a slow vein kept for many seconds lays a few a block. */
     private static final double MARK_SPACING = .3;
     private static final RenderType GLOW = VfxParts.add("arcane/glow"), GLOW_INK = VfxParts.blend("arcane/glow"),
@@ -72,8 +74,8 @@ final class ArcaneLingeringVeinVisual extends CrystalVeinVisual {
         if (wake == null) {
             linger = Math.max(1, vein.linger());
             wake = new VeinWake(linger + 1, MARK_SPACING);
-            // At the fastest along the longest way, and a few over for a drop down a ledge.
-            int most = (int) Math.ceil(WRITTEN_PER_BLOCK * Math.min(LONGEST, FASTEST * (linger + 1))) + 8;
+            // At the fastest along the longest way, over uneven ground (steps and drops lengthen it).
+            int most = (int) Math.ceil(WRITTEN_PER_BLOCK * UNEVEN * Math.min(LONGEST, FASTEST * (linger + 1))) + 8;
             inscribed = new VeinMotes(most).frames(3, 3);
             inscribedInk = new VeinMotes(most).frames(3, 3);
         }
