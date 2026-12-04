@@ -283,16 +283,24 @@ final class AlchemyGameTests {
         h.assertTrue(slot >= 0, "no slot of the screen shows the bundle in " + where);
         IntSupplier diamonds = () -> diamonds(handler.getResource(0).toStack()) + diamonds(menu.getCarried()) + p.getInventory().countItem(Items.DIAMOND);
 
+        // 1.21.1: where a bundle may not change, a click on it is an ordinary click, so a right-click picks it up whole.
         menu.clicked(slot, 1, ClickType.PICKUP, p);
-        h.assertTrue(menu.getCarried().isEmpty(), "a right-click took " + menu.getCarried() + " out of the bundle in " + where);
+        h.assertTrue(menu.getCarried().isEmpty() || menu.getCarried().is(Items.BUNDLE) && diamonds(menu.getCarried()) == 10 && handler.getResource(0).isEmpty(),
+                "a right-click took " + menu.getCarried() + " out of the bundle in " + where);
         h.assertTrue(diamonds.getAsInt() == 10, "a right-click on the bundle in " + where + " left " + diamonds.getAsInt() + " diamonds of 10");
 
-        menu.setCarried(new ItemStack(Items.EMERALD, 16));
-        menu.clicked(slot, 0, ClickType.PICKUP, p);
-        h.assertTrue(menu.getCarried().is(Items.EMERALD) && menu.getCarried().getCount() == 16,
-                "a click with 16 emeralds on the bundle in " + where + " left " + menu.getCarried() + " in hand");
-        h.assertTrue(diamonds.getAsInt() == 10 && diamonds(handler.getResource(0).toStack()) == 10,
-                "a click with emeralds on the bundle in " + where + " left " + diamonds.getAsInt() + " diamonds of 10");
+        // 1.21.1 fills a bundle with a right-click (26.1 with a left one): neither may swallow the stack into a copy. Where
+        // the bundle may not change the click swaps the two, and nothing is lost.
+        for (int button : new int[] {1, 0}) {
+            handler.set(0, ItemResource.of(bundle), 1);
+            menu.setCarried(new ItemStack(Items.EMERALD, 16));
+            menu.clicked(slot, button, ClickType.PICKUP, p);
+            int emeralds = (menu.getCarried().is(Items.EMERALD) ? menu.getCarried().getCount() : 0)
+                    + (handler.getResource(0).is(Items.EMERALD) ? handler.getAmountAsInt(0) : 0) + p.getInventory().countItem(Items.EMERALD);
+            h.assertTrue(emeralds == 16, "a click (button " + button + ") with 16 emeralds on the bundle in " + where + " left " + emeralds);
+            h.assertTrue(diamonds.getAsInt() == 10, "a click with emeralds on the bundle in " + where + " left " + diamonds.getAsInt() + " diamonds of 10");
+        }
+        handler.set(0, ItemResource.of(bundle), 1);
 
         menu.setCarried(ItemStack.EMPTY);
         menu.clicked(slot, 0, ClickType.PICKUP, p);
