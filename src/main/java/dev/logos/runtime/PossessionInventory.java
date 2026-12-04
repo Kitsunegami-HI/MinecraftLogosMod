@@ -41,7 +41,6 @@ import dev.logos.port.Capabilities;
 import dev.logos.port.IndexModifier;
 import dev.logos.port.ResourceHandler;
 import dev.logos.port.ItemResource;
-import dev.logos.port.ResourceHandlerSlot;
 import dev.logos.port.Transaction;
 
 /**
@@ -129,7 +128,7 @@ public final class PossessionInventory {
             // NeoForge's fallback for every creature is its hands and armour, which the equipment row already shows.
             if (handler == null || isFallback(handler)) return slots;
             IndexModifier<ItemResource> modifier = handler instanceof IndexModifier<?> m ? cast(m) : (index, resource, amount) -> replace(handler, index, resource, amount);
-            for (int i = 0; i < Math.min(MAX_STORAGE, handler.size()); i++) slots.add(new ResourceHandlerSlot(handler, modifier, i, 0, 0));
+            for (int i = 0; i < Math.min(MAX_STORAGE, handler.size()); i++) slots.add(new BundleSafeSlot(handler, modifier, i, 0, 0));
         }
         return slots;
     }

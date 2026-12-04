@@ -24,10 +24,13 @@ final class MockClientChannels {
     /** From now on, every player joining a level knows the play channels the mod {@code namespace} registered. */
     static void knowChannelsOf(String namespace) {
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, (EntityJoinLevelEvent event) -> {
-            if (event.getEntity() instanceof ServerPlayer p && p.connection != null) {
-                ChannelAttributes.getOrCreateAdHocChannels(p.connection.getConnection()).addAll(channels(namespace));
-            }
+            if (event.getEntity() instanceof ServerPlayer p && p.connection != null) knowChannelsOf(p, namespace);
         });
+    }
+
+    /** The mock player {@code p} knows the play channels the mod {@code namespace} registered (LowDragLib's, for a screen's updates). */
+    static void knowChannelsOf(ServerPlayer p, String namespace) {
+        ChannelAttributes.getOrCreateAdHocChannels(p.connection.getConnection()).addAll(channels(namespace));
     }
 
     /** The play payloads {@code namespace} registered (NeoForge keeps them to itself, so looked up by reflection). */

@@ -332,6 +332,7 @@ gh pr create --fill                # 或在网页上开 PR
 - 元素魔弹并行制作：飞行外观遵守 [PROJECTILE_VFX.md](docs/vfx/PROJECTILE_VFX.md)，命中特效遵守 [PROJECTILE_IMPACT_VFX.md](docs/vfx/PROJECTILE_IMPACT_VFX.md)，节点生效（BURST，如伤害）特效遵守 [EFFECT_BURST_VFX.md](docs/vfx/EFFECT_BURST_VFX.md)，射线（ray）特效遵守 [RAY_VFX.md](docs/vfx/RAY_VFX.md)，持续光束（beam）特效遵守 [BEAM_VFX.md](docs/vfx/BEAM_VFX.md)，法杖蓄力（charge）特效遵守 [CHARGE_VFX.md](docs/vfx/CHARGE_VFX.md)，领域（field）特效遵守 [FIELD_VFX.md](docs/vfx/FIELD_VFX.md)，游脉（vein）特效遵守 [VEIN_VFX.md](docs/vfx/VEIN_VFX.md)，不分元素的形类魔法特效（光柱、龙卷、物品表面）见 [FORM_VFX.md](docs/vfx/FORM_VFX.md)。每个元素使用独立工作树，只修改自身实现、资源和专属客户端场景；公共入口集中处理。
 - 任何特效和渲染改动都要在光影包（Iris）下可用：顶点写全、自定义几何走 `ShaderPackOverlay`、开光影实测，见 [SHADER_PACK_VFX.md](docs/vfx/SHADER_PACK_VFX.md)。
 - 玩家看得到的文字放语言文件或沿用现有写法；中文为主，英文条目同步补上。
+- 界面里绑到物品处理器（`ResourceHandler`）的槽位用 `runtime/BundleSafeSlot`，不直接用 NeoForge 的 `ResourceHandlerSlot`：后者交出的是物品的副本，收纳袋在槽里被点击时只改了副本，右键会复制袋里的东西，拿着物品点击会吞掉它。
 - `.gitignore` 里忽略文件夹时要加前导 `/`，锚定在根目录。曾经写成 `net/`，结果把源码包 `dev/logos/net`（全部网络包）也忽略了，仓库因此编译不过。提交前用 `git status --ignored --short src` 确认源码没有被忽略。
 - 用脚本批量改文件时：
   - **perl 替换的分隔符不要用 `|`**：Java 代码里到处是 `||`，写成 `s|...|...|` 时模式会被拆坏，把文件改得面目全非（已经出过多次事）。多行改动优先用编辑工具；非用 perl 不可时用 `~` 作分隔符，改完先 `git diff --stat` 检查改动行数。
