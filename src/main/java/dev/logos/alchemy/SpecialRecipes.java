@@ -16,9 +16,11 @@ import dev.logos.item.PotionPowderItem;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.ItemTags;
+import net.minecraft.tags.TagKey;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.item.ItemStack;
@@ -30,6 +32,8 @@ import net.minecraft.world.item.alchemy.Potions;
 import net.minecraft.world.item.crafting.AbstractCookingRecipe;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.item.crafting.SingleRecipeInput;
+import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.ConcretePowderBlock;
@@ -55,6 +59,9 @@ import net.neoforged.neoforge.transfer.item.ItemResource;
  * mods'): one of the thing makes what a furnace would, failing that a blast furnace, then a smoker, with no fuel.</li>
  * <li>Dissolving two or three different potion powders with philosophers' mercury gives one potion
  * (调和药剂) of all their effects, in the mercury's bottle. It takes five mana for each powder.</li>
+ * <li>Purifying a thing with philosophers' mercury washes its negative enchantments off ({@link #NEGATIVE}:
+ * the curses, and what packs add) and keeps the others; a thing left with none loses its repair cost
+ * too, and an enchanted book becomes a plain book. It takes ten mana for each one washed off, and the mercury's bottle comes back.</li>
  * <li>Purifying washes whatever a water cauldron washes ({@link #wash}), for a bottle's worth of water.</li>
  * </ul>
  */
@@ -72,6 +79,10 @@ public final class SpecialRecipes {
      * as it always has; then a blast furnace's and a smoker's, for things only they cook (vanilla has none, other mods do).
      */
     private static final List<RecipeType<? extends AbstractCookingRecipe>> COOKING = List.of(RecipeType.SMELTING, RecipeType.BLASTING, RecipeType.SMOKING);
+    /** Enchantments purifying with philosophers' mercury washes off: the curses, and whatever packs add to {@code #logos:negative}. */
+    public static final TagKey<Enchantment> NEGATIVE = TagKey.create(Registries.ENCHANTMENT, Identifier.fromNamespaceAndPath(LogosMod.MODID, "negative"));
+    /** Mana purifying takes for each negative enchantment it washes off. */
+    private static final int PURGE_MANA = 10;
 
     private SpecialRecipes() {}
 
@@ -102,6 +113,7 @@ public final class SpecialRecipes {
         if (process == Process.DISSOLVE) out.addAll(0, conjoined(seen));
         if (process == Process.DISSOLVE) out.addAll(brewed(seen, level.potionBrewing()));
         if (process == Process.CALCINE) out.addAll(calcined(seen, level));
+        if (process == Process.PURIFY) out.addAll(purged(seen));
         if (process == Process.PURIFY) out.addAll(washed(seen));
         return out;
     }
@@ -135,6 +147,37 @@ public final class SpecialRecipes {
         ItemStack potion = new ItemStack(Items.POTION);
         potion.set(DataComponents.POTION_CONTENTS, new PotionContents(Optional.empty(), Optional.empty(), List.copyOf(effects.values()), Optional.of(CONJUNCTION)));
         return new AlchemyRecipe(Process.DISSOLVE, takes, Optional.empty(), List.of(ItemStackTemplate.fromNonEmptyStack(potion)), CONJUNCTION_MANA * powders.size());
+    }
+
+    /**
+     * For each thing at hand with negative enchantments, it and philosophers' mercury into it purged
+     * ({@link #purge}) and the mercury's bottle, ten mana for each enchantment washed off. Made up
+     * whether or not the mercury is at hand, so a card holding just the cursed thing says it lacks the mercury.
+     */
+    private static List<AlchemyRecipe> purged(List<ItemResource> things) {
+        List<AlchemyRecipe> out = new ArrayList<>();
+        for (ItemResource thing : things) {
+            ItemStack one = thing.toStack(1);
+            int negative = (int) EnchantmentHelper.getEnchantmentsForCrafting(one).keySet().stream().filter(e -> e.is(NEGATIVE)).count();
+            if (negative == 0) continue;
+            out.add(new AlchemyRecipe(Process.PURIFY,
+                    List.of(new SizedIngredient(DataComponentIngredient.of(true, one), 1), SizedIngredient.of(LogosMod.PHILOSOPHERS_MERCURY.get(), 1)),
+                    Optional.empty(), List.of(ItemStackTemplate.fromNonEmptyStack(purge(one)), new ItemStackTemplate(Items.GLASS_BOTTLE)),
+                    PURGE_MANA * negative));
+        }
+        return out;
+    }
+
+    /**
+     * One {@code stack} with its negative enchantments washed off and the others kept at their levels;
+     * one that keeps some keeps its repair cost. One left with none loses its repair cost too, so it
+     * stacks with fresh ones, and an enchanted book becomes a plain book, as from a grindstone.
+     */
+    private static ItemStack purge(ItemStack stack) {
+        ItemStack clean = stack.copyWithCount(1);
+        if (!EnchantmentHelper.updateEnchantments(clean, kept -> kept.removeIf(e -> e.is(NEGATIVE))).isEmpty()) return clean;
+        clean.set(DataComponents.REPAIR_COST, 0);
+        return clean.is(Items.ENCHANTED_BOOK) ? clean.transmuteCopy(Items.BOOK) : clean;
     }
 
     /** For each thing at hand that a water cauldron washes, one of it washed, for a bottle's worth of water. */

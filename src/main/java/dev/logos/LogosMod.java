@@ -339,7 +339,8 @@ public class LogosMod {
             new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.NAUSEA, 20 * 20)));
     /**
      * 哲人汞: mercury dissolved with sulfur and saltpeter, the three principles joined. It dissolves up
-     * to three potion powders into one potion of all their effects, purifies tainted mana shards, and settles into rebis.
+     * to three potion powders into one potion of all their effects, purifies tainted mana shards, washes
+     * curses off enchanted things, and settles into rebis.
      */
     public static final DeferredItem<net.minecraft.world.item.Item> PHILOSOPHERS_MERCURY = ITEMS.registerSimpleItem("philosophers_mercury",
             p -> p.stacksTo(16).rarity(net.minecraft.world.item.Rarity.UNCOMMON));
