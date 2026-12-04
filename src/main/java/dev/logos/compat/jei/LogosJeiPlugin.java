@@ -51,8 +51,10 @@ public final class LogosJeiPlugin implements IModPlugin {
     @Override
     public void registerRecipeCatalysts(IRecipeCatalystRegistration registration) {
         registration.addRecipeCatalyst(new net.minecraft.world.item.ItemStack(LogosMod.ALCHEMY_TABLE_ITEM.get()), AlchemyRecipeCategory.TYPE);
-        // Calcination burns whatever a furnace smelts, given a blast furnace beside the table.
+        // Calcination burns whatever a furnace, blast furnace or smoker cooks, given a blast furnace beside the table.
         registration.addRecipeCatalyst(new net.minecraft.world.item.ItemStack(LogosMod.ALCHEMY_TABLE_ITEM.get()), mezz.jei.api.constants.RecipeTypes.SMELTING);
+        registration.addRecipeCatalyst(new net.minecraft.world.item.ItemStack(LogosMod.ALCHEMY_TABLE_ITEM.get()), mezz.jei.api.constants.RecipeTypes.BLASTING);
+        registration.addRecipeCatalyst(new net.minecraft.world.item.ItemStack(LogosMod.ALCHEMY_TABLE_ITEM.get()), mezz.jei.api.constants.RecipeTypes.SMOKING);
     }
 
     @Override

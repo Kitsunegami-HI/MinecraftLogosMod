@@ -28,6 +28,7 @@ import net.minecraft.world.item.alchemy.PotionContents;
 import net.minecraft.world.item.alchemy.Potions;
 import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.RecipeType;
+import net.minecraft.world.item.crafting.SingleRecipeInput;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.HopperBlock;
 import net.minecraft.world.level.block.entity.HopperBlockEntity;
@@ -398,6 +399,28 @@ final class AlchemyGameTests {
                 })
                 .thenWaitUntil(() -> h.assertTrue(count(card.outputs(), Items.GOLD_INGOT) == 1, "the card did not go on once the furnace was back"))
                 .thenSucceed();
+    }
+
+    /**
+     * Calcination also burns what only a blast furnace or a smoker cooks: gravel into flint and rotten flesh into
+     * leather, by the test recipes in {@code data/logos/recipe/gametest} (vanilla has no such recipe), one mana a craft.
+     */
+    static void calcineBurnsBlastingAndSmokingRecipes(GameTestHelper h) {
+        for (var item : List.of(Items.GRAVEL, Items.ROTTEN_FLESH)) {
+            h.assertTrue(h.getLevel().getRecipeManager().getRecipeFor(RecipeType.SMELTING, new SingleRecipeInput(new ItemStack(item)), h.getLevel()).isEmpty(),
+                    "a furnace smelts " + item + " too, so the test proves nothing");
+        }
+        AlchemyTableBlockEntity table = placeTable(h);
+        h.setBlock(SIDE.east(), Blocks.BLAST_FURNACE);
+        table.setMana(10);
+        ProcessCard card = table.addCard(Process.CALCINE);
+        put(card.inputs(), new ItemStack(Items.GRAVEL));
+        put(card.inputs(), new ItemStack(Items.ROTTEN_FLESH));
+        h.succeedWhen(() -> {
+            h.assertTrue(count(card.outputs(), Items.FLINT) == 1 && count(card.outputs(), Items.LEATHER) == 1,
+                    "the card made " + count(card.outputs(), Items.FLINT) + " flint and " + count(card.outputs(), Items.LEATHER) + " leather");
+            h.assertTrue(table.mana() == 8, "two crafts left " + table.mana() + " mana");
+        });
     }
 
     private static int bottlesBack(AlchemyTableBlockEntity table, ProcessCard card) {

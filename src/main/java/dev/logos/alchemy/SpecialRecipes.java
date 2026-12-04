@@ -27,6 +27,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.alchemy.PotionBrewing;
 import net.minecraft.world.item.alchemy.PotionContents;
 import net.minecraft.world.item.alchemy.Potions;
+import net.minecraft.world.item.crafting.AbstractCookingRecipe;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.item.crafting.SingleRecipeInput;
 import net.minecraft.world.level.block.Block;
@@ -50,8 +51,8 @@ import dev.logos.port.ItemResource;
  * <li>Dissolving does whatever a brewing stand does (vanilla's mixes and other mods'): a brewing
  * ingredient and three bottles of the potion it brews from make three of what it brews into. A
  * water base can be water from the tank (or water bottles) filling three empty bottles. A brew takes two mana.</li>
- * <li>Calcining burns whatever a furnace smelts (vanilla's recipes and other mods'): one of the
- * thing makes what the furnace would, with no fuel.</li>
+ * <li>Calcining burns whatever a furnace, blast furnace or smoker cooks (vanilla's recipes and other
+ * mods'): one of the thing makes what a furnace would, failing that a blast furnace, then a smoker, with no fuel.</li>
  * <li>Dissolving two or three different potion powders with philosophers' mercury gives one potion
  * (调和药剂) of all their effects, in the mercury's bottle. It takes five mana for each powder.</li>
  * <li>Purifying washes whatever a water cauldron washes ({@link #wash}), for a bottle's worth of water.</li>
@@ -66,6 +67,11 @@ public final class SpecialRecipes {
     private static final int CONJUNCTION_MANA = 5;
     /** The potion name of a 调和药剂 (item.minecraft.potion.effect.logos_conjunction). */
     public static final String CONJUNCTION = "logos_conjunction";
+    /**
+     * The cooking recipes calcination burns, in the order it looks: a furnace's first, so what smelts calcines
+     * as it always has; then a blast furnace's and a smoker's, for things only they cook (vanilla has none, other mods do).
+     */
+    private static final List<RecipeType<? extends AbstractCookingRecipe>> COOKING = List.of(RecipeType.SMELTING, RecipeType.BLASTING, RecipeType.SMOKING);
 
     private SpecialRecipes() {}
 
@@ -179,19 +185,26 @@ public final class SpecialRecipes {
                 .flatMap(id -> BuiltInRegistries.BLOCK.getOptional(ResourceLocation.parse(id))).orElse(null);
     }
 
-    /** For each thing at hand that a furnace smelts, one of it into what the furnace makes of it. */
+    /** For each thing at hand that a furnace, blast furnace or smoker cooks ({@link #cooked}), one of it into what it cooks into. */
     private static List<AlchemyRecipe> calcined(List<ItemResource> things, ServerLevel level) {
         List<AlchemyRecipe> out = new ArrayList<>();
         for (ItemResource thing : things) {
-            SingleRecipeInput input = new SingleRecipeInput(thing.toStack(1));
-            level.getRecipeManager().getRecipeFor(RecipeType.SMELTING, input, level).ifPresent(recipe -> {
-                ItemStack result = recipe.value().assemble(input, level.registryAccess());
-                if (result.isEmpty()) return;
-                out.add(new AlchemyRecipe(Process.CALCINE, List.of(new SizedIngredient(DataComponentIngredient.of(true, input.item()), 1)),
-                        Optional.empty(), List.of(ItemStackTemplate.fromNonEmptyStack(result))));
-            });
+            ItemStack one = thing.toStack(1), result = cooked(one, level);
+            if (result.isEmpty()) continue;
+            out.add(new AlchemyRecipe(Process.CALCINE, List.of(new SizedIngredient(DataComponentIngredient.of(true, one), 1)),
+                    Optional.empty(), List.of(ItemStackTemplate.fromNonEmptyStack(result))));
         }
         return out;
+    }
+
+    /** What the first of a furnace, blast furnace and smoker that cooks {@code stack} makes of it, or empty if none does. */
+    private static ItemStack cooked(ItemStack stack, ServerLevel level) {
+        SingleRecipeInput input = new SingleRecipeInput(stack);
+        for (var type : COOKING) {
+            ItemStack result = level.getRecipeManager().getRecipeFor(type, input, level).map(recipe -> recipe.value().assemble(input, level.registryAccess())).orElse(ItemStack.EMPTY);
+            if (!result.isEmpty()) return result;
+        }
+        return ItemStack.EMPTY;
     }
 
     /** For each brewing ingredient at hand, what it brews from each base at hand, and from water. */
