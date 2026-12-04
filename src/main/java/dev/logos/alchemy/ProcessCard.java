@@ -6,6 +6,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 import org.jspecify.annotations.Nullable;
@@ -15,11 +16,14 @@ import com.mojang.serialization.Codec;
 import dev.logos.LogosMod;
 import dev.logos.block.AlchemyTableBlock;
 import dev.logos.block.AlchemyTableBlockEntity;
+import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.ComponentSerialization;
 import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -27,6 +31,8 @@ import net.minecraft.world.item.ItemStackTemplate;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.alchemy.PotionContents;
 import net.minecraft.world.item.alchemy.Potions;
+import net.minecraft.world.item.crafting.Ingredient;
+import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.level.storage.ValueInput;
@@ -46,7 +52,9 @@ import net.neoforged.neoforge.transfer.transaction.TransactionContext;
  * with what lies in its own slots and with the designated items in the table's storage. A
  * designation is exact: a potion of swiftness, not just any potion. Like a
  * furnace it starts by itself whenever some recipe of its process can be made, taking two seconds
- * a craft, the mana its recipe asks, and the fewest materials. What it makes lands in its outputs and is passed
+ * a craft, the mana its recipe asks, and the fewest materials. Locked to one data recipe, it makes
+ * that recipe and no other: not a richer one whose materials are at hand too, and not another when
+ * its own runs short. What it makes lands in its outputs and is passed
  * on along its routes: kept, put in the product area, or handed to another card's inputs. Empty
  * bottles always go back to the raw-material area.
  */
@@ -87,6 +95,8 @@ public final class ProcessCard {
     /** Where each product goes, by its exact kind (a potion of healing and an awkward potion are wired apart), in the order wired. */
     private final Map<ItemResource, Integer> routes = new LinkedHashMap<>();
     private final Set<ItemResource> made = new java.util.LinkedHashSet<>();
+    /** The data recipe the card is locked to; null while it makes whatever fits. */
+    private @Nullable ResourceKey<Recipe<?>> recipe;
     private int defaultRoute = KEEP;
     private int progress;
     private boolean working;
@@ -170,6 +180,43 @@ public final class ProcessCard {
         changed.run();
     }
 
+    /** The data recipe the card is locked to; null while it makes whatever fits. */
+    public @Nullable ResourceKey<Recipe<?>> recipe() {
+        return recipe;
+    }
+
+    /**
+     * Locks the card to {@code key}, a data recipe of its process, or unlocks it (null); refused
+     * (false) for a key naming no such recipe. A card with nothing designated yet designates the
+     * recipe's plain ingredients too (one item each; a tag of items is left to the player).
+     */
+    public boolean lock(ServerLevel level, @Nullable ResourceKey<Recipe<?>> key) {
+        AlchemyRecipe locked = key == null ? null : lockable(level, key);
+        if (key != null && locked == null) return false;
+        recipe = key;
+        if (locked != null && java.util.Arrays.stream(designated).allMatch(ItemResource::isEmpty)) {
+            int slot = 0;
+            for (SizedIngredient need : locked.ingredients()) {
+                Item item = plain(need.ingredient());
+                if (item != null) designated[slot++] = ItemResource.of(item);
+            }
+        }
+        changed.run();
+        return true;
+    }
+
+    /** The data recipe {@code key} names, if the card may be locked to it (it is one of the card's process); else null. */
+    private @Nullable AlchemyRecipe lockable(ServerLevel level, ResourceKey<Recipe<?>> key) {
+        return level.recipeAccess().byKey(key).map(RecipeHolder::value).orElse(null) instanceof AlchemyRecipe r && r.process() == process ? r : null;
+    }
+
+    /** The one item {@code ingredient} names outright; null for a tag, a choice of items or a custom ingredient. */
+    private static @Nullable Item plain(Ingredient ingredient) {
+        if (ingredient.isCustom()) return null;
+        List<Holder<Item>> items = ingredient.getValues().unwrap().right().orElse(List.of());
+        return items.size() == 1 ? items.getFirst().value() : null;
+    }
+
     public int x() {
         return x;
     }
@@ -250,8 +297,8 @@ public final class ProcessCard {
     }
 
     /**
-     * Makes one of the richest recipe of this process that the card can make now, and returns it;
-     * with {@code commit} false nothing changes and this only tells whether one could be made.
+     * Makes one of the richest recipe of this process that the card can make now (or of the recipe it
+     * is locked to), and returns it; with {@code commit} false nothing changes and this only tells whether one could be made.
      */
     public @Nullable AlchemyRecipe craft(AlchemyTableBlockEntity table, boolean commit) {
         List<Source> sources = sources(table);
@@ -286,10 +333,17 @@ public final class ProcessCard {
         return List.copyOf(made);
     }
 
-    /** This process's recipes, richest first: the data-written ones and those made up for what {@code sources} hold ({@link SpecialRecipes}). */
+    /**
+     * This process's recipes, richest first: the data-written ones and those made up for what {@code
+     * sources} hold ({@link SpecialRecipes}). A locked card has only the recipe it is locked to, while that still is one.
+     */
     private List<AlchemyRecipe> recipes(AlchemyTableBlockEntity table, List<Source> sources) {
         List<AlchemyRecipe> recipes = new ArrayList<>();
         if (!(table.getLevel() instanceof ServerLevel level)) return recipes;
+        if (recipe != null) {
+            AlchemyRecipe locked = lockable(level, recipe);
+            return locked == null ? recipes : List.of(locked);
+        }
         for (RecipeHolder<AlchemyRecipe> h : level.recipeAccess().recipeMap().byType(LogosMod.ALCHEMY_RECIPE.get())) {
             if (h.value().process() == process) recipes.add(h.value());
         }
@@ -401,9 +455,12 @@ public final class ProcessCard {
      * materials are all there; or else what the recipe it seems meant for lacks. That recipe is the one
      * using the most of what the card designates or holds (then the fewest shortfalls, then the
      * richest), so a card set up for sugar, mushrooms and wheat that runs out of them says so, rather
-     * than asking for some other recipe's ingredients.
+     * than asking for some other recipe's ingredients. A locked card speaks of its own recipe, or says it is gone.
      */
     private Component diagnose(AlchemyTableBlockEntity table) {
+        if (recipe != null && table.getLevel() instanceof ServerLevel level && lockable(level, recipe) == null) {
+            return Component.translatable("logos.alchemy_card.recipe_gone");
+        }
         if (table.mana() < AlchemyRecipe.DEFAULT_MANA) return Component.translatable("logos.alchemy_card.no_mana");
         AlchemyRecipe ready = craft(table, false);
         if (ready != null && table.mana() < ready.mana()) return Component.translatable("logos.alchemy_card.needs_mana", ready.mana());
@@ -510,6 +567,7 @@ public final class ProcessCard {
         out.store("wires", Route.CODEC.listOf(), wires());
         out.store("products", ItemResource.CODEC.listOf(), List.copyOf(made));
         out.putInt("default_route", defaultRoute);
+        out.storeNullable("recipe", ResourceKey.codec(Registries.RECIPE), recipe);
         out.putInt("progress", progress);
         out.store("status", ComponentSerialization.CODEC, status);
         out.putInt("x", x);
@@ -535,6 +593,7 @@ public final class ProcessCard {
         in.read("products", ItemResource.CODEC.listOf()).ifPresentOrElse(card.made::addAll,
                 () -> in.read("made", BuiltInRegistries.ITEM.byNameCodec().listOf()).ifPresent(list -> list.forEach(item -> card.made.add(ItemResource.of(item)))));
         card.defaultRoute = in.getIntOr("default_route", KEEP);
+        card.recipe = in.read("recipe", ResourceKey.codec(Registries.RECIPE)).orElse(null);
         card.progress = in.getIntOr("progress", 0);
         card.status = in.read("status", ComponentSerialization.CODEC).orElse(Component.empty());
         card.x = in.getIntOr("x", 0);
@@ -549,7 +608,7 @@ public final class ProcessCard {
      */
     public ProductionLine.Step plan() {
         return new ProductionLine.Step(process, x, y, List.of(designated), made.stream().limit(MAX_ROUTES).toList(),
-                wires().stream().limit(MAX_ROUTES).toList(), defaultRoute);
+                wires().stream().limit(MAX_ROUTES).toList(), defaultRoute, Optional.ofNullable(recipe));
     }
 
     private List<Route> wires() {
@@ -558,7 +617,7 @@ public final class ProcessCard {
 
     /**
      * A card set up as {@code step} says, holding nothing: designations past the ninth are left out, and
-     * every wired product counts as made, so its wire shows. Places and routes are taken as they are (a
+     * every wired product counts as made, so its wire shows. Places, routes and the lock are taken as they are (a
      * place left out is the canvas's corner; the table lays such a step at its default place instead).
      */
     public static ProcessCard of(ProductionLine.Step step) {
@@ -570,6 +629,7 @@ public final class ProcessCard {
             card.made.add(r.product());
         }
         card.defaultRoute = step.defaultRoute();
+        card.recipe = step.recipe().orElse(null);
         card.x = step.x().orElse(0);
         card.y = step.y().orElse(0);
         return card;
