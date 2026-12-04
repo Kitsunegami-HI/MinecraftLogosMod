@@ -114,8 +114,7 @@ public final class StaffCharging {
         double stored = held(player, staff);
         if (stored < item.capacity()) {
             double share = Math.min(item.capacity() - stored, f.rate.tick(f.done));
-            if (m.mana + 1e-9 >= share) {
-                m.mana = Math.max(0, m.mana - share);
+            if (Charging.pay(player, staff, share)) {
                 stored += share;
                 f.pending += share;
                 f.done++;

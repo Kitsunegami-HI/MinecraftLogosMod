@@ -1,6 +1,8 @@
 package dev.logos.gametest;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import dev.logos.LogosConfig;
 import dev.logos.LogosMod;
@@ -9,6 +11,7 @@ import dev.logos.lang.Element;
 import dev.logos.lang.LogosError;
 import dev.logos.lang.Status;
 import dev.logos.runtime.Casting;
+import dev.logos.runtime.Copies;
 import dev.logos.runtime.Effects;
 import dev.logos.runtime.ManaWrap;
 import dev.logos.runtime.PlayerMagic;
@@ -19,9 +22,12 @@ import dev.logos.runtime.Vfx;
 import dev.logos.runtime.WrapObj;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.TagKey;
+import net.minecraft.tags.TagLoader;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectCategory;
@@ -32,6 +38,7 @@ import net.minecraft.world.entity.monster.zombie.Husk;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.projectile.arrow.Arrow;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.ItemContainerContents;
@@ -647,5 +654,39 @@ final class RuneGameTests {
         h.assertTrue(ManaWrap.of(husk) != null && ManaWrap.of(husk).amount() == 0, "a spell wrap should replace the plain one");
         h.succeedWhen(() -> h.assertTrue(!husk.hasData(LogosMod.MANA_WRAP) && StatusData.stacks(husk, new Status("#ended")) == 1,
                 "the wrap should come off after 2 ticks and run on-expire"));
+    }
+
+    /**
+     * copy leaves alone the projectile types in {@code #logos:uncopyable} (an add-on's areas and fields built as projectiles).
+     * The tag ships empty, so arrows join it only inside this test, which restores the tags before anything else ticks.
+     */
+    static void copySkipsUncopyable(GameTestHelper h) {
+        ServerPlayer p = caster(h);
+        Arrow arrow = h.spawn(EntityType.ARROW, new Vec3(4.5, 3, 4.5));
+        var registry = BuiltInRegistries.ENTITY_TYPE;
+        h.assertTrue(registry.get(Copies.UNCOPYABLE).isPresent(), "#logos:uncopyable is not loaded");
+        Map<TagKey<EntityType<?>>, List<Holder<EntityType<?>>>> original = new HashMap<>();
+        registry.getTags().forEach(tag -> original.put(tag.key(), tag.stream().toList()));
+        Map<TagKey<EntityType<?>>, List<Holder<EntityType<?>>>> tagged = new HashMap<>(original);
+        tagged.put(Copies.UNCOPYABLE, List.of(EntityType.ARROW.builtInRegistryHolder()));
+        var spell = Casting.compile("(spell :trigger attack :mana 20 (copy target 2))");
+        SpellInstance refused;
+        try {
+            registry.prepareTagReload(new TagLoader.LoadResult<>(Registries.ENTITY_TYPE, tagged)).apply();
+            h.assertFalse(Copies.canCopy(arrow), "an arrow in #logos:uncopyable can still be copied");
+            refused = Casting.castAs(p, spell, 20, 0, arrow, null);
+        } finally {
+            registry.prepareTagReload(new TagLoader.LoadResult<>(Registries.ENTITY_TYPE, original)).apply();
+        }
+        h.assertTrue(copiesOf(h, arrow) == 0 && refused.injected == refused.mana, "copy should neither copy a tagged arrow nor charge for it");
+        h.assertTrue(Copies.canCopy(arrow), "the arrow should be copyable again once the tag is restored");
+        var copied = Casting.castAs(p, spell, 20, 0, arrow, null);
+        h.assertTrue(copiesOf(h, arrow) == 2 && Math.abs(copied.injected - copied.mana - 6) < 1e-6,
+                "an untagged arrow should be copied twice for 6 mana, made " + copiesOf(h, arrow));
+        h.succeed();
+    }
+
+    private static int copiesOf(GameTestHelper h, Arrow arrow) {
+        return h.getLevel().getEntitiesOfClass(Arrow.class, arrow.getBoundingBox().inflate(2), x -> arrow.getUUID().equals(Copies.originOf(x))).size();
     }
 }

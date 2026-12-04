@@ -1,6 +1,9 @@
 package dev.logos.gametest;
 
+import java.util.Collections;
 import java.util.List;
+import java.util.Map;
+import java.util.WeakHashMap;
 
 import dev.logos.LogosMod;
 import dev.logos.item.PageContainer;
@@ -15,6 +18,7 @@ import dev.logos.lang.Type;
 import dev.logos.net.ChargePayload;
 import dev.logos.runtime.Charging;
 import dev.logos.runtime.FreeManaEntity;
+import dev.logos.runtime.ManaReserve;
 import dev.logos.runtime.PlayerMagic;
 import dev.logos.runtime.StaffCharging;
 import dev.logos.runtime.StatusData;
@@ -318,6 +322,88 @@ final class ChargingGameTests {
         near(h, StaffItem.stored(staff), 10, "seven casts of 20 out of 150");
         h.assertTrue(!p.isUsingItem(), "a staff too low for the next cast is let go");
         near(h, PlayerMagic.of(p).mana, 1000, "the pool pays nothing");
+        h.succeed();
+    }
+
+    /**
+     * A {@link ManaReserve} for these tests only: it lends to the players given something ({@link #give}), and only for
+     * the very stack in their main hand, so no other test's player ever draws on it. Added the first time a test gives.
+     */
+    private static final class Lender implements ManaReserve {
+        private static final Map<ServerPlayer, double[]> LEFT = Collections.synchronizedMap(new WeakHashMap<>());
+
+        static {
+            Charging.addReserve(new Lender());
+        }
+
+        /** Lets {@code p} draw up to {@code mana} from it. */
+        static void give(ServerPlayer p, double mana) {
+            LEFT.put(p, new double[] {mana});
+        }
+
+        static double left(ServerPlayer p) {
+            return LEFT.get(p)[0];
+        }
+
+        @Override
+        public double available(ServerPlayer player, ItemStack caster) {
+            double[] left = LEFT.get(player);
+            return left == null || caster != player.getMainHandItem() ? 0 : left[0];
+        }
+
+        @Override
+        public double draw(ServerPlayer player, ItemStack caster, double amount) {
+            double took = Math.min(amount, available(player, caster));
+            if (took > 0) LEFT.get(player)[0] -= took;
+            return took;
+        }
+    }
+
+    /**
+     * 60 in the pool and a reserve behind it charge a spell of 100: the pool pays first (nothing is lent in the 20
+     * ticks that bring in 59.97), the reserve only the 40 it lacks, and the charge casts on release.
+     */
+    static void reserveLendsTheShortfall(GameTestHelper h) {
+        ServerPlayer p = caster(h, MARK);
+        PlayerMagic.of(p).mana = 60;
+        Lender.give(p, 1000);
+        h.assertTrue(press(h, p), "a charge the pool and the reserve can pay together did not start");
+        hold(h, p, 20);
+        near(h, Lender.left(p), 1000, "nothing is lent while the pool can pay");
+        hold(h, p, 9);
+        var c = Charging.of(p);
+        h.assertTrue(c != null && c.full(), "the charge should be full");
+        near(h, PlayerMagic.of(p).mana, 0, "the pool gave all it had");
+        near(h, 1000 - Lender.left(p), 40, "the reserve lent what the pool lacked");
+        p.releaseUsingItem();
+        h.assertTrue(StatusData.stacks(p, new Status("#charged")) == 1, "releasing a charge the reserve helped pay casts");
+        h.succeed();
+    }
+
+    /** A reserve counts only as far as it goes: 60 in the pool and 39 to lend do not start a charge of 100, and take nothing; 40 do. */
+    static void reserveShortRefuses(GameTestHelper h) {
+        ServerPlayer p = caster(h, MARK);
+        PlayerMagic.of(p).mana = 60;
+        Lender.give(p, 39);
+        h.assertFalse(press(h, p), "a charge of 100 started with 60 in the pool and 39 to lend");
+        near(h, PlayerMagic.of(p).mana, 60, "a refused charge takes nothing from the pool");
+        near(h, Lender.left(p), 39, "nor from the reserve");
+        Lender.give(p, 40);
+        h.assertTrue(press(h, p), "a charge of 100 did not start with 60 in the pool and 40 to lend");
+        h.succeed();
+    }
+
+    /** A staff's fill borrows the same way: from 50 in the pool, an oak staff fills to its 150 with 100 lent. */
+    static void staffFillBorrows(GameTestHelper h) {
+        ServerPlayer p = staffCaster(h);
+        ItemStack staff = wand(p);
+        PlayerMagic.of(p).mana = 50;
+        Lender.give(p, 1000);
+        StaffCharging.start(p);
+        fill(p, 200);
+        near(h, StaffItem.stored(staff), 150, "a full staff");
+        near(h, PlayerMagic.of(p).mana, 0, "the pool gave all it had");
+        near(h, 1000 - Lender.left(p), 100, "the reserve lent the rest");
         h.succeed();
     }
 

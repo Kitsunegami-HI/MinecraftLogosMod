@@ -111,8 +111,7 @@ public final class VoiceCasting {
         }
         if (l.injected < l.cap) {
             double share = Math.min(l.cap - l.injected, l.rate.tick(l.done));
-            if (m.mana + 1e-9 >= share) {
-                m.mana = Math.max(0, m.mana - share);
+            if (Charging.pay(player, wand, share)) {
                 l.injected += share;
                 l.done++;
                 Charging.chime(player.level(), Charging.tip(player), l.done, (float) (l.injected / l.cap), l.injected >= l.cap);

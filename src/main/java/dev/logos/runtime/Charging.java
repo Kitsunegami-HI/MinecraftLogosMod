@@ -1,5 +1,8 @@
 package dev.logos.runtime;
 
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
+
 import org.jspecify.annotations.Nullable;
 
 import dev.logos.LogosConfig;
@@ -31,7 +34,8 @@ import net.minecraft.world.phys.Vec3;
  * great one takes long, but not proportionally long. Once full the charge holds until let go, and
  * then casts. Let go early, switch away or die, and what was injected goes back out as free mana.
  * <p>The page still decides how much a cast injects; the wand (and gear, through the channel
- * attributes) decides how fast. A charge only starts if the player could pay all of it now.
+ * attributes) decides how fast. A charge only starts if the player could pay all of it now, counting
+ * what {@link ManaReserve}s would lend past their pool.
  */
 public final class Charging {
     private Charging() {}
@@ -159,7 +163,7 @@ public final class Charging {
         SpellBag.Entry entry = castable(player, wand);
         if (entry == null) return false;
         Casting.Injection in = Casting.injection(entry.spell(), entry.tier(), Casting.immolation(player, wand));
-        if (!Casting.affordable(player, entry.spell(), in.mana())) return false;
+        if (!affordable(player, wand, entry.spell(), in.mana())) return false;
         Rate rate = rate(player, wand);
         if (rate == null) return false;
         PlayerMagic m = PlayerMagic.of(player);
@@ -179,7 +183,7 @@ public final class Charging {
      */
     public static boolean beginSpoken(ServerPlayer player, ItemStack wand, SpellBag.Entry entry, double injected, boolean repeats) {
         Casting.Injection in = Casting.injection(entry.spell(), entry.tier(), Casting.immolation(player, wand));
-        if (!Casting.affordable(player, entry.spell(), Math.max(0, in.mana() - injected))) return false;
+        if (!affordable(player, wand, entry.spell(), Math.max(0, in.mana() - injected))) return false;
         Rate rate = rate(player, wand);
         if (rate == null) return false;
         Charge c = new Charge(entry, wand.getOrDefault(LogosMod.SELECTED.get(), 0), in, rate.flow(), rate.surge(), repeats, true);
@@ -222,6 +226,47 @@ public final class Charging {
         return new Rate(flow, surge);
     }
 
+    /** Add-ons' reserves (see {@link ManaReserve}), asked in the order added once the pool runs short. */
+    private static final List<ManaReserve> RESERVES = new CopyOnWriteArrayList<>();
+
+    /** Hands an add-on's reserve over to every charge: once, at mod construction. */
+    public static void addReserve(ManaReserve reserve) {
+        RESERVES.add(reserve);
+    }
+
+    /** What the reserves could lend {@code player} charging {@code caster} beyond their pool. */
+    private static double lendable(ServerPlayer player, ItemStack caster) {
+        double sum = 0;
+        for (ManaReserve r : RESERVES) sum += Math.max(0, r.available(player, caster));
+        return sum;
+    }
+
+    /** {@link Casting#affordable}, with what the reserves would lend a charge through {@code wand} counted beside the pool. */
+    private static boolean affordable(ServerPlayer player, ItemStack wand, dev.logos.lang.Spell spell, double mana) {
+        double lack = mana - PlayerMagic.of(player).mana;
+        if (lack > 0 && !RESERVES.isEmpty() && lendable(player, wand) >= lack) return Casting.stable(player, spell);
+        return Casting.affordable(player, spell, mana);
+    }
+
+    /**
+     * Pays {@code share} into a charge through {@code caster} (a wand's, a staff's fill): from the pool, and what
+     * that lacks from the reserves in order. False, taking nothing, if together they cannot: the tick waits.
+     */
+    static boolean pay(ServerPlayer player, ItemStack caster, double share) {
+        PlayerMagic m = PlayerMagic.of(player);
+        if (m.mana + 1e-9 < share && !RESERVES.isEmpty() && m.mana + lendable(player, caster) + 1e-9 >= share) {
+            // Lent mana passes through the pool, so a reserve giving less than it offered loses nothing: it waits there.
+            for (ManaReserve r : RESERVES) {
+                double lack = share - m.mana;
+                if (lack <= 1e-9) break;
+                m.mana += Math.max(0, r.draw(player, caster, lack));
+            }
+        }
+        if (m.mana + 1e-9 < share) return false;
+        m.mana = Math.max(0, m.mana - share);
+        return true;
+    }
+
     /** One tick of charging: pays the next share of mana, or stops the charge if the selected spell changed. */
     public static void tick(ServerPlayer player, ItemStack wand) {
         Charge c = of(player);
@@ -233,10 +278,8 @@ public final class Charging {
         ServerLevel level = player.level();
         Vec3 tip = tip(player);
         if (!c.full()) {
-            PlayerMagic m = PlayerMagic.of(player);
             double share = c.after(c.done + 1) - c.injected;
-            if (m.mana + 1e-9 >= share) {
-                m.mana = Math.max(0, m.mana - share);
+            if (pay(player, wand, share)) {
                 c.injected += share;
                 c.done++;
                 if (c.full() && (c.repeats || c.spoken)) {

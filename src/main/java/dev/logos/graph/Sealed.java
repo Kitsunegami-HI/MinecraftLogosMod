@@ -6,6 +6,7 @@ import org.jspecify.annotations.Nullable;
 
 import dev.logos.lang.Element;
 import dev.logos.lang.Motion;
+import dev.logos.lang.Rune;
 import dev.logos.lang.Unlocks;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
@@ -48,6 +49,12 @@ public final class Sealed {
 
     public static boolean motion(Motion m) {
         return !known.test(Unlocks.motion(m));
+    }
+
+    /** Whether {@code word}, picked from another mod's list for {@code k}, is one its viewer has not learned. */
+    public static boolean word(Rune.Kw k, String word) {
+        String key = k.words() == null ? null : k.words().key(word);
+        return key != null && !known.test(key);
     }
 
     public static MutableComponent garble(Component text) {

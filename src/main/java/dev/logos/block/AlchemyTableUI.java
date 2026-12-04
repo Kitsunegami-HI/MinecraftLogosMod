@@ -17,6 +17,7 @@ import com.lowdragmc.lowdraglib2.gui.texture.TextTexture;
 import com.lowdragmc.lowdraglib2.gui.ui.ModularUI;
 import com.lowdragmc.lowdraglib2.gui.ui.UI;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
+import com.lowdragmc.lowdraglib2.gui.ui.elements.BindableValue;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Button;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.FluidSlot;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.ItemSlot;
@@ -38,6 +39,8 @@ import dev.vfyjxf.taffy.style.FlexDirection;
 import dev.vfyjxf.taffy.style.AlignContent;
 import dev.vfyjxf.taffy.style.TaffyPosition;
 import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Player;
@@ -81,16 +84,18 @@ public final class AlchemyTableUI {
     private static final Identifier MANUSCRIPT = Identifier.fromNamespaceAndPath(dev.logos.LogosMod.MODID, "lss/manuscript.lss");
     /** A card's title row, which its apparatus's brass nameplate sits under. */
     private static final int TITLE_H = 16;
+    /** Kinds of things, as the server tells the screen what lies in the Hermes cases beside the table. */
+    private static final com.mojang.serialization.Codec<List<ItemResource>> STOCK = ItemResource.CODEC.listOf();
 
     private AlchemyTableUI() {}
 
-    /** Where the {@code index}th card goes when none is chosen: the canvas holds two by two. */
+    /** Where the {@code index}th card goes when none is chosen: the first four two by two, the racks' four in two columns beside them. */
     public static int defaultX(int index) {
-        return index % 2 * (CARD_W + 10);
+        return (index % 2 + index / 4 * 2) * (CARD_W + 10);
     }
 
     public static int defaultY(int index) {
-        return index / 2 * (CARD_H + 4);
+        return index / 2 % 2 * (CARD_H + 4);
     }
 
     public static int clampX(int x) {
@@ -117,7 +122,17 @@ public final class AlchemyTableUI {
         // The board: the palette of apparatus above, the bench top (scrolling, with the product crate beside it),
         // and the hotbar below while the storage page is folded away.
         UIElement productsNode = productsNode();
-        Canvas canvas = new Canvas(table, holder.pos, productsNode);
+        // What the Hermes cases beside the table hold, for the designation lists: the client knows only the table, so the server tells it.
+        List<ItemResource> caseStock = new ArrayList<>();
+        var ops = player.level().registryAccess().createSerializationContext(NbtOps.INSTANCE);
+        BindableValue<Tag> stock = ManaDeviceUI.hidden(new BindableValue<>());
+        stock.layout(l -> l.positionType(TaffyPosition.ABSOLUTE));
+        stock.bind(DataBindingBuilder.tagS2C(() -> STOCK.encodeStart(ops, table.caseStock()).getOrThrow()).build());
+        stock.registerValueListener(tag -> {
+            caseStock.clear();
+            STOCK.parse(ops, tag).ifSuccess(caseStock::addAll);
+        });
+        Canvas canvas = new Canvas(table, holder.pos, productsNode, caseStock);
         ScrollerView view = new ScrollerView();
         view.setId("canvas_view");
         view.layout(l -> l.flex(1).heightPercent(100));
@@ -173,7 +188,7 @@ public final class AlchemyTableUI {
 
         UIElement root = new UIElement().layout(l -> l.flexDirection(FlexDirection.ROW).widthPercent(100).heightPercent(100).paddingAll(14).gapAll(8));
         root.style(s -> s.background(dev.logos.ui.AlchemyArt.bench()));
-        root.addChildren(processPage, storagePage, ribbons);
+        root.addChildren(processPage, storagePage, ribbons, stock);
         return ModularUI.of(UI.of(root, StylesheetManager.INSTANCE.getStylesheetSafe(StylesheetManager.GDP),
                 StylesheetManager.INSTANCE.getStylesheetSafe(MANUSCRIPT)), player);
     }
@@ -292,7 +307,7 @@ public final class AlchemyTableUI {
             name.setAllowHitTest(false);
             chip.addChild(name);
             chip.addEventListener(UIEvents.MOUSE_DOWN, e -> {
-                if (table.cards().size() < AlchemyTableBlockEntity.MAX_CARDS) {
+                if (table.cards().size() < table.cardCap()) {
                     chip.startDrag(new NewCard(p), new TextTexture(p.symbol + " " + p.displayName().getString()));
                 }
             });
@@ -303,7 +318,7 @@ public final class AlchemyTableUI {
         Label count = new Label();
         count.textStyle(t -> t.adaptiveWidth(true));
         count.addEventListener(UIEvents.TICK, e -> count.setText(Component.translatable("logos.alchemy_table.card_count",
-                table.cards().size(), AlchemyTableBlockEntity.MAX_CARDS)));
+                table.cards().size(), table.cardCap())));
         column.addChild(count);
         return column;
     }
@@ -331,7 +346,7 @@ public final class AlchemyTableUI {
         private boolean overview;
         private java.util.function.Consumer<Boolean> overviewChanged = on -> {};
 
-        Canvas(AlchemyTableBlockEntity table, BlockPos pos, UIElement productsNode) {
+        Canvas(AlchemyTableBlockEntity table, BlockPos pos, UIElement productsNode, List<ItemResource> caseStock) {
             this.table = table;
             this.pos = pos;
             this.productsNode = productsNode;
@@ -345,8 +360,8 @@ public final class AlchemyTableUI {
             hint.setAllowHitTest(false);
             addChild(hint);
 
-            for (int i = 0; i < AlchemyTableBlockEntity.MAX_CARDS; i++) {
-                panels.add(new CardPanel(table, pos, i, () -> overview, () -> setOverview(false)));
+            for (int i = 0; i < AlchemyTableBlockEntity.MOST_CARDS; i++) {
+                panels.add(new CardPanel(table, pos, i, caseStock, () -> overview, () -> setOverview(false)));
             }
             panels.forEach(this::addChild);
             // Hidden elements are not ticked, so the always-shown canvas keeps the panels up to date.
@@ -477,14 +492,17 @@ public final class AlchemyTableUI {
     // ---- a card on the canvas --------------------------------------------------------------------
 
     /**
-     * The {@code index}th card's place on the canvas. All four are built with the screen, so their
-     * slots are part of the menu from the start; each shows itself only while the table has that
-     * many cards, and follows the card now in that place.
+     * The {@code index}th card's place on the canvas. As many as any table holds are built with the
+     * screen (a rack set on the table while it is open makes room at once), so their slots are part of
+     * the menu from the start; each shows itself only while the table has that many cards, and
+     * follows the card now in that place.
      */
     private static final class CardPanel extends UIElement {
         private final AlchemyTableBlockEntity table;
         private final BlockPos pos;
         private final int index;
+        /** What the Hermes cases beside the table hold, which may be designated too. */
+        private final List<ItemResource> caseStock;
         private final Label title = new Label();
         /** Why the card is not working, when it is not. */
         private final Label status = new Label();
@@ -513,10 +531,11 @@ public final class AlchemyTableUI {
         private final java.util.Map<ItemResource, UIElement> miniPorts = new java.util.HashMap<>();
         private @Nullable Object summaryFor;
 
-        CardPanel(AlchemyTableBlockEntity table, BlockPos pos, int index, java.util.function.BooleanSupplier overview, Runnable leaveOverview) {
+        CardPanel(AlchemyTableBlockEntity table, BlockPos pos, int index, List<ItemResource> caseStock, java.util.function.BooleanSupplier overview, Runnable leaveOverview) {
             this.table = table;
             this.pos = pos;
             this.index = index;
+            this.caseStock = caseStock;
             this.overview = overview;
             addEventListener(UIEvents.DOUBLE_CLICK, e -> {
                 if (overview.getAsBoolean()) leaveOverview.run();
@@ -643,12 +662,13 @@ public final class AlchemyTableUI {
                 IGuiTexture ghost = ghosts[i];
                 inputs[i].slotStyle(s -> s.slotOverlay(ghost).showSlotOverlayOnlyEmpty(true));
             }
-            // Each distinct thing in storage, by its exact kind: every potion by name.
+            // Each distinct thing in storage and in the cases beside the table, by its exact kind: every potion by name.
             List<ItemResource> stored = new ArrayList<>();
             for (int i = 0; i < table.items().size(); i++) {
                 ItemResource r = table.items().getResource(i);
                 if (!r.isEmpty() && !stored.contains(r)) stored.add(r);
             }
+            for (ItemResource r : caseStock) if (!stored.contains(r)) stored.add(r);
             if (!stored.equals(designate.getCandidates())) designate.setCandidates(stored);
             refreshProducts(card);
             if (small) refreshSummary(card);
