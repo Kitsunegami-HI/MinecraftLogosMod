@@ -37,6 +37,7 @@ import dev.logos.alchemy.AlchemyRecipe;
 import dev.logos.alchemy.Process;
 import dev.logos.alchemy.ProcessCard;
 import dev.logos.net.AlchemyCardPayload;
+import dev.logos.runtime.BundleSafeSlot;
 import dev.vfyjxf.taffy.style.AlignItems;
 import dev.vfyjxf.taffy.style.FlexDirection;
 import dev.vfyjxf.taffy.style.AlignContent;
@@ -55,7 +56,6 @@ import net.minecraft.world.item.crafting.RecipeHolder;
 import net.neoforged.neoforge.transfer.IndexModifier;
 import net.neoforged.neoforge.transfer.ResourceHandler;
 import net.neoforged.neoforge.transfer.item.ItemResource;
-import net.neoforged.neoforge.transfer.item.ResourceHandlerSlot;
 import net.neoforged.neoforge.transfer.transaction.TransactionContext;
 
 /**
@@ -241,7 +241,7 @@ public final class AlchemyTableUI {
 
         // Fuel slot beside the mana gauge.
         ItemSlot fuel = new ItemSlot();
-        fuel.bind(new ResourceHandlerSlot(table.fuel(), table.fuel()::set, 0, 0, 0));
+        fuel.bind(new BundleSafeSlot(table.fuel(), table.fuel()::set, 0, 0, 0));
         Label manaText = new Label();
         manaText.bind(DataBindingBuilder.componentS2C(() -> Component.translatable("logos.alchemy_table.mana",
                 (int) table.mana(), AlchemyTableBlockEntity.MAX_MANA)).build());
@@ -288,7 +288,7 @@ public final class AlchemyTableUI {
         UIElement row = new UIElement().layout(l -> l.flexDirection(FlexDirection.ROW));
         for (int i = start; i < start + 9; i++) {
             ItemSlot slot = new ItemSlot();
-            slot.bind(raw ? new ResourceHandlerSlot(table.items(), table.items()::set, i, 0, 0) : new ResourceHandlerSlot(table.items(), table.items()::set, i, 0, 0) {
+            slot.bind(raw ? new BundleSafeSlot(table.items(), table.items()::set, i, 0, 0) : new BundleSafeSlot(table.items(), table.items()::set, i, 0, 0) {
                 @Override
                 public boolean mayPlace(ItemStack stack) {
                     return false;
@@ -648,7 +648,7 @@ public final class AlchemyTableUI {
                     int slot = r * 3 + c;
                     ItemSlot s = new ItemSlot();
                     s.setId("card" + index + (input ? "_in" : "_out") + slot);
-                    s.bind(new ResourceHandlerSlot(handler, handler, slot, 0, 0));
+                    s.bind(new BundleSafeSlot(handler, handler, slot, 0, 0));
                     if (input) inputs[slot] = s;
                     row.addChild(s);
                 }
