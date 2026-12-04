@@ -129,9 +129,11 @@ final class ApparatusRackGameTests {
                 && alone.getValue(AlchemyTableBlock.PART) == AlchemyTableBlock.Part.MAIN, "a rack on the floor is " + alone);
 
         // Opening the table sends its screen, which a mock player's connection refuses: that refusal is the table opening.
+        // 1.21.1's mock connection takes the packet: there the table's screen is simply open.
         boolean opened = false;
         try {
             click(p, h.absolutePos(SIDE), Direction.SOUTH);
+            opened = p.containerMenu != p.inventoryMenu;
         } catch (UnsupportedOperationException screen) {
             opened = screen.getMessage() != null && screen.getMessage().contains("may not be sent");
         }
