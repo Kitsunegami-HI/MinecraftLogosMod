@@ -1,0 +1,50 @@
+{
+  "target": "logos:aether",
+  "tier": 4,
+  "line": {
+    "steps": [
+      {
+        "process": "sublime",
+        "recipe": "logos:alchemy/solar_blossom",
+        "designations": [{"id": "logos:solar_amalgam"}],
+        "products": [{"id": "logos:solar_blossom"}, {"id": "logos:mercury_bottle"}],
+        "routes": [
+          {"product": {"id": "logos:solar_blossom"}, "target": 2},
+          {"product": {"id": "logos:mercury_bottle"}, "target": -1}
+        ],
+        "default_route": -1
+      },
+      {
+        "process": "calcine",
+        "recipe": "logos:alchemy/incandescent_white_stone",
+        "designations": [{"id": "logos:chalk"}, {"id": "logos:rebis"}],
+        "products": [{"id": "logos:incandescent_white_stone"}],
+        "routes": [{"product": {"id": "logos:incandescent_white_stone"}, "target": 2}],
+        "default_route": -1
+      },
+      {
+        "process": "dissolve",
+        "recipe": "logos:alchemy/firmament_liquid",
+        "designations": [
+          {"id": "logos:solar_blossom"},
+          {"id": "minecraft:glowstone_dust"},
+          {"id": "minecraft:quartz"},
+          {"id": "minecraft:nether_star"},
+          {"id": "logos:incandescent_white_stone"},
+          {"id": "minecraft:glass_bottle"}
+        ],
+        "products": [{"id": "logos:firmament_liquid"}],
+        "routes": [{"product": {"id": "logos:firmament_liquid"}, "target": 3}],
+        "default_route": -1
+      },
+      {
+        "process": "dissolve",
+        "recipe": "logos:alchemy/aether",
+        "designations": [{"id": "logos:firmament_liquid"}, {"id": "logos:starlight_moss"}],
+        "products": [{"id": "logos:aether"}],
+        "routes": [{"product": {"id": "logos:aether"}, "target": -1}],
+        "default_route": -1
+      }
+    ]
+  }
+}

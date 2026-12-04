@@ -16,6 +16,7 @@ import mezz.jei.api.recipe.RecipeIngredientRole;
 import mezz.jei.api.registration.IRecipeCatalystRegistration;
 import mezz.jei.api.registration.IRecipeCategoryRegistration;
 import mezz.jei.api.registration.IRecipeRegistration;
+import mezz.jei.api.registration.ISubtypeRegistration;
 import mezz.jei.api.runtime.IJeiRuntime;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
@@ -36,6 +37,24 @@ public final class LogosJeiPlugin implements IModPlugin {
     @Override
     public ResourceLocation getPluginUid() {
         return ResourceLocation.fromNamespaceAndPath(LogosMod.MODID, "jei");
+    }
+
+    /** Each emerald tablet is its own entry: they are one item told apart by which line they carry. */
+    @Override
+    public void registerItemSubtypes(ISubtypeRegistration registration) {
+        // JEI 19 has no registerFromDataComponentTypes: the same, by hand.
+        registration.registerSubtypeInterpreter(LogosMod.EMERALD_TABLET_ITEM.get(), new mezz.jei.api.ingredients.subtypes.ISubtypeInterpreter<ItemStack>() {
+            @Override
+            public @Nullable Object getSubtypeData(ItemStack stack, mezz.jei.api.ingredients.subtypes.UidContext context) {
+                return stack.get(LogosMod.EMERALD_TABLET.get());
+            }
+
+            @Override
+            public String getLegacyStringSubtypeInfo(ItemStack stack, mezz.jei.api.ingredients.subtypes.UidContext context) {
+                var tablet = stack.get(LogosMod.EMERALD_TABLET.get());
+                return tablet == null ? "" : tablet.getRegisteredName();
+            }
+        });
     }
 
     @Override

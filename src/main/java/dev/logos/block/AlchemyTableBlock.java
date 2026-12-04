@@ -199,7 +199,7 @@ public class AlchemyTableBlock extends HorizontalDirectionalBlock implements Ent
 
     /**
      * With a wand: hand the table some of one's own mana. With a blank alchemy manuscript, at a table
-     * with cards: write its production line down. With a line carrier (a written manuscript), at a table
+     * with cards: write its production line down. With a line carrier (a written manuscript, an emerald tablet), at a table
      * without cards: lay the line out. With a bucket or other fluid container: fill or drain the tank.
      * With a water bottle or an empty bottle: pour or draw one bottle (250 mB).
      * A Hermes case is set down against the table instead of opening it.

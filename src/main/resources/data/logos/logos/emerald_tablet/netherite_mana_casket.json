@@ -1,0 +1,40 @@
+{
+  "target": "logos:netherite_mana_casket",
+  "tier": 7,
+  "line": {
+    "steps": [
+      {
+        "process": "calcine",
+        "recipe": "logos:alchemy/caput_mortuum",
+        "designations": [{"id": "minecraft:blackstone"}],
+        "products": [{"id": "logos:caput_mortuum"}],
+        "routes": [{"product": {"id": "logos:caput_mortuum"}, "target": 1}],
+        "default_route": -1
+      },
+      {
+        "process": "settle",
+        "recipe": "logos:alchemy/empty_netherite_casket",
+        "designations": [{"id": "logos:living_netherite_ingot"}, {"id": "logos:adhesive"}, {"id": "logos:caput_mortuum"}],
+        "products": [{"id": "logos:empty_netherite_casket"}],
+        "routes": [{"product": {"id": "logos:empty_netherite_casket"}, "target": 3}],
+        "default_route": -1
+      },
+      {
+        "process": "sublime",
+        "recipe": "logos:alchemy/quintessence",
+        "designations": [{"id": "logos:aether"}],
+        "products": [{"id": "logos:quintessence"}],
+        "routes": [{"product": {"id": "logos:quintessence"}, "target": 3}],
+        "default_route": -1
+      },
+      {
+        "process": "distill",
+        "recipe": "logos:alchemy/netherite_mana_casket",
+        "designations": [{"id": "logos:empty_netherite_casket"}, {"id": "logos:red_lion"}, {"id": "logos:quintessence"}],
+        "products": [{"id": "logos:netherite_mana_casket"}],
+        "routes": [{"product": {"id": "logos:netherite_mana_casket"}, "target": -1}],
+        "default_route": -1
+      }
+    ]
+  }
+}

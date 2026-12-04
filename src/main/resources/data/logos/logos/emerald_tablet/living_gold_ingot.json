@@ -1,0 +1,24 @@
+{
+  "target": "logos:living_gold_ingot",
+  "tier": 4,
+  "line": {
+    "steps": [
+      {
+        "process": "ferment",
+        "recipe": "logos:alchemy/vital_mash",
+        "designations": [{"id": "logos:mandrake_root"}, {"id": "logos:raven_head"}, {"id": "logos:raw_mash"}],
+        "products": [{"id": "logos:vital_mash"}],
+        "routes": [{"product": {"id": "logos:vital_mash"}, "target": 1}],
+        "default_route": -1
+      },
+      {
+        "process": "ferment",
+        "recipe": "logos:alchemy/living_gold_ingot",
+        "designations": [{"id": "logos:gold_pod"}, {"id": "logos:vital_mash"}],
+        "products": [{"id": "logos:living_gold_ingot"}],
+        "routes": [{"product": {"id": "logos:living_gold_ingot"}, "target": -1}],
+        "default_route": -1
+      }
+    ]
+  }
+}

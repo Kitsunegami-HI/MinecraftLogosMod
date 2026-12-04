@@ -60,6 +60,7 @@ public final class LogosGameTests {
             "alchemy_manuscript_lay_puts_right_a_forged_line", "alchemy_manuscript_lays_unplaced_cards_by_default", "alchemy_manuscript_lays_as_many_as_the_racks_hold", "production_line_codec_round_trip", "alchemy_crafts_manuscript",
             "card_lock_makes_only_its_recipe", "card_lock_waits_instead_of_falling_back", "card_lock_survives_save_and_manuscript",
             "card_lock_refuses_another_process", "card_lock_to_a_missing_recipe_waits",
+            "emerald_tablets_start_from_lower_tiers", "emerald_tablets_are_traded_and_looted",
             "edit_inscribe_checks_before_compiling", "edit_oversized_graph_refused", "edit_route_takes_only_made_products", "edit_packets_throttled", "edit_deep_spell_runs",
             "spell_modifier_element_power", "spell_modifier_resistance", "spell_modifier_fire_is_vanilla_fire", "spell_modifier_arcane_damage", "spell_modifier_creature_life_damage",
             "staff_fill_no_item_sync", "staff_fill_switching_staffs", "staff_fill_spends_only_its_own", "staff_fill_thrown", "staff_fill_moved_as_copy", "staff_fill_death", "staff_fill_logout", "staff_fill_saved_midway",
@@ -86,6 +87,8 @@ public final class LogosGameTests {
     private static final List<String> COMPAT_TESTS = new java.util.ArrayList<>();
     /** One per example of the first course groups ({@link ExampleHitGameTests}), run as a batch of their own. */
     private static final List<String> EXAMPLE_TESTS = new java.util.ArrayList<>();
+    /** One per emerald tablet the mod ships ({@link EmeraldTabletGameTests}), run as a batch of their own. */
+    private static final List<String> TABLET_TESTS = new java.util.ArrayList<>();
 
     private LogosGameTests() {}
 
@@ -493,6 +496,8 @@ public final class LogosGameTests {
         FUNCTIONS.register("card_lock_survives_save_and_manuscript", () -> CardRecipeLockGameTests::survivesSaveAndManuscript);
         FUNCTIONS.register("card_lock_refuses_another_process", () -> CardRecipeLockGameTests::refusesAnotherProcess);
         FUNCTIONS.register("card_lock_to_a_missing_recipe_waits", () -> CardRecipeLockGameTests::lockedToAMissingRecipeWaits);
+        FUNCTIONS.register("emerald_tablets_start_from_lower_tiers", () -> EmeraldTabletGameTests::startFromLowerTiers);
+        FUNCTIONS.register("emerald_tablets_are_traded_and_looted", () -> EmeraldTabletGameTests::tradedAndLooted);
         FUNCTIONS.register("caput_mortuum_rots_into_raven_head", () -> AlchemyGameTests::caputMortuumRotsIntoRavenHead);
         FUNCTIONS.register("soul_humus_drops_itself", () -> AlchemyGameTests::soulHumusDropsItself);
         FUNCTIONS.register("cultivation_jar_grows_crops", () -> AlchemyGameTests::cultivationJarGrowsCrops);
@@ -624,6 +629,7 @@ public final class LogosGameTests {
             MockClientChannels.knowChannelsOf("touhou_little_maid");
         }
         EXAMPLE_TESTS.addAll(ExampleHitGameTests.register(FUNCTIONS));
+        TABLET_TESTS.addAll(EmeraldTabletGameTests.register(FUNCTIONS));
         modBus.addListener(LogosGameTests::onRegisterTests);
     }
 
@@ -656,6 +662,8 @@ public final class LogosGameTests {
         }
         // The examples' spells reach further than most tests': side by side with each other only.
         for (String name : EXAMPLE_TESTS) tests.add(test("examples", name));
+        // A tablet's line crafts card after card, so these may take longer than the others.
+        for (String name : TABLET_TESTS) tests.add(test("emerald_tablets", name, EmeraldTabletGameTests.TICKS));
         // Clearing the runtime would end the other tests' spells.
         tests.add(test("alone", "lifecycle_clear_ends_wraps"));
         return tests;
@@ -668,8 +676,12 @@ public final class LogosGameTests {
      * structure, whose roof covers nothing), and rain, sunlight and lightning need the sky.
      */
     private static TestFunction test(String batch, String name) {
+        return test(batch, name, 400);
+    }
+
+    private static TestFunction test(String batch, String name, int ticks) {
         return new TestFunction(LogosMod.MODID + "_" + batch, LogosMod.MODID + "." + name, LogosMod.MODID + ":empty",
-                Rotation.NONE, 400, 0, true, false, 1, 1, true, FUNCTIONS.get(name));
+                Rotation.NONE, ticks, 0, true, false, 1, 1, true, FUNCTIONS.get(name));
     }
 
     // ---- fixtures ----------------------------------------------------------------------------

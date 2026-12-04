@@ -86,6 +86,9 @@ public class LogosMod {
     /** The production line written in an alchemy manuscript. */
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<dev.logos.alchemy.ProductionLine>> PRODUCTION_LINE = COMPONENTS.registerComponentType("production_line",
             b -> b.persistent(dev.logos.alchemy.ProductionLine.CODEC).networkSynchronized(dev.logos.alchemy.ProductionLine.STREAM_CODEC));
+    /** Which emerald tablet an emerald tablet item is: an entry of the data pack registry {@link dev.logos.alchemy.EmeraldTablet#REGISTRY}. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<net.minecraft.core.Holder<dev.logos.alchemy.EmeraldTablet>>> EMERALD_TABLET = COMPONENTS.registerComponentType("emerald_tablet",
+            b -> b.persistent(dev.logos.alchemy.EmeraldTablet.HOLDER_CODEC).networkSynchronized(dev.logos.alchemy.EmeraldTablet.HOLDER_STREAM_CODEC));
 
     public static final dev.logos.port.BlockRegister BLOCKS = new dev.logos.port.BlockRegister(MODID);
     public static final DeferredRegister<net.minecraft.world.level.block.entity.BlockEntityType<?>> BLOCK_ENTITIES =
@@ -595,6 +598,9 @@ public class LogosMod {
     /** 炼金术手稿: writes down an alchemy table's production line and lays it out on another table. */
     public static final DeferredItem<dev.logos.alchemy.AlchemyManuscriptItem> ALCHEMY_MANUSCRIPT = ITEMS.registerItem("alchemy_manuscript",
             dev.logos.alchemy.AlchemyManuscriptItem::new, p -> p.stacksTo(16));
+    /** 翠玉残笺: a production line written out beforehand ({@link #EMERALD_TABLET} says which), laid out on a table without cards. */
+    public static final DeferredItem<dev.logos.alchemy.EmeraldTabletItem> EMERALD_TABLET_ITEM = ITEMS.registerItem("emerald_tablet",
+            dev.logos.alchemy.EmeraldTabletItem::new, p -> p.stacksTo(1).rarity(Rarity.UNCOMMON));
 
     // Mana in the air (dev.logos.runtime.ManaField): spreaders pour it out, collectors take it in and pass it on.
     /** 魔力散布器: burns mana fuel into the air of its chunk. */
@@ -797,7 +803,7 @@ public class LogosMod {
             .icon(() -> new ItemStack(PHILOSOPHERS_MERCURY.get()))
             .withTabsBefore(EXAMPLES_TAB.getKey())
             .displayItems((params, out) -> {
-                for (var section : dev.logos.alchemy.GreatWork.SECTIONS) section.items().forEach(out::accept);
+                out.acceptAll(dev.logos.alchemy.GreatWork.stacks(params.holders()));
             }).build());
     /** 刷怪蛋: the colossus, the mana leech and the five lifeform levels. */
     public static final DeferredHolder<net.minecraft.world.item.CreativeModeTab, net.minecraft.world.item.CreativeModeTab> SPAWN_EGGS_TAB = TABS.register("logos_spawn_eggs",
@@ -930,6 +936,9 @@ public class LogosMod {
             e.put(ALCHEMICAL_COLOSSUS.get(), dev.logos.runtime.AlchemicalColossus.createAttributes().build());
             e.put(MANA_LEECH.get(), dev.logos.runtime.ManaLeech.createAttributes().build());
         });
+        // Emerald tablets are data, synced to clients so their names and tooltips read there too.
+        modBus.addListener((net.neoforged.neoforge.registries.DataPackRegistryEvent.NewRegistry e) -> e.dataPackRegistry(
+                dev.logos.alchemy.EmeraldTablet.REGISTRY, dev.logos.alchemy.EmeraldTablet.CODEC, dev.logos.alchemy.EmeraldTablet.CODEC));
         modBus.addListener((net.neoforged.neoforge.registries.datamaps.RegisterDataMapTypesEvent e) -> {
             e.register(MANA_FUEL);
             e.register(CULTIVATION_MEDIUM);

@@ -41,7 +41,7 @@ final class WarlockGameTests {
     }
 
     /** What a new warlock of {@code level} offers: the items it sells, and the items it buys. */
-    private static List<MerchantOffer> offers(GameTestHelper h, int level) {
+    static List<MerchantOffer> offers(GameTestHelper h, int level) {
         Villager v = new Villager(EntityType.VILLAGER, h.getLevel());
         var profession = h.getLevel().registryAccess().lookupOrThrow(Registries.VILLAGER_PROFESSION).getOrThrow(LogosMod.WARLOCK.getKey());
         v.setVillagerData(v.getVillagerData().setProfession(profession.value()).setLevel(level));
