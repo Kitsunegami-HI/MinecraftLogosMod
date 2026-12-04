@@ -116,6 +116,7 @@ gh pr create --fill                # 或在网页上开 PR
   - 一次性施法动作：`CastPose.play(施法者, 姿势 id)` 播放一次，不用释放；时长由客户端的姿势自己给（`Pose.duration()`，0 表示持续姿势），画法方法带 `age`（已播放的刻数）。每次施放（`:trigger cast`）按启式后的第一条语句选动作（`CastPose.gesture`）：魔弹、射线、领域、炼成体、游脉、缠绕各有一个，其他开头用普通施法，光柱开头不播（改为持姿）。动作在 `client/CastGestures`，侧面/正面截图场景 `logos_cast_gestures`，第一人称 `logos_cast_gestures_view`。
   - 法术拦截：魔弹、光柱、游脉、巨像的掌心炮每走一步都问 `Constructs.stopSpell`，由离得最近、愿意拦的那个付费拦下。除了炼成体，附属包可以用 `Constructs.addWards` 登记自己的 `SpellWard`（比如能挡法术的武器）。格挡事件里要分辨这一下是什么元素时用 `Effects.dealing()`：除物理、火、虚空以外的元素伤害都是原版 `indirect_magic`，光看伤害类型分不出来。
   - 复制（`runtime/Copies`）：附属包和数据包可以把不该被 `copy` 复制的弹射物类型（用弹射物实现的领域、黑洞这类）加进实体标签 `logos:uncopyable`。
+  - 借用魔力：法杖蓄力（含连咏坠的反复蓄力和言出法随）和长杖充能每刻先从魔力池付，不够的部分按登记顺序向附属包的 `ManaReserve` 借（在附属包构造器里用 `Charging.addReserve` 登记一次），能不能开始蓄力也把它们能借的算上。借来的就是逻各斯魔力，蓄力中断时和其余注入的一起放成游离魔力。被动术式和命令施法不借。
   - 谁会被法术碰到（`runtime/Targeting`）：规则要能从术式文本里看出来，代码不替玩家猜意图、不替玩家兜底。
     - 形态不分敌我，也不看事件里写了什么。领域里站着的生物都算进入，施法者自己也算（`touches`）；魔弹、射线、光柱、游脉碰到的生物都算，宠物、使魔、队友也一样，只有施法者自己和与施法者同乘的不算（`strikes`）。
     - 效果对它拿到的目标生效。唯一的保护是启式的 `:players`：没开时不影响其他玩家（`mayAffect`）。
@@ -182,6 +183,8 @@ gh pr create --fill                # 或在网页上开 PR
 - **新符文**：在所属家族的文件（`FormRunes`、`BindingRunes`、`EffectRunes`、`BlockEffectRunes`、`LogicRunes`、`ValueRunes`）里 `def(...)`（写清 `doc`，含魔力价格）→ `RuneNodes` 加节点类并在 `BY_RUNE` 登记 → 语言文件加 `logos.rune.<名字>` → 会花魔力的符文在 `SpellProfile.Reader.cost` 补上价格和意图（否则总览按 0 估算）→ 单元测试 + 世界内测试。新符文默认要领悟才能写（见下文「符文解锁」）。
 - **附属包的寄托形体**（箭矢、弹丸这类由附属包的东西承载的形体）：在附属包的构造器里 `Runes.hosted(名字, 说明, 事件…)` 登记（没有参数，只有事件）→ 附属包写一个继承 `RuneNode` 的节点类（`@NodeAttribute`，构造器里 `super(名字)`），放进 `RuneNodes.BY_RUNE` → 语言文件加 `logos.rune.<名字>`（事件名沿用 `logos.event.*`）→ 东西打中时用 `runtime/HostedSpells`：`form` 看术式是不是写成「启式 → 寄托形体 → 事件」，`carry` 让一件东西带上它（魔力在做这件东西时就注入了，施法者是射出它的人），`fire` 在命中点触发事件，`end` 收尾，剩下的魔力像施法结束一样放出。寄托形体不用领悟，谁都能写，书也不教；挂在法杖上直接施放只会结束术式。总览把每个事件按触发一次估算。
 - **附属包的符文**（指向、变、律式、数·量这四个家族里的词，比如兼容 mod 加的「诵出另一个模组的法术」）：在附属包的构造器里 `Runes.external(名字, 家族, 返回类型)` 登记，在返回的 `Rune` 上照符文文件的写法声明插槽、关键字、`doc`、`stab`、`exec`。需要时再加三个钩子：`check`（编译时拒绝类型检查拦不住的写法，抛 `LogosError`）、`profile`（总览的价格、意图、距离，返回 `Rune.Estimate`，不写就按 0 估算）、`element`（推断蓄力和形体外观时这一调用算哪种元素）。和本体的符文一样要领悟才能写，调用 `unlearned()` 则谁都能写、书不教。节点类由附属包自己写（继承 `RuneNode`，带 `@NodeAttribute(graphTypes = SpellGraph.class)`），用 `RuneNodes.register(名字, 构造器)` 登记；语言文件里的 `logos.rune.<名字>` 和参数名也由附属包提供。没有登记节点的符文画不成节点图，编辑器会报出这个符文的名字。
+  - 取值来自附属包自己的一张词表时（比如另一个模组的全部法术），用 `pick(关键字, 词表, 默认词)` 声明：词表实现 `Rune.WordList`，每次编译、画节点时现读 `words()`，所以能跟着注册表和配置变；默认词写 null 就必须写出来。词表里没有的词编译时报错，并点出这个词；编辑器里是下拉框，`nameKey` 给出每个词的显示名。
+  - 词也可以要领悟：`WordList.key(词)` 给出领悟键，还可以用 `Rune.unlocks(调用 → 键)` 再加别的键（比如「这个法术的这个等级」）。这些键要用附属包自己的前缀，并在构造器里 `Unlocks.lock("前缀:")` 上锁（两端都要调用）。它们不在 `Unlocks.all()` 里，所以书、随机来源和命令的 `all` 都不会教，由附属包自己用 `RuneKnowledge.learn` 教；没领悟的词在下拉框里是混淆文字。书灵目前只认 `Unlocks.all()` 里的键，所以还不会写这些词。
 - **新的字面量类型**（如 ⚗ 药水效果）：`Type` → `Compiler`（解析与注册表检查，检查函数在 `LogosMod` 构造器里接上真实注册表）→ `Node` 打印 → `graph/` 下 `RuneNode`、`GraphCompiler`、`GraphBuilder`、`LTypes` 四处。
 - **新物品 / 方块**：在 `LogosMod` 注册，`assets/logos/{items,models,textures}` 放资源，语言文件加名字，需要时加 `data/logos/{recipe,loot_table}`。
 - **新法杖**：同新物品，另外按下文「法杖数值」定好档位、槽数、注入流量和汇集加速；模型要带 `wand_tip` 特效挂点（见 6.3）。
