@@ -1,8 +1,5 @@
 package dev.logos.client;
 
-import java.lang.reflect.InvocationTargetException;
-import java.lang.reflect.Proxy;
-
 import com.mojang.blaze3d.pipeline.BlendFunction;
 import com.mojang.blaze3d.pipeline.ColorTargetState;
 import com.mojang.blaze3d.pipeline.DepthStencilState;
@@ -199,10 +196,10 @@ final class FireSlashVeinVisual implements VeinVisual {
         pose.translate(-camera.pos.x, -camera.pos.y, -camera.pos.z);
         // Each layer its own batch, so the dark translucent ones always lie under the glow (see VfxParts.layered).
         if (trail) out.order(1).submitCustomGeometry(pose, SEAR, (p, buf) -> scorch(p, buf, vein, now));
-        if (near) smoke.submit(pose, layer(out, 2), SMOKE, view, now);
-        bodies.submit(pose, layer(out, 3), FLAMES_BODY, view, now);
+        if (near) smoke.submit(pose, out.order(2), SMOKE, view, now);
+        bodies.submit(pose, out.order(3), FLAMES_BODY, view, now);
         if (broken < 1) out.order(4).submitCustomGeometry(pose, FireBeamCore.FLAME_BODY, (p, buf) -> blade(p, buf, vein, head, view, now, grow, broken, 0));
-        SubmitNodeCollector glows = layer(out, 5);
+        OrderedSubmitNodeCollector glows = out.order(5);
         if (trail) glows.submitCustomGeometry(pose, SEAMS, (p, buf) -> scorch(p, buf, vein, now));
         glows.submitCustomGeometry(pose, HALO, (p, buf) -> {
             if (trail) firelight(p, buf, now);
@@ -222,24 +219,6 @@ final class FireSlashVeinVisual implements VeinVisual {
         }
         if (burstAt != Long.MIN_VALUE && now - burstAt < BURST) glows.submitCustomGeometry(pose, FLASH, (p, buf) -> flash(p, buf, vein, view, now));
         pose.popPose();
-    }
-
-    /**
-     * Batch {@code order} of {@code out} (see {@link VfxParts#layered}), as the collector {@link VeinMotes#submit}
-     * takes: it only submits custom geometry, which goes to that batch.
-     */
-    private static SubmitNodeCollector layer(SubmitNodeCollector out, int order) {
-        OrderedSubmitNodeCollector batch = out.order(order);
-        if (batch instanceof SubmitNodeCollector same) return same;
-        return (SubmitNodeCollector) Proxy.newProxyInstance(SubmitNodeCollector.class.getClassLoader(),
-                new Class<?>[] {SubmitNodeCollector.class}, (proxy, method, args) -> {
-                    if (method.getName().equals("order") && args != null && args.length == 1) return batch;
-                    try {
-                        return method.invoke(batch, args);
-                    } catch (InvocationTargetException e) {
-                        throw e.getCause();
-                    }
-                });
     }
 
     /** How tall the blade stands. */
