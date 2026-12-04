@@ -2,6 +2,7 @@ package dev.logos.client;
 
 import static dev.logos.client.ArcaneRuneVeinVisual.DEEP;
 import static dev.logos.client.ArcaneRuneVeinVisual.FAR;
+import static dev.logos.client.ArcaneRuneVeinVisual.FASTEST;
 import static dev.logos.client.ArcaneRuneVeinVisual.HOT;
 import static dev.logos.client.ArcaneRuneVeinVisual.INK;
 import static dev.logos.client.ArcaneRuneVeinVisual.LILAC;
@@ -37,7 +38,8 @@ final class ArcaneLingeringVeinVisual extends CrystalVeinVisual {
     private static final int RIM = 0xFF5CE2, TINT = 0xE674F2;
     /** Ticks the band and the written runes take to go at the end, as the crystals sink. */
     private static final float GO = 12;
-    private static final double WRITTEN_PER_BLOCK = 1.1;
+    /** Runes written into the band per block crawled; the longest way a head crawls, a full sweep round the widest arc. */
+    private static final double WRITTEN_PER_BLOCK = 1.1, LONGEST = 2 * Math.PI * 32;
     /** How far apart (blocks) the band's marks are kept, so a slow vein kept for many seconds lays a few a block. */
     private static final double MARK_SPACING = .3;
     private static final RenderType GLOW = VfxParts.add("arcane/glow"), GLOW_INK = VfxParts.blend("arcane/glow"),
@@ -47,8 +49,13 @@ final class ArcaneLingeringVeinVisual extends CrystalVeinVisual {
     private final VeinMotes dust = new VeinMotes(40), glints = new VeinMotes(14);
     /** Chips of crystal (the frost projectile's shards, in the crystals' own colours) drifting up off them. */
     private final VeinMotes chips = new VeinMotes(24).frames(2, 1);
-    /** Runes written into the band and floating away, each twice: its deep copy under the glow, and the glow. */
+    /** Runes floating away, each twice: its deep copy under the glow, and the glow. */
     private final VeinMotes runes = new VeinMotes(64).frames(3, 3), runeInk = new VeinMotes(64).frames(3, 3);
+    /**
+     * The runes written into the band, likewise, in lists of their own that nothing else takes room in. Made at the
+     * first tick, with room for all the vein can write over its linger (each lasts as long).
+     */
+    private VeinMotes inscribed, inscribedInk;
     private final VeinWake.Spacer written = new VeinWake.Spacer(WRITTEN_PER_BLOCK);
     /** Made at the first tick, when the vein's linger is known. */
     private VeinWake wake;
@@ -65,9 +72,13 @@ final class ArcaneLingeringVeinVisual extends CrystalVeinVisual {
         if (wake == null) {
             linger = Math.max(1, vein.linger());
             wake = new VeinWake(linger + 1, MARK_SPACING);
+            // At the fastest along the longest way, and a few over for a drop down a ledge.
+            int most = (int) Math.ceil(WRITTEN_PER_BLOCK * Math.min(LONGEST, FASTEST * (linger + 1))) + 8;
+            inscribed = new VeinMotes(most).frames(3, 3);
+            inscribedInk = new VeinMotes(most).frames(3, 3);
         }
         wake.follow(vein, now);
-        written.each(vein, (at, dir, n, side) -> ArcaneRuneVeinVisual.write(runes, runeInk, vein, r, now, at, dir, n, side, count++, linger,
+        written.each(vein, (at, dir, n, side) -> ArcaneRuneVeinVisual.write(inscribed, inscribedInk, vein, r, now, at, dir, n, side, count++, linger,
                 HOT, VfxParts.lerpColor(PINK, VIOLET, .3f)));
         Vec3 n = vein.normal(), side = ArcaneRuneVeinVisual.side(vein.dir(), n);
         for (int k = 0; k < 2; k++) {
@@ -110,6 +121,10 @@ final class ArcaneLingeringVeinVisual extends CrystalVeinVisual {
         glints.prune(now);
         runes.prune(now);
         runeInk.prune(now);
+        if (inscribed != null) {
+            inscribed.prune(now);
+            inscribedInk.prune(now);
+        }
         VeinCrystals.Crystal c = any(r);
         if (c != null && c.dissolved(now) < .2f && r.nextFloat() < .7f) {
             Vec3 at = c.base().add(c.axis().scale(c.length() * (.15 + .5 * r.nextDouble())))
@@ -129,7 +144,7 @@ final class ArcaneLingeringVeinVisual extends CrystalVeinVisual {
             glints.add(at, now, 8 + r.nextInt(6)).size(.1f + .08f * r.nextFloat(), .03f).roll(r.nextFloat(), 0).color(HOT, LILAC).fade(.3f, .45f);
         }
         c = any(r);
-        // A rune floating away; skipped while the lists are full, so it never takes the place of one written into the band.
+        // A rune floating away; skipped while the lists are full.
         if (c != null && c.big() && c.dissolved(now) <= 0 && r.nextInt(14) == 0 && !runes.full() && !runeInk.full()) {
             Vec3 n = vein.normal();
             Vec3 at = c.base().add(c.axis().scale(c.length() * .2)).add(c.x().scale(c.radius() * 2.5));
@@ -181,8 +196,10 @@ final class ArcaneLingeringVeinVisual extends CrystalVeinVisual {
         if (!crystals.isEmpty()) ground.submitCustomGeometry(pose, GLOW, (p, buf) -> {
             for (VeinCrystals.Crystal c : crystals.crystals()) if (c.big()) foot(p, buf, c, n, a, b, now, 5, .55f, PINK);
         });
+        if (inscribed != null) inscribedInk.submit(pose, ink, RUNES_INK, view, now);
         runeInk.submit(pose, ink, RUNES_INK, view, now);
         if (near) chips.submit(pose, ink, CHIPS, view, now);
+        if (inscribed != null) inscribed.submit(pose, glow, RUNES, view, now);
         runes.submit(pose, glow, RUNES, view, now);
         if (near) {
             dust.submit(pose, glow, DOT, view, now);

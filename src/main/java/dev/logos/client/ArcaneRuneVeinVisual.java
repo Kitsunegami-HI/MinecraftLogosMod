@@ -63,23 +63,62 @@ final class ArcaneRuneVeinVisual implements VeinVisual {
 
     /** Ticks the inscription stays behind the head. */
     private static final int KEEP = 40;
-    /** Ticks the seal and crescent take to open as the head sets off, and to break up once it has stopped; ticks the flash plays. */
-    private static final float OPEN = 4, BREAK = 7, BURST = 9;
+    /**
+     * Ticks the seal and crescent take to open as the head sets off, and to break up once it has stopped; ticks the
+     * flash plays; ticks a written rune made to go before its time takes to fade out.
+     */
+    private static final float OPEN = 4, BREAK = 7, BURST = 9, EARLY = 4;
+    /** The fastest a vein crawls, blocks a tick (FormRunes clamps {@code :speed} to 2); the lingering look's too. */
+    static final double FASTEST = 2;
     /** Runes written into the band (one to each cartouche), and runes lifting off it, per block crawled. */
     private static final double WRITTEN_PER_BLOCK = 1.8, LOOSE_PER_BLOCK = 1.6;
-    /** The most runes written into the band at once; runes circling the head. */
-    private static final int MAX_WRITTEN = 48, ORBIT = 6;
+    /** The fewest ticks a rune lifting off lasts, and how many more it may; runes flung out where the head stopped. */
+    private static final int LOOSE_LIFE = 26, LOOSE_SPREAD = 12, FLUNG = 10;
+    /**
+     * The most runes written into the band at once: all the fastest vein writes while the band shows (and a few over,
+     * for a drop down a ledge), so each goes only once it has faded; runes circling the head.
+     */
+    private static final int MAX_WRITTEN = (int) Math.ceil(WRITTEN_PER_BLOCK * FASTEST * KEEP) + 8, ORBIT = 6;
+    /** The most runes lifting off kept at once: all the fastest vein looses over their longest life, and the ring flung out. */
+    private static final int MAX_LOOSE = (int) Math.ceil(LOOSE_PER_BLOCK * FASTEST * (LOOSE_LIFE + LOOSE_SPREAD)) + FLUNG;
     /** Past this far from the camera the small motes are not drawn (the lingering look's too). */
     static final double FAR = 40;
 
-    /** A rune written into the band at {@code at}, lying in the surface ({@code side} across, {@code dir} up the glyph). */
-    private record Written(Vec3 at, Vec3 side, Vec3 dir, int frame, float size, float roll, long born) {}
+    /**
+     * A rune written into the band at {@code at}, lying in the surface ({@code side} across, {@code dir} up the glyph);
+     * {@code going} the tick it was made to go before its time, to make room ({@link Long#MAX_VALUE} while it keeps it).
+     */
+    private static final class Written {
+        final Vec3 at, side, dir;
+        final int frame;
+        final float size, roll;
+        final long born;
+        long going = Long.MAX_VALUE;
+
+        Written(Vec3 at, Vec3 side, Vec3 dir, int frame, float size, float roll, long born) {
+            this.at = at;
+            this.side = side;
+            this.dir = dir;
+            this.frame = frame;
+            this.size = size;
+            this.roll = roll;
+            this.born = born;
+        }
+
+        boolean early() { return going != Long.MAX_VALUE; }
+
+        /** How much of it is left at {@code now}: all of it, unless it was made to go early and is fading out. */
+        float left(double now) { return early() ? 1 - VfxParts.smooth(0, EARLY, (float) (now - going)) : 1; }
+
+        /** Whether it is gone by {@code now}: faded with the band, or made to go early and faded out. */
+        boolean gone(long now) { return now - born >= KEEP || early() && now - going >= EARLY; }
+    }
 
     private final VeinWake wake = new VeinWake(KEEP);
     private final VeinWake.Spacer written = new VeinWake.Spacer(WRITTEN_PER_BLOCK), loosed = new VeinWake.Spacer(LOOSE_PER_BLOCK);
     private final ArrayDeque<Written> inscription = new ArrayDeque<>();
     /** Runes lifting off and flung out, each twice: its deep copy under the glow, and the glow. */
-    private final VeinMotes runes = new VeinMotes(48).frames(3, 3), runeInk = new VeinMotes(48).frames(3, 3);
+    private final VeinMotes runes = new VeinMotes(MAX_LOOSE).frames(3, 3), runeInk = new VeinMotes(MAX_LOOSE).frames(3, 3);
     private final VeinMotes dust = new VeinMotes(110), glints = new VeinMotes(36);
     private long born = Long.MIN_VALUE, burstAt = Long.MIN_VALUE;
     private float seed, light = 1;
@@ -95,6 +134,8 @@ final class ArcaneRuneVeinVisual implements VeinVisual {
             born = now;
             seed = r.nextFloat() * 40;
         }
+        // Before writing, so the band only makes room early when what it still shows fills it.
+        inscription.removeIf(g -> g.gone(now));
         if (!vein.ended()) {
             wake.follow(vein, now);
             light = level.getMaxLocalRawBrightness(BlockPos.containing(vein.pos().add(vein.normal().scale(.5)))) / 15f;
@@ -108,7 +149,6 @@ final class ArcaneRuneVeinVisual implements VeinVisual {
             burst(level, vein, r, now);
         }
         wake.prune(now);
-        while (!inscription.isEmpty() && now - inscription.peekFirst().born() >= KEEP) inscription.removeFirst();
         runes.prune(now);
         runeInk.prune(now);
         dust.prune(now);
@@ -118,11 +158,21 @@ final class ArcaneRuneVeinVisual implements VeinVisual {
     }
 
     /**
-     * A rune written into the middle of the band, reading along the way; never the same glyph twice running. When the
-     * inscription is full the oldest rune (already fading) makes room, so the fresh band behind the seal is never blank.
+     * A rune written into the middle of the band, reading along the way; never the same glyph twice running. The band
+     * holds all the fastest vein writes; should it still be full (a drop down a ledge writes more), the oldest rune still
+     * showing fades out over a few ticks to make room, so the fresh band behind the seal is never blank.
      */
     private void inscribe(LiveVein vein, RandomSource r, long now, Vec3 at, Vec3 dir, Vec3 n, Vec3 side) {
-        if (inscription.size() >= MAX_WRITTEN) inscription.removeFirst();
+        // Those made to go early are the oldest, at the front.
+        int going = 0;
+        for (Written g : inscription) {
+            if (!g.early()) {
+                if (inscription.size() - going >= MAX_WRITTEN) g.going = now;
+                break;
+            }
+            going++;
+        }
+        if (inscription.size() >= 2 * MAX_WRITTEN) inscription.removeFirst();
         lastFrame = (lastFrame + 1 + r.nextInt(8)) % 9;
         float size = .22f * Math.max(.75f, vein.width());
         inscription.addLast(new Written(at.add(n.scale(.03)), side, dir, lastFrame, size, (r.nextFloat() - .5f) * .3f, now));
@@ -149,7 +199,7 @@ final class ArcaneRuneVeinVisual implements VeinVisual {
         float w = Math.max(.6f, vein.width());
         Vec3 p = at.add(side.scale(r.nextGaussian() * .22 * w)).add(n.scale(.12));
         Vec3 v = n.scale(.035 + .02 * r.nextDouble()).add(side.scale((r.nextDouble() - .5) * .03)).subtract(dir.scale(.01));
-        int frame = r.nextInt(9), life = 26 + r.nextInt(12);
+        int frame = r.nextInt(9), life = LOOSE_LIFE + r.nextInt(LOOSE_SPREAD);
         float size = .11f * w + .04f * r.nextFloat(), roll = (r.nextFloat() - .5f) * .6f, spin = (r.nextFloat() - .5f) * .04f;
         runeInk.add(p, now, life).vel(v).drag(.93f).frame(frame).size(size * 1.12f).roll(roll, spin).color(SHADOW).alpha(.8f).fade(.08f, .45f);
         runes.add(p, now, life).vel(v).drag(.93f).frame(frame).size(size).roll(roll, spin).color(HOT, MAGENTA).fade(.08f, .45f);
@@ -202,9 +252,8 @@ final class ArcaneRuneVeinVisual implements VeinVisual {
         Vec3 n = vein.normal(), dir = vein.dir(), c = vein.pos().add(n.scale(.04));
         Vec3 side = side(dir, n);
         float w = Math.max(.6f, vein.width());
-        int ring = 10;
-        for (int i = 0; i < ring; i++) {
-            double th = Math.PI * 2 * (i + .3 * r.nextDouble()) / ring;
+        for (int i = 0; i < FLUNG; i++) {
+            double th = Math.PI * 2 * (i + .3 * r.nextDouble()) / FLUNG;
             Vec3 out = side.scale(Math.cos(th)).add(dir.scale(Math.sin(th))), across = side.scale(Math.sin(th)).subtract(dir.scale(Math.cos(th)));
             Vec3 p = c.add(out.scale(.4 * w));
             int frame = r.nextInt(9), life = 22 + r.nextInt(6);
@@ -336,17 +385,19 @@ final class ArcaneRuneVeinVisual implements VeinVisual {
     /**
      * The runes written into the inscription, lying in it: their deep outline ({@code ink}; four copies spread apart),
      * or their light (four copies close together, which thickens the strokes). Each is written with a flash, a little
-     * larger, and cools with the band.
+     * larger, and cools with the band. Those behind the camera are left out: a fast ring round the caster writes a
+     * long band on every side.
      */
     private void inscription(PoseStack.Pose pose, VertexConsumer buf, VfxParts.View view, double now, boolean ink) {
+        Vec3 ahead = view.up().cross(view.right());
         for (Written g : inscription) {
-            double age = now - g.born();
-            if (age < 0) continue;
-            float k = (float) fresh(age) * VfxParts.fade(view.cam(), g.at(), .6, 1.5);
+            double age = now - g.born;
+            if (age < 0 || g.at.subtract(view.cam()).dot(ahead) < -3 * g.size) continue;
+            float k = (float) fresh(age) * g.left(now) * VfxParts.fade(view.cam(), g.at, .6, 1.5);
             if (k <= .01f) continue;
-            float size = g.size() * (1 + .45f * (1 - VfxParts.smooth(0, 3, (float) age)));
-            if (ink) bold(pose, buf, g.at(), g.side(), g.dir(), size, g.roll(), g.frame(), .12f, VfxParts.argb(.8f * k, SHADOW));
-            else bold(pose, buf, g.at().add(g.side().cross(g.dir()).scale(-.004)), g.side(), g.dir(), size, g.roll(), g.frame(), .03f,
+            float size = g.size * (1 + .45f * (1 - VfxParts.smooth(0, 3, (float) age)));
+            if (ink) bold(pose, buf, g.at, g.side, g.dir, size, g.roll, g.frame, .12f, VfxParts.argb(.8f * k, SHADOW));
+            else bold(pose, buf, g.at.add(g.side.cross(g.dir).scale(-.004)), g.side, g.dir, size, g.roll, g.frame, .03f,
                     VfxParts.argb(k, VfxParts.lerpColor(HOT, ROSE, VfxParts.smooth(6, 30, (float) age))));
         }
     }
