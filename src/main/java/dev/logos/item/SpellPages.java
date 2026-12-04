@@ -1,5 +1,8 @@
 package dev.logos.item;
 
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
+
 import javax.annotation.Nullable;
 
 import dev.logos.LogosMod;
@@ -9,6 +12,7 @@ import dev.logos.runtime.Casting;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
@@ -102,5 +106,44 @@ public final class SpellPages {
 
     private static @Nullable Spell spell(@Nullable String src) {
         return src == null ? null : Casting.compileOrNull(src);
+    }
+
+    /**
+     * Another mod's item the 术式拓印台 writes onto an empty page in place of a written original (Iron's Spells scrolls,
+     * say). Add-ons register theirs once, at mod construction, on both sides ({@link #addTranscriber}).
+     */
+    public interface Transcriber {
+        /** Whether {@code original} is one this writes; the table then takes it in its original slot. */
+        boolean accepts(ItemStack original);
+
+        /**
+         * {@code blank} (one empty page, any grade) with {@code original} written on it, or EMPTY when it cannot be (too
+         * small a page). Asked on both sides and often: no side effects.
+         */
+        ItemStack transcribe(ItemStack original, ItemStack blank);
+
+        /** Whether taking the result uses up one {@code original} as well as the empty page. */
+        default boolean usesUp(ItemStack original) {
+            return true;
+        }
+
+        /** On the server, when {@code player} takes {@code result}, before anything is used up: what else taking it does (teaching the player, say). */
+        default void taken(Player player, ItemStack original, ItemStack result) {}
+    }
+
+    private static final List<Transcriber> TRANSCRIBERS = new CopyOnWriteArrayList<>();
+
+    /** Lets the copy table write another mod's items onto empty pages; a written page or an ember is still copied as one. */
+    public static synchronized void addTranscriber(Transcriber t) {
+        TRANSCRIBERS.add(java.util.Objects.requireNonNull(t));
+    }
+
+    /** The first transcriber that accepts {@code original}, or null. */
+    public static @Nullable Transcriber transcriber(ItemStack original) {
+        if (original.isEmpty()) return null;
+        for (Transcriber t : TRANSCRIBERS) {
+            if (t.accepts(original)) return t;
+        }
+        return null;
     }
 }

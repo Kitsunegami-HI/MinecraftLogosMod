@@ -1,5 +1,7 @@
 package dev.logos.block;
 
+import javax.annotation.Nullable;
+
 import dev.logos.port.ProblemReporter;
 import dev.logos.port.TagValueInput;
 import dev.logos.port.TagValueOutput;
@@ -20,8 +22,9 @@ import dev.logos.port.ValueInput;
 import dev.logos.port.ValueOutput;
 
 /**
- * 术式拓印台: the original (a written page or an ember) and the empty pages to copy onto. The
- * copy itself is never stored; {@link #result} works it out from what lies here.
+ * 术式拓印台: the original (a written page or an ember, or another mod's item a {@link SpellPages.Transcriber}
+ * writes) and the empty pages to copy onto. The copy itself is never stored; {@link #result} works it out
+ * from what lies here.
  */
 public class CopyTableBlockEntity extends BlockEntity implements dev.logos.port.RemovalSideEffects {
     public static final int ORIGINAL = 0, BLANK = 1;
@@ -35,7 +38,7 @@ public class CopyTableBlockEntity extends BlockEntity implements dev.logos.port.
 
         @Override
         public boolean canPlaceItem(int slot, ItemStack stack) {
-            return slot == ORIGINAL ? isOriginal(stack) : SpellPages.isBlank(stack);
+            return slot == ORIGINAL ? takesOriginal(stack) : SpellPages.isBlank(stack);
         }
     };
 
@@ -98,6 +101,16 @@ public class CopyTableBlockEntity extends BlockEntity implements dev.logos.port.
         return (SpellPages.isInscribed(stack) || SpellPages.isEmber(stack)) && stack.has(LogosMod.SPELL_SOURCE.get());
     }
 
+    /** What the original slot takes: an {@link #isOriginal original}, or an item a transcriber writes. */
+    public static boolean takesOriginal(ItemStack stack) {
+        return isOriginal(stack) || SpellPages.transcriber(stack) != null;
+    }
+
+    /** The transcriber that writes {@code original}, or null for a written page or ember (copied as such) and anything else. */
+    private static @Nullable SpellPages.Transcriber transcriberOf(ItemStack original) {
+        return isOriginal(original) ? null : SpellPages.transcriber(original);
+    }
+
     public SimpleContainer inputs() {
         return inputs;
     }
@@ -106,10 +119,16 @@ public class CopyTableBlockEntity extends BlockEntity implements dev.logos.port.
         return result;
     }
 
-    /** The original's spell (its drawing, and 言出法随 if it has it) written onto one of the empty pages, keeping that page's grade. */
+    /**
+     * The original's spell (its drawing, and 言出法随 if it has it) written onto one of the empty pages, keeping that page's
+     * grade; another mod's item is written by its transcriber.
+     */
     public ItemStack result() {
         ItemStack original = inputs.getItem(ORIGINAL), blank = inputs.getItem(BLANK);
-        if (!isOriginal(original) || !SpellPages.isBlank(blank)) return ItemStack.EMPTY;
+        if (!SpellPages.isBlank(blank)) return ItemStack.EMPTY;
+        SpellPages.Transcriber transcriber = transcriberOf(original);
+        if (transcriber != null) return transcriber.transcribe(original, blank.copyWithCount(1));
+        if (!isOriginal(original)) return ItemStack.EMPTY;
         CompoundTag graph = original.get(LogosMod.SPELL_GRAPH.get());
         ItemStack copy = SpellPages.write(blank.copyWithCount(1), original.get(LogosMod.SPELL_SOURCE.get()), graph);
         String voice = original.get(LogosMod.VOICE.get());
@@ -117,8 +136,17 @@ public class CopyTableBlockEntity extends BlockEntity implements dev.logos.port.
         return copy;
     }
 
-    /** Called when a copy is taken: the empty page it was written on is used up. */
-    public void onCopyTaken(Player player) {
+    /**
+     * Called when a copy is taken: the empty page it was written on is used up, and an original a transcriber wrote
+     * as well if the transcriber says so (after it has seen the taking, on the server).
+     */
+    public void onCopyTaken(@Nullable Player player) {
+        ItemStack original = inputs.getItem(ORIGINAL);
+        SpellPages.Transcriber transcriber = transcriberOf(original);
+        if (transcriber != null) {
+            if (player != null && !player.level().isClientSide()) transcriber.taken(player, original.copy(), result());
+            if (transcriber.usesUp(original)) inputs.removeItem(ORIGINAL, 1);
+        }
         inputs.removeItem(BLANK, 1);
     }
 
