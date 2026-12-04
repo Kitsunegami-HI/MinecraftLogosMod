@@ -61,6 +61,80 @@ final class RuneGameTests {
         return e;
     }
 
+    /** Dispel takes the written seconds off the named effect, all of it when none are written, and only pays for what it took. */
+    static void dispelNamed(GameTestHelper h) {
+        ServerPlayer p = caster(h);
+        var husk = mob(h, EntityType.HUSK);
+        husk.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 400, 1));
+        husk.addEffect(new MobEffectInstance(MobEffects.SPEED, 400));
+        var inst = Casting.cast(p, Casting.compile("(spell :mana 40 (dispel (nearest :radius 6) :effect slowness :seconds 5))"), null, null);
+        var slow = husk.getEffect(MobEffects.SLOWNESS);
+        h.assertTrue(slow != null && slow.getDuration() == 300 && slow.getAmplifier() == 1, "expected Slowness II with 15s left, got " + slow);
+        h.assertTrue(inst != null && Math.abs(inst.mana - (40 - 1 - 5 * 2)) < 1e-6, "expected 1 (nearest) + 10 (5s × level 2) spent, left " + (inst == null ? "-" : inst.mana));
+        inst = Casting.cast(p, Casting.compile("(spell :mana 40 (dispel (nearest :radius 6) :effect slowness))"), null, null);
+        h.assertTrue(!husk.hasEffect(MobEffects.SLOWNESS), "without seconds the whole effect should go");
+        h.assertTrue(inst != null && Math.abs(inst.mana - (40 - 1 - 15 * 2)) < 1e-6, "expected 1 + 30 (the 15s left × level 2) spent, left " + (inst == null ? "-" : inst.mana));
+        inst = Casting.cast(p, Casting.compile("(spell :mana 40 (dispel (nearest :radius 6) :effect slowness :seconds 5))"), null, null);
+        h.assertTrue(inst != null && Math.abs(inst.mana - (40 - 1)) < 1e-6, "nothing to dispel should cost nothing, left " + (inst == null ? "-" : inst.mana));
+        var speed = husk.getEffect(MobEffects.SPEED);
+        h.assertTrue(speed != null && speed.getDuration() == 400, "an effect not named should stay as it was, got " + speed);
+        h.succeed();
+    }
+
+    /**
+     * Unnamed, dispel takes one effect a cast: on others a beneficial one first, then neutral, then harmful; on the
+     * caster harmful first; :first turns it; within a kind the soonest to end.
+     */
+    static void dispelOrder(GameTestHelper h) {
+        ServerPlayer p = caster(h);
+        var husk = mob(h, EntityType.HUSK);
+        husk.addEffect(new MobEffectInstance(MobEffects.STRENGTH, 300));
+        husk.addEffect(new MobEffectInstance(MobEffects.SPEED, 200));
+        husk.addEffect(new MobEffectInstance(MobEffects.GLOWING, 100));
+        husk.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 100));
+        var order = List.of(MobEffects.SPEED, MobEffects.STRENGTH, MobEffects.GLOWING, MobEffects.WEAKNESS);
+        for (int i = 0; i < order.size(); i++) {
+            Casting.cast(p, Casting.compile("(spell :mana 40 (dispel (nearest :radius 6)))"), null, null);
+            for (int j = 0; j < order.size(); j++) {
+                h.assertTrue(husk.hasEffect(order.get(j)) == (j > i), "after dispel " + (i + 1) + " the husk has " + husk.getActiveEffects());
+            }
+        }
+        p.addEffect(new MobEffectInstance(MobEffects.SPEED, 200));
+        p.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 200));
+        p.addEffect(new MobEffectInstance(MobEffects.HASTE, 100));
+        Casting.cast(p, Casting.compile("(spell :mana 40 (dispel caster))"), null, null);
+        h.assertTrue(!p.hasEffect(MobEffects.SLOWNESS) && p.hasEffect(MobEffects.SPEED) && p.hasEffect(MobEffects.HASTE),
+                "on the caster a harmful effect should go first: " + p.getActiveEffects());
+        Casting.cast(p, Casting.compile("(spell :mana 40 (dispel caster :first beneficial))"), null, null);
+        h.assertTrue(!p.hasEffect(MobEffects.HASTE) && p.hasEffect(MobEffects.SPEED), "beneficial first should take the sooner boon: " + p.getActiveEffects());
+        h.succeed();
+    }
+
+    /** An endless effect counts as 600 seconds; shortening an effect keeps the weaker one it hides underneath. */
+    static void dispelEndlessAndHidden(GameTestHelper h) {
+        ServerPlayer p = caster(h);
+        var husk = mob(h, EntityType.HUSK);
+        husk.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, MobEffectInstance.INFINITE_DURATION));
+        var inst = Casting.cast(p, Casting.compile("(spell :mana 102 (dispel (nearest :radius 6) :effect slowness :seconds 100))"), null, null);
+        var slow = husk.getEffect(MobEffects.SLOWNESS);
+        h.assertTrue(slow != null && slow.getDuration() == 500 * 20, "an endless effect less 100s should have 500s left, got " + slow);
+        h.assertTrue(inst != null && Math.abs(inst.mana - (102 - 1 - 100)) < 1e-6, "expected 1 + 100 spent, left " + (inst == null ? "-" : inst.mana));
+        husk.removeEffect(MobEffects.SLOWNESS);
+        husk.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, MobEffectInstance.INFINITE_DURATION));
+        // Just what each cast needs: what a spell leaves is let loose as free mana and drifts to the players of nearby tests.
+        inst = Casting.cast(p, Casting.compile("(spell :mana 602 (dispel (nearest :radius 6) :effect slowness))"), null, null);
+        h.assertTrue(!husk.hasEffect(MobEffects.SLOWNESS), "an endless effect should go entirely");
+        h.assertTrue(inst != null && Math.abs(inst.mana - (602 - 1 - 600)) < 1e-6, "expected 1 + 600 spent, left " + (inst == null ? "-" : inst.mana));
+        husk.addEffect(new MobEffectInstance(MobEffects.SPEED, 600));
+        husk.addEffect(new MobEffectInstance(MobEffects.SPEED, 200, 1));
+        Casting.cast(p, Casting.compile("(spell :mana 40 (dispel (nearest :radius 6) :effect speed :seconds 5))"), null, null);
+        var speed = husk.getEffect(MobEffects.SPEED);
+        h.assertTrue(speed != null && speed.getDuration() == 100 && speed.getAmplifier() == 1, "expected Speed II with 5s left, got " + speed);
+        var saved = MobEffectInstance.CODEC.encodeStart(net.minecraft.nbt.NbtOps.INSTANCE, speed).getOrThrow();
+        h.assertTrue(saved instanceof net.minecraft.nbt.CompoundTag tag && tag.contains("hidden_effect"), "the hidden Speed I should still be underneath: " + saved);
+        h.succeed();
+    }
+
     /** A codex held on its own (no wand) fires its passive spells, without selecting them. */
     static void codexPassiveWithoutWand(GameTestHelper h) {
         ServerPlayer p = caster(h);

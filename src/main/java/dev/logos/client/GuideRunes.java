@@ -17,6 +17,7 @@ import dev.logos.graph.EnumValues;
 import dev.logos.graph.LTypes;
 import dev.logos.graph.LogosNode;
 import dev.logos.graph.NodeDescriptions;
+import dev.logos.graph.RuneNode;
 import dev.logos.graph.Sealed;
 import dev.logos.graph.SpecialNodes;
 import dev.logos.graph.SpellGraph;
@@ -112,7 +113,8 @@ public final class GuideRunes {
         for (Category c : new Category[]{Category.EFFECT, Category.LOGIC, Category.VALUE}) byFamily.put(c.name(), new ArrayList<>());
         LTypes.init();
         for (var type : SpellGraph.NODES.getNodeClasses()) {
-            if (!LogosNode.class.isAssignableFrom(type) || Modifier.isAbstract(type.getModifiers()) || EnumValues.Value.class.isAssignableFrom(type)) continue;
+            if (!LogosNode.class.isAssignableFrom(type) || Modifier.isAbstract(type.getModifiers()) || EnumValues.Value.class.isAssignableFrom(type)
+                    || !RuneNode.offered(type)) continue;
             LogosNode node;
             try {
                 node = (LogosNode) type.getDeclaredConstructor().newInstance();

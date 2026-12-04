@@ -74,7 +74,9 @@ class NodeDescriptionsTest {
         for (var type : SpellGraph.NODES.getNodeClasses()) {
             if (!LogosNode.class.isAssignableFrom(type)
                     || Modifier.isAbstract(type.getModifiers())
-                    || EnumValues.Value.class.isAssignableFrom(type)) continue;
+                    || EnumValues.Value.class.isAssignableFrom(type)
+                    // In-world tests' stand-ins for another mod's nodes (ExternalRuneGameTests) never ship and are named by no one.
+                    || type.getName().startsWith("dev.logos.gametest.")) continue;
             nodes.add((LogosNode) type.getDeclaredConstructor().newInstance());
         }
         assertFalse(nodes.isEmpty(), "expected registered spell nodes");
