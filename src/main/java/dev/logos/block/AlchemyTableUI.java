@@ -89,13 +89,13 @@ public final class AlchemyTableUI {
 
     private AlchemyTableUI() {}
 
-    /** Where the {@code index}th card goes when none is chosen: the canvas holds two by two. */
+    /** Where the {@code index}th card goes when none is chosen: the first four two by two, the racks' four in two columns beside them. */
     public static int defaultX(int index) {
-        return index % 2 * (CARD_W + 10);
+        return (index % 2 + index / 4 * 2) * (CARD_W + 10);
     }
 
     public static int defaultY(int index) {
-        return index / 2 * (CARD_H + 4);
+        return index / 2 % 2 * (CARD_H + 4);
     }
 
     public static int clampX(int x) {
@@ -307,7 +307,7 @@ public final class AlchemyTableUI {
             name.setAllowHitTest(false);
             chip.addChild(name);
             chip.addEventListener(UIEvents.MOUSE_DOWN, e -> {
-                if (table.cards().size() < AlchemyTableBlockEntity.MAX_CARDS) {
+                if (table.cards().size() < table.cardCap()) {
                     chip.startDrag(new NewCard(p), new TextTexture(p.symbol + " " + p.displayName().getString()));
                 }
             });
@@ -318,7 +318,7 @@ public final class AlchemyTableUI {
         Label count = new Label();
         count.textStyle(t -> t.adaptiveWidth(true));
         count.addEventListener(UIEvents.TICK, e -> count.setText(Component.translatable("logos.alchemy_table.card_count",
-                table.cards().size(), AlchemyTableBlockEntity.MAX_CARDS)));
+                table.cards().size(), table.cardCap())));
         column.addChild(count);
         return column;
     }
@@ -360,7 +360,7 @@ public final class AlchemyTableUI {
             hint.setAllowHitTest(false);
             addChild(hint);
 
-            for (int i = 0; i < AlchemyTableBlockEntity.MAX_CARDS; i++) {
+            for (int i = 0; i < AlchemyTableBlockEntity.MOST_CARDS; i++) {
                 panels.add(new CardPanel(table, pos, i, caseStock, () -> overview, () -> setOverview(false)));
             }
             panels.forEach(this::addChild);
@@ -492,9 +492,10 @@ public final class AlchemyTableUI {
     // ---- a card on the canvas --------------------------------------------------------------------
 
     /**
-     * The {@code index}th card's place on the canvas. All four are built with the screen, so their
-     * slots are part of the menu from the start; each shows itself only while the table has that
-     * many cards, and follows the card now in that place.
+     * The {@code index}th card's place on the canvas. As many as any table holds are built with the
+     * screen (a rack set on the table while it is open makes room at once), so their slots are part of
+     * the menu from the start; each shows itself only while the table has that many cards, and
+     * follows the card now in that place.
      */
     private static final class CardPanel extends UIElement {
         private final AlchemyTableBlockEntity table;
