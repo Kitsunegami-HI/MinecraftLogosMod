@@ -42,11 +42,15 @@ public final class AlchemyManuscriptItem extends Item implements LineCarrier {
         return stack;
     }
 
-    /** The cards in order, by sign and process: "🝠 蒸馏 → 🝟 沉淀". */
+    /** A written one lists its cards ({@link #describe}). */
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display, Consumer<Component> builder, TooltipFlag flag) {
         ProductionLine line = stack.get(LogosMod.PRODUCTION_LINE.get());
-        if (line == null) return;
+        if (line != null) describe(line, builder);
+    }
+
+    /** The cards of {@code line} in order, by sign and process, for a tooltip: "🝠 蒸馏 → 🝟 沉淀". */
+    static void describe(ProductionLine line, Consumer<Component> builder) {
         List<ProductionLine.Step> steps = line.steps();
         for (int row = 0; row < steps.size(); row += STEPS_A_ROW) {
             MutableComponent text = Component.empty().withStyle(ChatFormatting.GRAY);

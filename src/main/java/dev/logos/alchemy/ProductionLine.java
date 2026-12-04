@@ -1,7 +1,10 @@
 package dev.logos.alchemy;
 
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
@@ -41,6 +44,22 @@ public record ProductionLine(List<Step> steps) {
 
     public ProductionLine {
         steps = List.copyOf(steps);
+    }
+
+    /** What the line starts from: whatever its cards designate that none of them makes, in the order designated. */
+    public List<ItemResource> startingItems() {
+        Set<ItemResource> made = new HashSet<>();
+        for (Step step : steps) made.addAll(step.products());
+        List<ItemResource> out = new ArrayList<>();
+        for (Step step : steps) {
+            for (ItemResource d : step.designations()) if (!d.isEmpty() && !made.contains(d) && !out.contains(d)) out.add(d);
+        }
+        return out;
+    }
+
+    /** The apparatus racks a table needs to hold every card of the line: it has room for four, and two more for each rack. */
+    public int racks() {
+        return Math.max(0, steps.size() - AlchemyTableBlockEntity.MAX_CARDS + AlchemyTableBlockEntity.RACK_CARDS - 1) / AlchemyTableBlockEntity.RACK_CARDS;
     }
 
     /**

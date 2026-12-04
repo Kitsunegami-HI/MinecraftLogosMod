@@ -1,0 +1,8 @@
+{
+  "wants": { "id": "minecraft:emerald", "count": 48 },
+  "gives": { "id": "logos:emerald_tablet", "components": { "logos:emerald_tablet": "logos:netherite_mana_casket" } },
+  "max_uses": 2,
+  "xp": 30,
+  "reputation_discount": 0.2,
+  "merchant_predicate": { "condition": "minecraft:random_chance", "chance": 0.2 }
+}

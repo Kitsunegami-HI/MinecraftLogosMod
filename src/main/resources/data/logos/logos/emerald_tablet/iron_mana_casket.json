@@ -1,0 +1,37 @@
+{
+  "target": "logos:iron_mana_casket",
+  "tier": 5,
+  "line": {
+    "steps": [
+      {
+        "process": "calcine",
+        "recipe": "logos:alchemy/caput_mortuum",
+        "designations": [{"id": "minecraft:blackstone"}],
+        "products": [{"id": "logos:caput_mortuum"}],
+        "routes": [{"product": {"id": "logos:caput_mortuum"}, "target": 1}],
+        "default_route": -1
+      },
+      {
+        "process": "settle",
+        "recipe": "logos:alchemy/empty_iron_casket",
+        "designations": [{"id": "logos:living_iron_ingot"}, {"id": "logos:adhesive"}, {"id": "logos:caput_mortuum"}],
+        "products": [{"id": "logos:empty_iron_casket"}],
+        "routes": [{"product": {"id": "logos:empty_iron_casket"}, "target": 2}],
+        "default_route": -1
+      },
+      {
+        "process": "distill",
+        "recipe": "logos:alchemy/iron_mana_casket",
+        "designations": [
+          {"id": "logos:empty_iron_casket"},
+          {"id": "logos:philosophers_mercury"},
+          {"id": "logos:raven_head"},
+          {"id": "logos:echo_tincture"}
+        ],
+        "products": [{"id": "logos:iron_mana_casket"}],
+        "routes": [{"product": {"id": "logos:iron_mana_casket"}, "target": -1}],
+        "default_route": -1
+      }
+    ]
+  }
+}

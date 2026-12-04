@@ -1,0 +1,89 @@
+{
+  "type": "minecraft:chest",
+  "pools": [
+    {
+      "rolls": 1,
+      "conditions": [
+        { "condition": "minecraft:any_of", "terms": [
+          { "condition": "neoforge:loot_table_id", "loot_table_id": "minecraft:chests/simple_dungeon" },
+          { "condition": "neoforge:loot_table_id", "loot_table_id": "minecraft:chests/abandoned_mineshaft" },
+          { "condition": "neoforge:loot_table_id", "loot_table_id": "minecraft:chests/desert_pyramid" },
+          { "condition": "neoforge:loot_table_id", "loot_table_id": "minecraft:chests/jungle_temple" }
+        ] },
+        { "condition": "minecraft:random_chance", "chance": 0.12 }
+      ],
+      "entries": [
+        { "type": "minecraft:item", "name": "logos:emerald_tablet", "weight": 3, "functions": [
+          { "function": "minecraft:set_components", "components": { "logos:emerald_tablet": "logos:adhesive" } } ] },
+        { "type": "minecraft:item", "name": "logos:emerald_tablet", "weight": 3, "functions": [
+          { "function": "minecraft:set_components", "components": { "logos:emerald_tablet": "logos:echo_tincture" } } ] },
+        { "type": "minecraft:item", "name": "logos:emerald_tablet", "weight": 3, "functions": [
+          { "function": "minecraft:set_components", "components": { "logos:emerald_tablet": "logos:raw_mash" } } ] },
+        { "type": "minecraft:item", "name": "logos:emerald_tablet", "weight": 3, "functions": [
+          { "function": "minecraft:set_components", "components": { "logos:emerald_tablet": "logos:saltpeter" } } ] },
+        { "type": "minecraft:item", "name": "logos:emerald_tablet", "weight": 2, "functions": [
+          { "function": "minecraft:set_components", "components": { "logos:emerald_tablet": "logos:philosophers_mercury" } } ] },
+        { "type": "minecraft:item", "name": "logos:emerald_tablet", "weight": 2, "functions": [
+          { "function": "minecraft:set_components", "components": { "logos:emerald_tablet": "logos:raven_head" } } ] },
+        { "type": "minecraft:item", "name": "logos:emerald_tablet", "weight": 2, "functions": [
+          { "function": "minecraft:set_components", "components": { "logos:emerald_tablet": "logos:rebis" } } ] },
+        { "type": "minecraft:item", "name": "logos:emerald_tablet", "weight": 2, "functions": [
+          { "function": "minecraft:set_components", "components": { "logos:emerald_tablet": "logos:solar_amalgam" } } ] }
+      ]
+    },
+    {
+      "rolls": 1,
+      "conditions": [
+        { "condition": "minecraft:any_of", "terms": [
+          { "condition": "neoforge:loot_table_id", "loot_table_id": "minecraft:chests/stronghold_library" },
+          { "condition": "neoforge:loot_table_id", "loot_table_id": "minecraft:chests/stronghold_corridor" },
+          { "condition": "neoforge:loot_table_id", "loot_table_id": "minecraft:chests/stronghold_crossing" },
+          { "condition": "neoforge:loot_table_id", "loot_table_id": "minecraft:chests/woodland_mansion" }
+        ] },
+        { "condition": "minecraft:random_chance", "chance": 0.25 }
+      ],
+      "entries": [
+        { "type": "minecraft:item", "name": "logos:emerald_tablet", "weight": 3, "functions": [
+          { "function": "minecraft:set_components", "components": { "logos:emerald_tablet": "logos:chalk" } } ] },
+        { "type": "minecraft:item", "name": "logos:emerald_tablet", "weight": 3, "functions": [
+          { "function": "minecraft:set_components", "components": { "logos:emerald_tablet": "logos:living_copper_ingot" } } ] },
+        { "type": "minecraft:item", "name": "logos:emerald_tablet", "weight": 2, "functions": [
+          { "function": "minecraft:set_components", "components": { "logos:emerald_tablet": "logos:aether" } } ] },
+        { "type": "minecraft:item", "name": "logos:emerald_tablet", "weight": 2, "functions": [
+          { "function": "minecraft:set_components", "components": { "logos:emerald_tablet": "logos:copper_mana_casket" } } ] },
+        { "type": "minecraft:item", "name": "logos:emerald_tablet", "weight": 2, "functions": [
+          { "function": "minecraft:set_components", "components": { "logos:emerald_tablet": "logos:firmament_liquid" } } ] },
+        { "type": "minecraft:item", "name": "logos:emerald_tablet", "weight": 2, "functions": [
+          { "function": "minecraft:set_components", "components": { "logos:emerald_tablet": "logos:living_gold_ingot" } } ] },
+        { "type": "minecraft:item", "name": "logos:emerald_tablet", "weight": 2, "functions": [
+          { "function": "minecraft:set_components", "components": { "logos:emerald_tablet": "logos:living_iron_ingot" } } ] },
+        { "type": "minecraft:item", "name": "logos:emerald_tablet", "weight": 2, "functions": [
+          { "function": "minecraft:set_components", "components": { "logos:emerald_tablet": "logos:red_lion" } } ] }
+      ]
+    },
+    {
+      "rolls": 1,
+      "conditions": [
+        { "condition": "minecraft:any_of", "terms": [
+          { "condition": "neoforge:loot_table_id", "loot_table_id": "minecraft:chests/stronghold_library" },
+          { "condition": "neoforge:loot_table_id", "loot_table_id": "minecraft:chests/ancient_city" },
+          { "condition": "neoforge:loot_table_id", "loot_table_id": "minecraft:chests/end_city_treasure" },
+          { "condition": "neoforge:loot_table_id", "loot_table_id": "minecraft:chests/bastion_treasure" }
+        ] },
+        { "condition": "minecraft:random_chance", "chance": 0.2 }
+      ],
+      "entries": [
+        { "type": "minecraft:item", "name": "logos:emerald_tablet", "weight": 3, "functions": [
+          { "function": "minecraft:set_components", "components": { "logos:emerald_tablet": "logos:gold_mana_casket" } } ] },
+        { "type": "minecraft:item", "name": "logos:emerald_tablet", "weight": 3, "functions": [
+          { "function": "minecraft:set_components", "components": { "logos:emerald_tablet": "logos:iron_mana_casket" } } ] },
+        { "type": "minecraft:item", "name": "logos:emerald_tablet", "weight": 3, "functions": [
+          { "function": "minecraft:set_components", "components": { "logos:emerald_tablet": "logos:philosophers_stone" } } ] },
+        { "type": "minecraft:item", "name": "logos:emerald_tablet", "weight": 2, "functions": [
+          { "function": "minecraft:set_components", "components": { "logos:emerald_tablet": "logos:living_netherite_ingot" } } ] },
+        { "type": "minecraft:item", "name": "logos:emerald_tablet", "weight": 1, "functions": [
+          { "function": "minecraft:set_components", "components": { "logos:emerald_tablet": "logos:netherite_mana_casket" } } ] }
+      ]
+    }
+  ]
+}

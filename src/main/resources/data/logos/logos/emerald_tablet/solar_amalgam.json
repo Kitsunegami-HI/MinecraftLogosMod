@@ -1,0 +1,35 @@
+{
+  "target": "logos:solar_amalgam",
+  "tier": 2,
+  "line": {
+    "steps": [
+      {
+        "process": "distill",
+        "recipe": "logos:alchemy/mercury_from_redstone",
+        "designations": [{"id": "minecraft:redstone"}, {"id": "minecraft:glass_bottle"}],
+        "products": [{"id": "logos:mercury_bottle"}, {"id": "logos:sulfur_powder"}],
+        "routes": [
+          {"product": {"id": "logos:mercury_bottle"}, "target": 1},
+          {"product": {"id": "logos:sulfur_powder"}, "target": 1}
+        ],
+        "default_route": -1
+      },
+      {
+        "process": "dissolve",
+        "recipe": "logos:alchemy/philosophers_mercury",
+        "designations": [{"id": "logos:mercury_bottle"}, {"id": "logos:saltpeter"}, {"id": "logos:sulfur_powder"}],
+        "products": [{"id": "logos:philosophers_mercury"}],
+        "routes": [{"product": {"id": "logos:philosophers_mercury"}, "target": 2}],
+        "default_route": -1
+      },
+      {
+        "process": "dissolve",
+        "recipe": "logos:alchemy/solar_amalgam",
+        "designations": [{"id": "minecraft:gold_ingot"}, {"id": "logos:philosophers_mercury"}],
+        "products": [{"id": "logos:solar_amalgam"}],
+        "routes": [{"product": {"id": "logos:solar_amalgam"}, "target": -1}],
+        "default_route": -1
+      }
+    ]
+  }
+}
