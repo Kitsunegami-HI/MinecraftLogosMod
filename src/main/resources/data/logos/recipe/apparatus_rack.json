@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "B": {
+      "item": "minecraft:brewing_stand"
+    },
+    "C": {
+      "item": "logos:living_copper_ingot"
+    },
+    "G": {
+      "item": "minecraft:glass_bottle"
+    },
+    "P": {
+      "item": "minecraft:dark_oak_planks"
+    }
+  },
+  "pattern": [
+    "CBC",
+    "G G",
+    "PPP"
+  ],
+  "result": {
+    "id": "logos:apparatus_rack"
+  }
+}

@@ -583,6 +583,12 @@ public class LogosMod {
     public static final Supplier<net.minecraft.world.level.block.entity.BlockEntityType<dev.logos.block.HermesCaseBlockEntity>> HERMES_CASE_BE =
             BLOCK_ENTITIES.register("hermes_case", () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder.of(
                     dev.logos.block.HermesCaseBlockEntity::new, HERMES_CASE.get()).build(null));
+    /** 扩展器皿组: a board of extra apparatus set on one half of an alchemy table, giving the table room for two more process cards. */
+    public static final net.neoforged.neoforge.registries.DeferredBlock<dev.logos.block.ApparatusRackBlock> APPARATUS_RACK = BLOCKS.registerBlock(
+            "apparatus_rack", dev.logos.block.ApparatusRackBlock::new,
+            p -> p.mapColor(net.minecraft.world.level.material.MapColor.WOOD).strength(2.5f).noOcclusion()
+                    .sound(net.minecraft.world.level.block.SoundType.WOOD));
+    public static final DeferredItem<net.minecraft.world.item.BlockItem> APPARATUS_RACK_ITEM = ITEMS.registerSimpleBlockItem("apparatus_rack", APPARATUS_RACK);
 
     // Mana in the air (dev.logos.runtime.ManaField): spreaders pour it out, collectors take it in and pass it on.
     /** 魔力散布器: burns mana fuel into the air of its chunk. */

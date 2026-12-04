@@ -69,8 +69,12 @@ public class AlchemyTableBlockEntity extends BlockEntity implements GeoBlockEnti
     static final double FREE_MANA_EFFICIENCY = 0.8;
     /** How much a wand hands over per use. */
     public static final int WAND_CHARGE = 100;
-    /** Process cards a table can hold at once. */
+    /** Process cards a table can hold at once without apparatus racks. */
     public static final int MAX_CARDS = 4;
+    /** The cards each apparatus rack standing on one of its halves adds. */
+    public static final int RACK_CARDS = 2;
+    /** The most cards any table holds: with a rack over each half. */
+    public static final int MOST_CARDS = MAX_CARDS + 2 * RACK_CARDS;
     /** Changes reach watching clients at most this often, for the hourglass and the tank. */
     private static final int SYNC_INTERVAL = 5;
     private static final RawAnimation FERMENT = RawAnimation.begin().thenLoop("animation.alchemy_table.ferment");
@@ -176,17 +180,17 @@ public class AlchemyTableBlockEntity extends BlockEntity implements GeoBlockEnti
         return Collections.unmodifiableList(cards);
     }
 
-    /** Lays a card of {@code process} on the table, in the next free place on the canvas; null when it already holds {@link #MAX_CARDS}. */
+    /** Lays a card of {@code process} on the table, in the next free place on the canvas; null when it is already full ({@link #cardCap}). */
     public @Nullable ProcessCard addCard(Process process) {
         return addCard(process, AlchemyTableUI.defaultX(cards.size()), AlchemyTableUI.defaultY(cards.size()));
     }
 
     /**
      * Lays a card of {@code process} on the table at ({@code x}, {@code y}) on its canvas; null when it
-     * already holds {@link #MAX_CARDS}, or for a process whose block (a blast furnace, a cauldron, a lit beacon) is not beside it.
+     * is already full ({@link #cardCap}), or for a process whose block (a blast furnace, a cauldron, a lit beacon) is not beside it.
      */
     public @Nullable ProcessCard addCard(Process process, int x, int y) {
-        if (cards.size() >= MAX_CARDS || !hasStation(process)) return null;
+        if (cards.size() >= cardCap() || !hasStation(process)) return null;
         ProcessCard card = new ProcessCard(process);
         card.moveTo(x, y);
         card.onChange(this::changed);
@@ -268,9 +272,14 @@ public class AlchemyTableBlockEntity extends BlockEntity implements GeoBlockEnti
         // Switched off, or held by a redstone signal: the cards wait where they are.
         Component halt = !table.enabled ? Component.translatable("logos.alchemy_card.switched_off")
                 : table.powered() ? Component.translatable("logos.alchemy_card.redstone") : null;
-        for (ProcessCard card : table.cards) {
-            if (halt != null || !table.hasStation(card.process)) {
-                card.pause(halt != null ? halt : card.process.missingStation());
+        int cap = table.cardCap();
+        for (int i = 0; i < table.cards.size(); i++) {
+            ProcessCard card = table.cards.get(i);
+            // A card the table no longer has room for (a rack was taken off) waits for it, as one waits for its station.
+            Component wait = halt != null ? halt : i >= cap ? Component.translatable("logos.alchemy_card.no_rack")
+                    : table.hasStation(card.process) ? null : card.process.missingStation();
+            if (wait != null) {
+                card.pause(wait);
                 continue;
             }
             if (card.tick(table) && card.process.onTable()) table.triggerAnim(LEVER + card.process.ordinal(), "press");
@@ -355,6 +364,19 @@ public class AlchemyTableBlockEntity extends BlockEntity implements GeoBlockEnti
             }
         }
         return found;
+    }
+
+    /**
+     * How many process cards the table has room for: {@link #MAX_CARDS}, and {@link #RACK_CARDS} more for
+     * each apparatus rack standing on it. Read from the blocks above it, so clients know it as well.
+     */
+    public int cardCap() {
+        int cap = MAX_CARDS;
+        if (level == null) return cap;
+        for (BlockPos half : List.of(worldPosition, AlchemyTableBlock.otherHalf(worldPosition, getBlockState()))) {
+            if (level.getBlockState(half.above()).getBlock() instanceof ApparatusRackBlock) cap += RACK_CARDS;
+        }
+        return cap;
     }
 
     /** Both halves of the table and a little above them. */
