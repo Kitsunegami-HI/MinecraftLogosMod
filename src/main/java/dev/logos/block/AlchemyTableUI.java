@@ -1,8 +1,10 @@
 package dev.logos.block;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.function.Supplier;
 
 import javax.annotation.Nullable;
@@ -31,6 +33,7 @@ import com.lowdragmc.lowdraglib2.gui.ui.rendering.GUIContext;
 import com.lowdragmc.lowdraglib2.gui.ui.style.StylesheetManager;
 import com.lowdragmc.lowdraglib2.gui.ui.utils.UIElementProvider;
 
+import dev.logos.alchemy.AlchemyRecipe;
 import dev.logos.alchemy.Process;
 import dev.logos.alchemy.ProcessCard;
 import dev.logos.net.AlchemyCardPayload;
@@ -43,9 +46,12 @@ import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.crafting.Recipe;
+import net.minecraft.world.item.crafting.RecipeHolder;
 import dev.logos.port.IndexModifier;
 import dev.logos.port.ResourceHandler;
 import dev.logos.port.ItemResource;
@@ -59,15 +65,17 @@ import dev.logos.port.TransactionContext;
  * mana gauge, the tank, the player's inventory), which its ribbon folds away to give the bench the
  * page; the hotbar shows under the bench while the ledger is folded. A card on the canvas is drawn
  * as the apparatus that works its process; it shows its inputs (designated but empty slots show
- * their item faded), its outputs and its progress, lets one designate an item from storage, and
- * lists the products it has made. A product is piped on by dragging it onto another card or onto
- * the product crate at the canvas's right; unwired, it stays in the card. Pipes carry beads along
+ * their item faded), its outputs and its progress, lets one lock it to a recipe of its process and
+ * designate an item from storage, and lists the products it has made. A product is piped on by
+ * dragging it onto another card or onto the product crate at the canvas's right; unwired, it stays in the card. Pipes carry beads along
  * them. A card's title bar drags it about; × takes it off. What a card does is sent to the server as
  * {@link AlchemyCardPayload}s; the screen follows the table's state as the client sees it.
  */
 public final class AlchemyTableUI {
     /** The board cards lie on; the screen shows as much of it as fits, and it scrolls and pans. */
-    public static final int CANVAS_W = 600, CANVAS_H = 400, CARD_W = 140, CARD_H = 136;
+    public static final int CANVAS_W = 600, CANVAS_H = 400, CARD_W = 140;
+    /** The room a card takes on the board, down: 136, and 17 for its recipe selector's row (the selector and the gap above it). */
+    public static final int CARD_H = 153;
     /** A card's width in the overview, where the board is drawn at half size. */
     private static final int COMPACT_W = 72;
     /** The product-area node on the canvas's right edge, which products can be wired to. */
@@ -508,6 +516,14 @@ public final class AlchemyTableUI {
         private final Label status = new Label();
         private final ItemSlot[] inputs = new ItemSlot[ProcessCard.SLOTS];
         private final Selector<ItemResource> designate = new Selector<>();
+        /** The recipe the card is locked to, or none (automatic): its process's data recipes, each named by what it makes. */
+        private final Selector<Optional<ResourceKey<Recipe<?>>>> recipe = new Selector<>();
+        private final java.util.Map<ResourceKey<Recipe<?>>, Component> recipeNames = new java.util.HashMap<>();
+        /** The process and the recipes the list was made for, so it is made again only when they change. */
+        private @Nullable Process listedFor;
+        private @Nullable List<RecipeHolder<AlchemyRecipe>> listedFrom;
+        /** The lock the list last showed, so a choice just sent is not undone before the server has it. */
+        private @Nullable ResourceKey<Recipe<?>> lockShown;
         /** One row per product the card has made, each with a port to wire it on from. */
         private final UIElement products = new UIElement().layout(l -> l.gapAll(2));
         private final java.util.Map<ItemResource, UIElement> ports = new java.util.HashMap<>();
@@ -592,13 +608,22 @@ public final class AlchemyTableUI {
             UIElement designateRow = new UIElement().layout(l -> l.flexDirection(FlexDirection.ROW).gapAll(3).alignItems(AlignItems.CENTER));
             designateRow.addChildren(designate, clear);
 
+            // Lock the card to one recipe of its process, or leave it automatic.
+            recipe.setId("card" + index + "_recipe");
+            recipe.setCandidateUIProvider(UIElementProvider.text(key -> key == null || key.isEmpty() ? Component.translatable("logos.alchemy_table.recipe_auto")
+                    : recipeNames.getOrDefault(key.get(), Component.literal(key.get().location().toString()))));
+            recipe.setOnValueChanged(key -> {
+                if (key != null) send(AlchemyCardPayload.lock(pos, index, key.orElse(null)));
+            });
+            dev.logos.ui.AlchemyArt.paper(recipe);
+
             status.setId("card" + index + "_status");
             status.textStyle(s -> s.textWrap(com.lowdragmc.lowdraglib2.gui.ui.data.TextWrap.WRAP).adaptiveHeight(true).textColor(STATUS_COLOUR));
             status.layout(l -> l.width(CARD_W - 8));
             summary.addChildren(materials, madeIcons);
             summary.setDisplay(false);
-            detail.addAll(List.of(body, designateRow, products));
-            addChildren(header, status, body, designateRow, products, summary);
+            detail.addAll(List.of(body, recipe, designateRow, products));
+            addChildren(header, status, body, recipe, designateRow, products, summary);
             setDisplay(false);
         }
 
@@ -648,6 +673,8 @@ public final class AlchemyTableUI {
                 progress.bar(b -> b.style(s -> s.background(new ColorRectTexture(liquid))));
             }
             dev.logos.ui.AlchemyArt.dressList(designate);
+            dev.logos.ui.AlchemyArt.dressList(recipe);
+            if (table.getLevel() != null && table.getLevel().isClientSide()) refreshRecipes(card);
             title.setText(Component.literal(card.process.symbol + " ").append(card.process.displayName()));
             status.setText(card.status());
             boolean idle = !card.status().getString().isEmpty();
@@ -672,6 +699,26 @@ public final class AlchemyTableUI {
             if (!stored.equals(designate.getCandidates())) designate.setCandidates(stored);
             refreshProducts(card);
             if (small) refreshSummary(card);
+        }
+
+        /** Lists the data recipes of the card's process (again when another process takes the place, or new recipes come) and shows its lock. */
+        private void refreshRecipes(ProcessCard card) {
+            List<RecipeHolder<AlchemyRecipe>> known = dev.logos.client.ClientHooks.alchemyRecipes();
+            boolean relist = card.process != listedFor || known != listedFrom;
+            if (relist) {
+                listedFor = card.process;
+                listedFrom = known;
+                List<AlchemyRecipe> ofProcess = known.stream().map(RecipeHolder::value).filter(r -> r.process() == card.process).toList();
+                recipeNames.clear();
+                for (RecipeHolder<AlchemyRecipe> h : known) if (h.value().process() == card.process) recipeNames.put(ResourceKey.create(net.minecraft.core.registries.Registries.RECIPE, h.id()), h.value().label(ofProcess));
+                List<Optional<ResourceKey<Recipe<?>>>> keys = new ArrayList<>(List.of(Optional.empty()));
+                recipeNames.keySet().stream().sorted(Comparator.comparing(k -> recipeNames.get(k).getString())).forEach(k -> keys.add(Optional.of(k)));
+                recipe.setCandidates(keys);
+            }
+            if (relist || !Objects.equals(card.recipe(), lockShown)) {
+                lockShown = card.recipe();
+                recipe.setValue(Optional.ofNullable(lockShown), false);
+            }
         }
 
         /** Where {@code item}'s wire starts, if the card lists it: its row, or its icon in the overview. */

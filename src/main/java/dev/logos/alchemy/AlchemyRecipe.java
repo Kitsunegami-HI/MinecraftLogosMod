@@ -1,5 +1,7 @@
 package dev.logos.alchemy;
 
+import java.util.Collection;
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 
@@ -9,11 +11,14 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.logos.LogosMod;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.util.ExtraCodecs;
 import net.minecraft.world.item.ItemStack;
 import dev.logos.port.ItemStackTemplate;
+import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.RecipeInput;
 import net.minecraft.world.item.crafting.RecipeSerializer;
@@ -22,6 +27,7 @@ import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.common.crafting.SizedIngredient;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.crafting.SizedFluidIngredient;
+import dev.logos.port.ItemResource;
 
 /**
  * One alchemical process step ({@code data/<ns>/recipe/…json}, type {@code logos:alchemy}): what
@@ -136,5 +142,27 @@ public record AlchemyRecipe(Process process, List<SizedIngredient> ingredients, 
     /** How many kinds of thing it takes; when several recipes could run, the richest one wins. */
     public int kinds() {
         return ingredients.size() + (fluid.isPresent() ? 1 : 0);
+    }
+
+    /**
+     * What a process card's recipe list calls it among {@code others}: what it makes, and when another
+     * of them makes one of those things too, the first ingredient that one does not take, so the two
+     * read apart ("水银瓶 ← 汞菇", "水银瓶 + 硫粉 ← 红石粉").
+     */
+    public Component label(Collection<AlchemyRecipe> others) {
+        List<ItemResource> made = products();
+        MutableComponent name = Component.empty();
+        for (int i = 0; i < made.size(); i++) name.append(i == 0 ? "" : " + ").append(made.get(i).getHoverName());
+        List<AlchemyRecipe> rivals = others.stream().filter(o -> o != this && !Collections.disjoint(o.products(), made)).toList();
+        if (rivals.isEmpty()) return name;
+        Ingredient own = ingredients.stream().map(SizedIngredient::ingredient)
+                .filter(i -> rivals.stream().allMatch(o -> o.ingredients.stream().noneMatch(n -> n.ingredient().equals(i))))
+                .findFirst().orElse(ingredients.getFirst().ingredient());
+        return name.append(" ← ").append(java.util.Arrays.stream(own.getItems()).findFirst().map(ItemStack::getHoverName).orElse(Component.literal("?")));
+    }
+
+    /** What a craft makes: its results but the containers it gives back. */
+    private List<ItemResource> products() {
+        return results.stream().map(ItemResource::of).filter(r -> !ProcessCard.isContainer(r)).toList();
     }
 }

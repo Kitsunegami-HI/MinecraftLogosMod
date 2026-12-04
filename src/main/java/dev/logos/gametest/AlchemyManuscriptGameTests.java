@@ -198,7 +198,7 @@ final class AlchemyManuscriptGameTests {
     static void laysAsManyAsTheRacksHold(GameTestHelper h) {
         AlchemyTableBlockEntity table = AlchemyGameTests.placeTable(h);
         h.setBlock(AlchemyGameTests.SIDE.above(), LogosMod.APPARATUS_RACK.get());
-        Step unplaced = new Step(Process.SETTLE, Optional.empty(), Optional.empty(), List.of(), List.of(), List.of(), ProcessCard.KEEP);
+        Step unplaced = new Step(Process.SETTLE, Optional.empty(), Optional.empty(), List.of(), List.of(), List.of(), ProcessCard.KEEP, Optional.empty());
         h.assertFalse(table.lay(new ProductionLine(Collections.nCopies(7, unplaced))), "a line of seven was laid with one rack");
         h.assertTrue(table.lay(new ProductionLine(Collections.nCopies(6, unplaced))) && table.cards().size() == 6, "a line of six was not laid with one rack");
         ProcessCard sixth = table.cards().get(5);
@@ -229,7 +229,7 @@ final class AlchemyManuscriptGameTests {
         h.assertTrue(line.equals(saved.get(LogosMod.PRODUCTION_LINE.get())) && saved.getMaxStackSize() == 1, "saving the manuscript changed it: " + saved);
 
         ProductionLine plain = ProductionLine.CODEC.parse(ops, JsonParser.parseString("{\"steps\": [{\"process\": \"settle\"}]}")).getOrThrow();
-        h.assertTrue(plain.equals(new ProductionLine(List.of(new Step(Process.SETTLE, Optional.empty(), Optional.empty(), List.of(), List.of(), List.of(), ProcessCard.KEEP)))),
+        h.assertTrue(plain.equals(new ProductionLine(List.of(new Step(Process.SETTLE, Optional.empty(), Optional.empty(), List.of(), List.of(), List.of(), ProcessCard.KEEP, Optional.empty())))),
                 "a step with only its process reads as " + plain);
         String nine = "{\"steps\": [" + String.join(", ", Collections.nCopies(ProductionLine.MOST_STEPS + 1, "{\"process\": \"settle\"}")) + "]}";
         h.assertTrue(ProductionLine.CODEC.parse(ops, JsonParser.parseString("{\"steps\": []}")).isError(), "a line of no steps was read");
