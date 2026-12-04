@@ -1,6 +1,7 @@
 package dev.logos.client;
 
 import static dev.logos.client.ArcaneRuneVeinVisual.DEEP;
+import static dev.logos.client.ArcaneRuneVeinVisual.FAR;
 import static dev.logos.client.ArcaneRuneVeinVisual.HOT;
 import static dev.logos.client.ArcaneRuneVeinVisual.INK;
 import static dev.logos.client.ArcaneRuneVeinVisual.LILAC;
@@ -37,6 +38,8 @@ final class ArcaneLingeringVeinVisual extends CrystalVeinVisual {
     /** Ticks the band and the written runes take to go at the end, as the crystals sink. */
     private static final float GO = 12;
     private static final double WRITTEN_PER_BLOCK = 1.1;
+    /** How far apart (blocks) the band's marks are kept, so a slow vein kept for many seconds lays a few a block. */
+    private static final double MARK_SPACING = .3;
     private static final RenderType GLOW = VfxParts.add("arcane/glow"), GLOW_INK = VfxParts.blend("arcane/glow"),
             RUNES = VfxParts.add("arcane_ray/runes"), RUNES_INK = VfxParts.blend("arcane_ray/runes"),
             DOT = VfxParts.add("arcane_ray/dot"), GLINT = VfxParts.add("arcane_ray/glint"), CHIPS = VfxParts.blend("frost/winter_shards");
@@ -61,7 +64,7 @@ final class ArcaneLingeringVeinVisual extends CrystalVeinVisual {
         long now = ClientCharges.ticks();
         if (wake == null) {
             linger = Math.max(1, vein.linger());
-            wake = new VeinWake(linger + 1);
+            wake = new VeinWake(linger + 1, MARK_SPACING);
         }
         wake.follow(vein, now);
         written.each(vein, (at, dir, n, side) -> ArcaneRuneVeinVisual.write(runes, runeInk, vein, r, now, at, dir, n, side, count++, linger,
@@ -78,7 +81,7 @@ final class ArcaneLingeringVeinVisual extends CrystalVeinVisual {
         if (!c.big()) return;
         long now = ClientCharges.ticks();
         // A wink at its point as it reaches its full height.
-        glints.add(c.top(), now + 2, 7 + r.nextInt(3)).size(c.radius() * 2.6f, .03f).roll(r.nextFloat(), 0).color(HOT, PINK).fade(.1f, .3f);
+        if (!glints.full()) glints.add(c.top(), now + 2, 7 + r.nextInt(3)).size(c.radius() * 2.6f, .03f).roll(r.nextFloat(), 0).color(HOT, PINK).fade(.1f, .3f);
         // Chips knocked off as it breaks out, flung up and out and settling.
         Vec3 foot = c.base().add(c.axis().scale(c.length() * .15f));
         for (int k = 0; k < 2; k++) {
@@ -87,8 +90,12 @@ final class ArcaneLingeringVeinVisual extends CrystalVeinVisual {
         }
     }
 
-    /** A chip of crystal at {@code at}, moving {@code v}, tumbling as it goes, for {@code life} ticks; floating, or falling back if it {@code falls}. */
+    /**
+     * A chip of crystal at {@code at}, moving {@code v}, tumbling as it goes, for {@code life} ticks; floating, or falling
+     * back if it {@code falls}. Skipped while the list is full.
+     */
     private void chip(Vec3 at, Vec3 v, RandomSource r, long now, int life, boolean falls) {
+        if (chips.full()) return;
         float size = .035f + .03f * r.nextFloat();
         chips.add(at, now, life).vel(v).drag(falls ? .88f : .97f).accel(falls ? new Vec3(0, -.004, 0) : Vec3.ZERO).frame(r.nextInt(2)).size(size, size * .6f)
                 .roll(r.nextFloat() * 6, (r.nextFloat() - .5f) * .5f).color(PINK, VIOLET).alpha(.95f).fade(.05f, .6f);
@@ -116,13 +123,14 @@ final class ArcaneLingeringVeinVisual extends CrystalVeinVisual {
             chip(at, vein.normal().scale(.012 + .008 * r.nextDouble()).add(c.x().scale(.004)), r, now, 30 + r.nextInt(16), false);
         }
         c = any(r);
-        if (c != null && c.big() && c.out(now) > .9f && c.dissolved(now) <= 0 && r.nextInt(3) == 0) {
+        if (c != null && c.big() && c.out(now) > .9f && c.dissolved(now) <= 0 && r.nextInt(3) == 0 && !glints.full()) {
             Vec3 at = c.base().add(c.axis().scale(c.length() * (.4 + .45 * r.nextDouble())))
                     .add(c.x().scale(c.radius() * .8 * (r.nextBoolean() ? 1 : -1)));
             glints.add(at, now, 8 + r.nextInt(6)).size(.1f + .08f * r.nextFloat(), .03f).roll(r.nextFloat(), 0).color(HOT, LILAC).fade(.3f, .45f);
         }
         c = any(r);
-        if (c != null && c.big() && c.dissolved(now) <= 0 && r.nextInt(14) == 0) {
+        // A rune floating away; skipped while the lists are full, so it never takes the place of one written into the band.
+        if (c != null && c.big() && c.dissolved(now) <= 0 && r.nextInt(14) == 0 && !runes.full() && !runeInk.full()) {
             Vec3 n = vein.normal();
             Vec3 at = c.base().add(c.axis().scale(c.length() * .2)).add(c.x().scale(c.radius() * 2.5));
             Vec3 v = n.scale(.02 + .01 * r.nextDouble()).add(c.x().scale(.006));
@@ -133,8 +141,9 @@ final class ArcaneLingeringVeinVisual extends CrystalVeinVisual {
         }
     }
 
-    /** A mote of stardust drifting up off the surface facing {@code n}, {@code scale} its usual size. */
+    /** A mote of stardust drifting up off the surface facing {@code n}, {@code scale} its usual size; skipped while the list is full. */
     private void mote(Vec3 at, Vec3 n, RandomSource r, long now, float scale) {
+        if (dust.full()) return;
         Vec3 v = n.scale(.006 + .008 * r.nextDouble()).add(r.nextGaussian() * .003, r.nextGaussian() * .003, r.nextGaussian() * .003);
         dust.add(at, now, 26 + r.nextInt(20)).vel(v).drag(.97f).size((.025f + .015f * r.nextFloat()) * scale, .01f).color(HOT, PINK).fade(.2f, .55f);
     }
@@ -158,30 +167,40 @@ final class ArcaneLingeringVeinVisual extends CrystalVeinVisual {
         VfxParts.View view = VfxParts.View.of(camera);
         // All after the crystals, so the crystals hide what is behind them; in layers, as vanilla draws one order's custom
         // geometry in no set order: the ground's shade, its glow, then the runes and the rest over it, deep copies first.
+        // Submitted lowest layer first, as a shader pack draws them in the order they come.
         OrderedSubmitNodeCollector shade = out.order(1), ground = out.order(2), ink = out.order(3), glow = out.order(4);
         Vec3 n = vein.normal();
         Vec3 a = Math.abs(n.y) < .9 ? new Vec3(0, 1, 0).cross(n).normalize() : new Vec3(1, 0, 0), b = n.cross(a);
+        boolean near = near(vein, view.cam());
         pose.pushPose();
         pose.translate(-camera.pos.x, -camera.pos.y, -camera.pos.z);
+        if (!crystals.isEmpty()) shade.submitCustomGeometry(pose, GLOW_INK, (p, buf) -> {
+            for (VeinCrystals.Crystal c : crystals.crystals()) if (c.big()) foot(p, buf, c, n, a, b, now, 6, .3f, INK);
+        });
         ArcaneRuneVeinVisual.band(wake, pose, shade, ground, now, vein.width(), .75f, this::kept, ArcaneLingeringVeinVisual::hue);
-        if (!crystals.isEmpty()) {
-            shade.submitCustomGeometry(pose, GLOW_INK, (p, buf) -> {
-                for (VeinCrystals.Crystal c : crystals.crystals()) if (c.big()) foot(p, buf, c, n, a, b, now, 6, .3f, INK);
-            });
-            ground.submitCustomGeometry(pose, GLOW, (p, buf) -> {
-                for (VeinCrystals.Crystal c : crystals.crystals()) if (c.big()) foot(p, buf, c, n, a, b, now, 5, .55f, PINK);
-            });
-        }
+        if (!crystals.isEmpty()) ground.submitCustomGeometry(pose, GLOW, (p, buf) -> {
+            for (VeinCrystals.Crystal c : crystals.crystals()) if (c.big()) foot(p, buf, c, n, a, b, now, 5, .55f, PINK);
+        });
         runeInk.submit(pose, ink, RUNES_INK, view, now);
+        if (near) chips.submit(pose, ink, CHIPS, view, now);
         runes.submit(pose, glow, RUNES, view, now);
-        chips.submit(pose, ink, CHIPS, view, now);
-        dust.submit(pose, glow, DOT, view, now);
-        glints.submit(pose, glow, GLINT, view, now);
+        if (near) {
+            dust.submit(pose, glow, DOT, view, now);
+            glints.submit(pose, glow, GLINT, view, now);
+        }
         // Where it stopped on something, a ring of light running out along the surface.
         float hit = vein.ended() && vein.struck() ? (float) (vein.sinceEnd() - 1 + (ClientCharges.frozen() ? 0 : partialTick)) / 10 : 1;
         if (hit >= 0 && hit < 1) ArcaneRuneVeinVisual.halo(glow, pose, vein.pos().add(n.scale(.03)), a, b, Math.max(.6f, vein.width()),
                 hit, VfxParts.fade(view.cam(), vein.pos(), .5, 1.5));
         pose.popPose();
+    }
+
+    /** Whether the head or any crystal is within {@link ArcaneRuneVeinVisual#FAR} of the camera: past that the small motes are not drawn. */
+    private boolean near(LiveVein vein, Vec3 cam) {
+        double far = FAR * FAR;
+        if (vein.pos().distanceToSqr(cam) < far) return true;
+        for (VeinCrystals.Crystal c : crystals.crystals()) if (c.base().distanceToSqr(cam) < far) return true;
+        return false;
     }
 
     /** How strong the band is {@code age} ticks after the head passed: there as long as the crystals laid then, going as they sink. */

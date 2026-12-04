@@ -69,8 +69,8 @@ final class ArcaneRuneVeinVisual implements VeinVisual {
     private static final double WRITTEN_PER_BLOCK = 1.8, LOOSE_PER_BLOCK = 1.6;
     /** The most runes written into the band at once; runes circling the head. */
     private static final int MAX_WRITTEN = 48, ORBIT = 6;
-    /** Past this far from the camera the small motes are not drawn. */
-    private static final double FAR = 40;
+    /** Past this far from the camera the small motes are not drawn (the lingering look's too). */
+    static final double FAR = 40;
 
     /** A rune written into the band at {@code at}, lying in the surface ({@code side} across, {@code dir} up the glyph). */
     private record Written(Vec3 at, Vec3 side, Vec3 dir, int frame, float size, float roll, long born) {}
@@ -99,8 +99,8 @@ final class ArcaneRuneVeinVisual implements VeinVisual {
             wake.follow(vein, now);
             light = level.getMaxLocalRawBrightness(BlockPos.containing(vein.pos().add(vein.normal().scale(.5)))) / 15f;
             room = Double.MAX_VALUE;
-            for (LiveVein o : VeinVisuals.all())
-                if (o != vein && o.id() == vein.id() && !o.ended()) room = Math.min(room, o.pos().distanceTo(vein.pos()));
+            for (LiveVein o : VeinVisuals.crawling(vein.id()))
+                if (o != vein && !o.ended()) room = Math.min(room, o.pos().distanceTo(vein.pos()));
             written.each(vein, (at, dir, n, side) -> inscribe(vein, r, now, at, dir, n, side));
             loosed.each(vein, (at, dir, n, side) -> loose(vein, r, now, at, dir, n, side));
             sparkle(vein, r, now);
@@ -117,9 +117,12 @@ final class ArcaneRuneVeinVisual implements VeinVisual {
                 || !glints.isEmpty();
     }
 
-    /** A rune written into the middle of the band, reading along the way; never the same glyph twice running. */
+    /**
+     * A rune written into the middle of the band, reading along the way; never the same glyph twice running. When the
+     * inscription is full the oldest rune (already fading) makes room, so the fresh band behind the seal is never blank.
+     */
     private void inscribe(LiveVein vein, RandomSource r, long now, Vec3 at, Vec3 dir, Vec3 n, Vec3 side) {
-        if (inscription.size() >= MAX_WRITTEN) return;
+        if (inscription.size() >= MAX_WRITTEN) inscription.removeFirst();
         lastFrame = (lastFrame + 1 + r.nextInt(8)) % 9;
         float size = .22f * Math.max(.75f, vein.width());
         inscription.addLast(new Written(at.add(n.scale(.03)), side, dir, lastFrame, size, (r.nextFloat() - .5f) * .3f, now));
@@ -140,8 +143,9 @@ final class ArcaneRuneVeinVisual implements VeinVisual {
         runes.add(p, now, life).flat(side, dir).frame(frame).size(size * 1.2f, size).roll(roll, 0).color(from, to).fade(.02f, out);
     }
 
-    /** A rune peeling off the band and floating up and back, facing the camera, turning a little. */
+    /** A rune peeling off the band and floating up and back, facing the camera, turning a little; skipped while the lists are full. */
     private void loose(LiveVein vein, RandomSource r, long now, Vec3 at, Vec3 dir, Vec3 n, Vec3 side) {
+        if (runes.full() || runeInk.full()) return;
         float w = Math.max(.6f, vein.width());
         Vec3 p = at.add(side.scale(r.nextGaussian() * .22 * w)).add(n.scale(.12));
         Vec3 v = n.scale(.035 + .02 * r.nextDouble()).add(side.scale((r.nextDouble() - .5) * .03)).subtract(dir.scale(.01));
@@ -153,7 +157,7 @@ final class ArcaneRuneVeinVisual implements VeinVisual {
 
     /**
      * Each tick the head crawls: stardust rising off the fresh band, four-point glints winking over it, and glints and
-     * dust thrown off the crescent's leading edge.
+     * dust thrown off the crescent's leading edge; each skipped while its list is full (the struck burst makes room).
      */
     private void sparkle(LiveVein vein, RandomSource r, long now) {
         Vec3 n = vein.normal(), dir = vein.dir(), head = vein.pos();
@@ -162,12 +166,13 @@ final class ArcaneRuneVeinVisual implements VeinVisual {
         // Among a ring's crowded heads fewer, or their stardust piles up white.
         boolean crowded = room < 2 * w;
         for (int k = crowded ? 3 : 0; k < 4; k++) {
+            if (dust.full()) break;
             Vec3 p = head.add(side.scale(r.nextGaussian() * .3 * w)).add(dir.scale(-r.nextDouble() * 2)).add(n.scale(.04 + .15 * r.nextDouble()));
             Vec3 v = n.scale(.01 + .016 * r.nextDouble()).add(r.nextGaussian() * .004, r.nextGaussian() * .004, r.nextGaussian() * .004);
             dust.add(p, now, 18 + r.nextInt(16)).vel(v).drag(.95f).size(.04f + .03f * r.nextFloat(), .012f).color(HOT, MAGENTA).fade(.1f, .5f);
         }
         for (int k = crowded ? 1 : 0; k < 2; k++) {
-            if (r.nextFloat() > .7f) continue;
+            if (r.nextFloat() > .7f || glints.full()) continue;
             Vec3 p = head.add(dir.scale(-.4 - r.nextDouble() * 2.4)).add(side.scale(r.nextGaussian() * .3 * w)).add(n.scale(.06 + .3 * r.nextDouble()));
             glints.add(p, now, 8 + r.nextInt(7)).size(.16f + .14f * r.nextFloat(), .04f).roll(r.nextFloat() * .8f, 0).color(HOT, MAGENTA)
                     .fade(.2f, .4f);
@@ -175,19 +180,23 @@ final class ArcaneRuneVeinVisual implements VeinVisual {
         // Off the crescent's leading edge, somewhere between its foot and its crest.
         double t = .2 + .65 * r.nextDouble();
         Vec3 edge = head.add(dir.scale(crescentAhead(vein) + edgeX(t) * bladeLong(vein))).add(n.scale(edgeY(t) * bladeHigh(vein)));
-        if (r.nextFloat() < .6f) {
+        if (r.nextFloat() < .6f && !glints.full()) {
             Vec3 v = dir.scale(.02 + .04 * r.nextDouble()).add(n.scale(.02 + .03 * r.nextDouble())).add(side.scale(r.nextGaussian() * .02));
             glints.add(edge, now, 7 + r.nextInt(5)).vel(v).drag(.9f).size(.12f + .1f * r.nextFloat(), .03f).roll(r.nextFloat(), 0)
                     .color(HOT, MAGENTA).fade(.1f, .4f);
         }
         for (int k = crowded ? 1 : 0; k < 2; k++) {
+            if (dust.full()) break;
             Vec3 v = dir.scale(-.03 - .03 * r.nextDouble()).add(n.scale(.01 * r.nextDouble())).add(side.scale(r.nextGaussian() * .015));
             dust.add(edge.add(side.scale(r.nextGaussian() * .1)), now, 12 + r.nextInt(8)).vel(v).drag(.93f).size(.035f + .02f * r.nextFloat(), .01f)
                     .color(BLUSH, MAGENTA).fade(.05f, .5f);
         }
     }
 
-    /** The head stopped on something: the seal breaks into a ring of runes flung out along the surface, with glints and stardust. */
+    /**
+     * The head stopped on something: the seal breaks into a ring of runes flung out along the surface, with glints and
+     * stardust. All of it is laid even when the lists are full of the trail's motes (they make room, the furthest gone first).
+     */
     private void burst(Level level, LiveVein vein, RandomSource r, long now) {
         burstAt = now;
         Vec3 n = vein.normal(), dir = vein.dir(), c = vein.pos().add(n.scale(.04));
@@ -214,10 +223,13 @@ final class ArcaneRuneVeinVisual implements VeinVisual {
             glints.add(p, now + r.nextInt(3), 8 + r.nextInt(5)).size(.28f + .15f * r.nextFloat(), .05f).roll(r.nextFloat(), 0).color(HOT, MAGENTA)
                     .fade(.1f, .3f);
         }
-        // A few bright vanilla sparks drifting off (the element's own witch particles read as dark specks on the flash).
+        // A few bright vanilla sparks drifting off the surface (the element's own witch particles read as dark specks on the flash).
         Vec3 at = vein.pos().add(n.scale(vein.height() / 2));
-        for (int k = 0; k < 6; k++) level.addParticle(ParticleTypes.END_ROD, at.x + r.nextGaussian() * .3 * w, at.y + r.nextGaussian() * .3,
-                at.z + r.nextGaussian() * .3 * w, r.nextGaussian() * .04, .02 + .03 * r.nextDouble(), r.nextGaussian() * .04);
+        for (int k = 0; k < 6; k++) {
+            Vec3 p = at.add(side.scale(r.nextGaussian() * .3 * w)).add(dir.scale(r.nextGaussian() * .3 * w)).add(n.scale(r.nextGaussian() * .3));
+            Vec3 v = n.scale(.02 + .03 * r.nextDouble()).add(side.scale(r.nextGaussian() * .04)).add(dir.scale(r.nextGaussian() * .04));
+            level.addParticle(ParticleTypes.END_ROD, p.x, p.y, p.z, v.x, v.y, v.z);
+        }
     }
 
     @Override
