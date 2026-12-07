@@ -87,6 +87,9 @@ public abstract class VeinTour implements UIScenario {
         public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {}
     }
 
+    /** Whether the player had the autosave note shown, to put back after the tour. */
+    private static @Nullable Boolean autosaveNote;
+
     /** Whether the integrated server has stopped ticking (or there is none to stop). */
     private static boolean serverStill() {
         IntegratedServer server = Minecraft.getInstance().getSingleplayerServer();
@@ -140,6 +143,11 @@ public abstract class VeinTour implements UIScenario {
                 // A wall four high across the line at z 14.
                 .fill(new BlockPos(-14, 101, 14), new BlockPos(14, 104, 14), Blocks.STONE_BRICKS.defaultBlockState())
                 .step("start from nothing", ctx -> VeinVisuals.substitute(visuals()))
+                // Each shot pauses the game, and the server saves as it pauses: no "saving" note in the corner of the shots.
+                .step("no autosave note", ctx -> {
+                    autosaveNote = Minecraft.getInstance().options.showAutosaveIndicator().get();
+                    Minecraft.getInstance().options.showAutosaveIndicator().set(false);
+                })
                 .ticks(2);
 
         // Passing over the ground, seen from the side.
@@ -197,6 +205,8 @@ public abstract class VeinTour implements UIScenario {
         extra(s);
         s.teardown("restore", ctx -> {
             if (Minecraft.getInstance().screen instanceof Still) Minecraft.getInstance().setScreen(null);
+            if (autosaveNote != null) Minecraft.getInstance().options.showAutosaveIndicator().set(autosaveNote);
+            autosaveNote = null;
             ClientCharges.freeze(false);
             VeinVisuals.substitute(null);
         });
