@@ -25,9 +25,9 @@
 | 生命 | 翠绿的生长之潮，卷起叶片花瓣，沿途短暂长出原版花草再缩回（参考 `ElementalSlash_Nature`、`EnchantedGround_Nature`） | 荆棘藤蔓（参考 `NS_RoundedVine_Forest`） |
 | 雷 | 电光新月斩，身后拖着每刻重新分叉的粗闪电，地面烙下由白转蓝、转靛的雷痕（参考 `ElementalSlash_Shock_Blue`） | 不用尖刺：带电的地面，电网和裂纹上电弧不停跃起，不时窜起高 2–3 格的闪电，到时从最早的一段放电熄灭（参考 `EnchantedGround_Shock`） |
 | 虚空 | 虚空之眼贴地滚过，身后撕开透出星空的裂口，随即合拢并震出冲击环（参考 `ElementalSlash_Void`、`BlackHole_Void_Loop`） | 不用尖刺：持续张开的裂隙，内里是有纵深的星空，上方浮着地面碎块和小虚空球（参考 `EnchantedGround_Void`） |
-| 奥术 | 紫色弧光斩和旋转的法阵，大符文绕法阵飞转，地面留下写满符文的铭文带（参考 `ElementalSlash_Arcane`、`EnchantedGround_Arcane`） | 半透明的兰紫色晶簇，立在写满符文的魔力带上（参考 `Impale_Arcane`） |
+| 奥术 | 紫色弧光斩，大符文绕着头部飞转，地面留下写满符文的铭文带（参考 `ElementalSlash_Arcane`、`EnchantedGround_Arcane`） | 半透明的兰紫色晶簇，立在写满符文的魔力带上（参考 `Impale_Arcane`） |
 
-划过的外观在头部骑着新月斩、法阵或虚空之眼，并在地面留下几秒内消失的痕迹；雷和虚空的「留下」不用尖刺。
+划过的外观在头部骑着新月斩或虚空之眼，并在地面留下几秒内消失的痕迹；雷和虚空的「留下」不用尖刺。
 
 参考是维护者 Unity 工程里 Piloto Studio 的 *Elemental VFX Mega Bundle*（不在仓库里，路径 `Assets/Piloto Studio/Elemental VFX Mega Bundle/<元素>/`）：
 
@@ -163,7 +163,7 @@
 
 ### `VeinVisuals.crawling(id)`
 
-同一个游脉还在爬的头部（包括自己），每刻只建一次索引。环扩的头部挤在一起时，外观靠它把法阵、碎屑、亮光减淡；不要每刻遍历 `VeinVisuals.all()`。
+同一个游脉还在爬的头部（包括自己），每刻只建一次索引。环扩的头部挤在一起时，外观靠它把符文、碎屑、亮光减淡；不要每刻遍历 `VeinVisuals.all()`。
 
 ## 分工
 
