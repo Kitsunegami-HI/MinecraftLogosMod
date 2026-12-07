@@ -16,8 +16,13 @@ import dev.logos.client.VeinVisuals;
 import dev.logos.lang.Element;
 import dev.logos.runtime.Casting;
 import dev.logos.runtime.PlayerMagic;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
@@ -60,10 +65,49 @@ public abstract class VeinTour implements UIScenario {
             throw new IllegalStateException("real test spell was refused: " + source);
     }
 
-    /** A screenshot with the client's clock stopped ({@link ClientCharges#freeze}), so it is caught when the tour says. */
+    /**
+     * A screen that draws nothing and pauses the game while it is open: and with it the integrated server, which would
+     * otherwise run on while the client's clock is stopped and a shot is caught (slow in a big window), and drop a
+     * lingering vein before the client's clock has got to its fading. (Not an overlay: the test runner waits out those.)
+     */
+    private static final class Still extends Screen {
+        Still() {
+            super(Component.empty());
+        }
+
+        @Override
+        public boolean isPauseScreen() {
+            return true;
+        }
+
+        @Override
+        public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {}
+
+        @Override
+        public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {}
+    }
+
+    /** Whether the integrated server has stopped ticking (or there is none to stop). */
+    private static boolean serverStill() {
+        IntegratedServer server = Minecraft.getInstance().getSingleplayerServer();
+        return server == null || server.isPaused();
+    }
+
+    /**
+     * A screenshot with the client's clock stopped ({@link ClientCharges#freeze}) and the server paused, so it is caught
+     * when the tour says and the two clocks still agree after it.
+     */
     protected static ScenarioBuilder shot(ScenarioBuilder s, String name) {
-        return s.step("hold still for " + name, ctx -> ClientCharges.freeze(true)).screenshot(name)
-                .step("go on after " + name, ctx -> ClientCharges.freeze(false));
+        return s.step("hold still for " + name, ctx -> {
+                    ClientCharges.freeze(true);
+                    Minecraft.getInstance().setScreen(new Still());
+                })
+                .waitUntil("the server holds still for " + name, ctx -> serverStill())
+                .screenshot(name)
+                .step("go on after " + name, ctx -> {
+                    if (Minecraft.getInstance().screen instanceof Still) Minecraft.getInstance().setScreen(null);
+                    ClientCharges.freeze(false);
+                });
     }
 
     private static boolean gone() {
@@ -152,6 +196,7 @@ public abstract class VeinTour implements UIScenario {
         s.waitUntil("it faded by night", ctx -> gone()).runCommand("time set noon");
         extra(s);
         s.teardown("restore", ctx -> {
+            if (Minecraft.getInstance().screen instanceof Still) Minecraft.getInstance().setScreen(null);
             ClientCharges.freeze(false);
             VeinVisuals.substitute(null);
         });
