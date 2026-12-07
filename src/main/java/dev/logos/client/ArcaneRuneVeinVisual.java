@@ -24,15 +24,13 @@ import net.minecraft.world.phys.Vec3;
  * behind, after Piloto's {@code ElementalSlash_Arcane} (an electric violet sweep with a silky body, hot pink glints, a
  * burst of runes) and {@code EnchantedGround_Arcane} (runes lying on the ground), in the reference's electric violet
  * and hot pink. Like the other passing looks it rides a crescent ({@link VeinWake#crescent}): a deep violet sweep
- * streaming with magenta light under a white-hot edge, throwing glints and stardust off it. Just behind it a seal
- * twice the vein's width lies on the surface, the arcane field's astrolabe and its inner wheel turning against each
- * other round a white heart, a soft column of light rising from it, and a tilted ring of big runes circles it. Behind
- * it the ground keeps for two seconds an inscription: a band of mana on deep violet, its edges weaving a chain of
- * cartouches with a rune written white in each, cooling from rose to violet; runes peel off it and float up, glints
- * wink and stardust rises over it. Every bright part lies on a blended deep violet copy of itself, so it reads violet
- * and rose rather than washed out on pale stone at noon; by night the inscription and the seal throw a violet light on
- * the ground round them. Where the head stops on something the seal flares and breaks into a ring of runes and a ring
- * of light. Among a ring's crowded heads the seals shrink and fewer runes circle them, so they do not pile up white.
+ * streaming with magenta light under a white-hot edge, throwing glints and stardust off it, and a tilted ring of big
+ * runes circles the head. Behind it the ground keeps for two seconds an inscription: a band of mana on deep violet,
+ * its edges weaving a chain of cartouches with a rune written white in each, cooling from rose to violet; runes peel
+ * off it and float up, glints wink and stardust rises over it. Every bright part lies on a blended deep violet copy of
+ * itself, so it reads violet and rose rather than washed out on pale stone at noon; by night the inscription throws a
+ * violet light on the ground round it. Where the head stops on something the crescent breaks into a ring of runes and
+ * a ring of light. Among a ring's crowded heads fewer runes circle each, so they do not pile up white.
  */
 final class ArcaneRuneVeinVisual implements VeinVisual {
     /**
@@ -49,10 +47,9 @@ final class ArcaneRuneVeinVisual implements VeinVisual {
     /** The band and ring the lingering look shares ({@link #band}, {@link #halo}). */
     private static final RenderType SHADE = VfxParts.blend("arcane_ray/fuzz"), HALO = VfxParts.add("arcane_impact/halo"),
             BAND = VfxParts.add("arcane_ray/starry"), THREADS = VfxParts.add("arcane/trail_inner");
-    /** The seal: the astrolabe and the wheel inside it, the disc it lies on (the soft mote's plateau) and its light. */
-    private static final RenderType ASTROLABE = VfxParts.add("arcane_charge/circle_04"), WHEEL = VfxParts.add("arcane_charge/circle_12"),
-            DISC = VfxParts.blend("arcane_impact/mote"), LIGHT = VfxParts.add("arcane_impact/mote"), GLOW = VfxParts.add("arcane_impact/glow"),
-            COLUMN = VfxParts.add("charge/pillar"), FLASH = VfxParts.add("arcane_impact/rays");
+    /** The deep violet the inscription lies on and its light on the ground (the soft mote's plateau), glows, the struck flash. */
+    private static final RenderType DISC = VfxParts.blend("arcane_impact/mote"), LIGHT = VfxParts.add("arcane_impact/mote"),
+            GLOW = VfxParts.add("arcane_impact/glow"), FLASH = VfxParts.add("arcane_impact/rays");
     private static final RenderType RUNES = VfxParts.add("arcane_ray/runes"), RUNES_INK = VfxParts.blend("arcane_ray/runes"),
             DOT = VfxParts.add("arcane_ray/dot"), GLINT = VfxParts.add("arcane_ray/glint");
     /** The projectile's outer trail, tiled along the band into a chain of cartouches. */
@@ -64,7 +61,7 @@ final class ArcaneRuneVeinVisual implements VeinVisual {
     /** Ticks the inscription stays behind the head. */
     private static final int KEEP = 40;
     /**
-     * Ticks the seal and crescent take to open as the head sets off, and to break up once it has stopped; ticks the
+     * Ticks the crescent and its runes take to open as the head sets off, and to break up once it has stopped; ticks the
      * flash plays; ticks a written rune made to go before its time takes to fade out.
      */
     private static final float OPEN = 4, BREAK = 7, BURST = 9, EARLY = 4;
@@ -122,7 +119,7 @@ final class ArcaneRuneVeinVisual implements VeinVisual {
     private final VeinMotes dust = new VeinMotes(110), glints = new VeinMotes(36);
     private long born = Long.MIN_VALUE, burstAt = Long.MIN_VALUE;
     private float seed, light = 1;
-    /** How far the nearest other head of the same vein is (a ring's heads crowd together), so the seals do not pile up. */
+    /** How far the nearest other head of the same vein is (a ring's heads crowd together), so their runes do not pile up. */
     private double room = Double.MAX_VALUE;
     private int lastFrame;
 
@@ -160,7 +157,7 @@ final class ArcaneRuneVeinVisual implements VeinVisual {
     /**
      * A rune written into the middle of the band, reading along the way; never the same glyph twice running. The band
      * holds all the fastest vein writes; should it still be full (a drop down a ledge writes more), the oldest rune still
-     * showing fades out over a few ticks to make room, so the fresh band behind the seal is never blank.
+     * showing fades out over a few ticks to make room, so the fresh band behind the head is never blank.
      */
     private void inscribe(LiveVein vein, RandomSource r, long now, Vec3 at, Vec3 dir, Vec3 n, Vec3 side) {
         // Those made to go early are the oldest, at the front.
@@ -244,7 +241,7 @@ final class ArcaneRuneVeinVisual implements VeinVisual {
     }
 
     /**
-     * The head stopped on something: the seal breaks into a ring of runes flung out along the surface, with glints and
+     * The head stopped on something: the crescent breaks into a ring of runes flung out along the surface, with glints and
      * stardust. All of it is laid even when the lists are full of the trail's motes (they make room, the furthest gone first).
      */
     private void burst(Level level, LiveVein vein, RandomSource r, long now) {
@@ -294,48 +291,41 @@ final class ArcaneRuneVeinVisual implements VeinVisual {
         float open = backOut(Mth.clamp((float) (now - born) / OPEN, 0, 1));
         float broken = vein.ended() ? Mth.clamp((vein.sinceEnd() - 1 + pt) / BREAK, 0, 1) : 0;
         boolean near = view.cam().distanceTo(head) < FAR, trail = wake.marks().size() > 1;
-        Seal seal = broken < 1 && along.lengthSqr() > 1e-6 ? new Seal(vein, view, head, n, along.normalize(), now, open, broken) : null;
+        Crest crest = broken < 1 && along.lengthSqr() > 1e-6 ? new Crest(vein, view, head, n, along.normalize(), now, open, broken) : null;
         pose.pushPose();
         pose.translate(-camera.pos.x, -camera.pos.y, -camera.pos.z);
-        // In layers, as vanilla draws one order's custom geometry in no set order: the deep violet everything on the
-        // ground lies on, the light lying on the ground (and the column, which the crescent's body then covers), the deep
-        // copies of what stands over it (the crescent's body, the runes' outlines), and last the light of all that.
+        // In layers, as vanilla draws one order's custom geometry in no set order: the deep violet the inscription lies
+        // on, the light lying on the ground, the deep copies of what stands over it (the crescent's body, the runes'
+        // outlines), and last the light of all that.
         OrderedSubmitNodeCollector shade = out.order(1), ground = out.order(2), deep = out.order(3), glow = out.order(4);
-        if (trail) shade.submitCustomGeometry(pose, DISC, (p, buf) -> inscriptionShade(p, buf, now));
-        if (seal != null) shade.submitCustomGeometry(pose, DISC, seal::shade);
         if (trail) {
+            shade.submitCustomGeometry(pose, DISC, (p, buf) -> inscriptionShade(p, buf, now));
             if (light < .9f) ground.submitCustomGeometry(pose, LIGHT, (p, buf) -> spill(p, buf, now));
             ground.submitCustomGeometry(pose, BAND, (p, buf) -> inscriptionGlow(p, buf, now, false));
             ground.submitCustomGeometry(pose, LENS, (p, buf) -> inscriptionGlow(p, buf, now, true));
         }
-        if (seal != null) {
-            ground.submitCustomGeometry(pose, LIGHT, seal::light);
-            ground.submitCustomGeometry(pose, ASTROLABE, (p, buf) -> seal.circle(p, buf, true));
-            ground.submitCustomGeometry(pose, WHEEL, (p, buf) -> seal.circle(p, buf, false));
-            ground.submitCustomGeometry(pose, COLUMN, seal::column);
-        }
         if (!inscription.isEmpty()) deep.submitCustomGeometry(pose, RUNES_INK, (p, buf) -> inscription(p, buf, view, now, true));
-        if (seal != null) {
-            deep.submitCustomGeometry(pose, RUNES_INK, (p, buf) -> seal.orbit(p, buf, view, true));
-            deep.submitCustomGeometry(pose, SLASH_BODY, (p, buf) -> seal.crescent(p, buf, 0));
+        if (crest != null) {
+            deep.submitCustomGeometry(pose, RUNES_INK, (p, buf) -> crest.orbit(p, buf, view, true));
+            deep.submitCustomGeometry(pose, SLASH_BODY, (p, buf) -> crest.crescent(p, buf, 0));
         }
         runeInk.submit(pose, deep, RUNES_INK, view, now);
         if (!inscription.isEmpty()) glow.submitCustomGeometry(pose, RUNES, (p, buf) -> inscription(p, buf, view, now, false));
         runes.submit(pose, glow, RUNES, view, now);
-        if (seal != null) {
-            glow.submitCustomGeometry(pose, SLASH, (p, buf) -> seal.crescent(p, buf, 1));
+        if (crest != null) {
+            glow.submitCustomGeometry(pose, SLASH, (p, buf) -> crest.crescent(p, buf, 1));
             // The edge twice over, so it burns white through the magenta.
             glow.submitCustomGeometry(pose, EDGE, (p, buf) -> {
-                seal.crescent(p, buf, 2);
-                seal.crescent(p, buf, 2);
+                crest.crescent(p, buf, 2);
+                crest.crescent(p, buf, 2);
             });
             glow.submitCustomGeometry(pose, GLOW, (p, buf) -> {
-                seal.crescent(p, buf, 3);
-                seal.halo(p, buf, view);
-                seal.orbitGlow(p, buf, view);
+                crest.crescent(p, buf, 3);
+                crest.halo(p, buf, view);
+                crest.orbitGlow(p, buf, view);
             });
-            glow.submitCustomGeometry(pose, RUNES, (p, buf) -> seal.orbit(p, buf, view, false));
-            if (near) glow.submitCustomGeometry(pose, DOT, (p, buf) -> seal.tails(p, buf, view));
+            glow.submitCustomGeometry(pose, RUNES, (p, buf) -> crest.orbit(p, buf, view, false));
+            if (near) glow.submitCustomGeometry(pose, DOT, (p, buf) -> crest.tails(p, buf, view));
         }
         if (near) {
             dust.submit(pose, glow, DOT, view, now);
@@ -402,7 +392,7 @@ final class ArcaneRuneVeinVisual implements VeinVisual {
         }
     }
 
-    /** How strong the inscription is {@code age} ticks after the head passed: coming up just behind the seal, gone by {@link #KEEP}. */
+    /** How strong the inscription is {@code age} ticks after the head passed: coming up just behind the head, gone by {@link #KEEP}. */
     private static double fresh(double age) {
         return VfxParts.smooth(0, 1.5f, (float) age) * (1 - VfxParts.smooth(KEEP * .35f, KEEP, (float) age));
     }
@@ -442,7 +432,7 @@ final class ArcaneRuneVeinVisual implements VeinVisual {
                 VfxParts.argb(alpha * (1 - out), VfxParts.lerpColor(HOT, PINK, out))));
     }
 
-    /** The flash where the seal broke on something, facing the camera: rays of white light going hot pink. */
+    /** The flash where the crescent broke on something, facing the camera: rays of white light going hot pink. */
     private void flash(PoseStack.Pose pose, VertexConsumer buf, LiveVein vein, VfxParts.View view, float k) {
         Vec3 at = vein.pos().add(vein.normal().scale(Math.max(.8f, vein.height()) * .55));
         float a = (1 - VfxParts.smooth(.1f, 1, k)) * VfxParts.fade(view.cam(), at, .6, 1.6);
@@ -476,21 +466,21 @@ final class ArcaneRuneVeinVisual implements VeinVisual {
     }
 
     /**
-     * What rides the head this frame, seen from {@code view}: the crescent just ahead of the head and the seal lying a
-     * little behind it on the surface (facing {@code n}, heading {@code dir}), {@code open} how far it has opened and
-     * {@code broken} how far it has broken up since the head stopped.
+     * What rides the head this frame, seen from {@code view}: the crescent just ahead of the head and the ring of runes
+     * circling a point a little behind it on the surface (facing {@code n}, heading {@code dir}), {@code open} how far it
+     * has opened and {@code broken} how far it has broken up since the head stopped.
      */
-    private final class Seal {
+    private final class Crest {
         final LiveVein vein;
         final Vec3 cam, head, at, n, dir, side;
         /**
-         * The seal's half size, how strong it all is, 1 if the head stopped on something, how much it pulses now; how
-         * much room it has, 1 alone, less among a ring's crowded heads.
+         * How far its soft light reaches, how strong it all is, 1 if the head stopped on something, how much it pulses
+         * now; how much room it has, 1 alone, less among a ring's crowded heads.
          */
         final float r, a, flare, broken, open, pulse, room;
         final double now;
 
-        Seal(LiveVein vein, VfxParts.View view, Vec3 head, Vec3 n, Vec3 dir, double now, float open, float broken) {
+        Crest(LiveVein vein, VfxParts.View view, Vec3 head, Vec3 n, Vec3 dir, double now, float open, float broken) {
             float w = Math.max(.6f, vein.width());
             this.vein = vein;
             this.cam = view.cam();
@@ -509,36 +499,7 @@ final class ArcaneRuneVeinVisual implements VeinVisual {
             pulse = .88f + .12f * Mth.sin((float) (now * .3 + seed));
         }
 
-        /** The deep violet disc the seal lies on. */
-        void shade(PoseStack.Pose pose, VertexConsumer buf) {
-            VfxParts.flat(pose, buf, at, side, dir, r * 1.18f, 0, VfxParts.argb(.85f * a, UNDER));
-        }
-
-        /**
-         * The astrolabe ({@code outer}) turning one way, or the wheel inside it the other: rose lines, white-hot in the
-         * wheel, each drawn four times nudged apart so the fine lines still read at a grazing angle and burn white where
-         * the copies overlap.
-         */
-        void circle(PoseStack.Pose pose, VertexConsumer buf, boolean outer) {
-            float size = outer ? r : r * .62f, turn = (float) (outer ? now * .04 : -now * .085);
-            Vec3 c = at.add(n.scale(outer ? .01 : .013));
-            int color = VfxParts.argb((outer ? .4f : .34f) * a * (.9f + .1f * pulse), outer ? ROSE : HOT);
-            double d = size * .007;
-            for (int k = 0; k < 4; k++) {
-                Vec3 o = c.add(side.scale(k == 0 ? d : k == 1 ? -d : 0)).add(dir.scale(k == 2 ? d : k == 3 ? -d : 0));
-                VfxParts.flat(pose, buf, o, side, dir, size, turn, color);
-            }
-        }
-
-        /** The seal's light on the ground: an electric violet wash under it and a white heart. */
-        void light(PoseStack.Pose pose, VertexConsumer buf) {
-            if (light < .9f) VfxParts.flat(pose, buf, at.add(n.scale(.004)), side, dir, r * 1.8f, 0, VfxParts.argb(.75f * (1 - light) * a, ELECTRIC));
-            VfxParts.flat(pose, buf, at.add(n.scale(.006)), side, dir, r * 1.05f, 0, VfxParts.argb(.4f * a * pulse, ELECTRIC));
-            VfxParts.flat(pose, buf, at.add(n.scale(.008)), side, dir, r * .4f, 0, VfxParts.argb(.6f * a * pulse, MAGENTA));
-            VfxParts.flat(pose, buf, at.add(n.scale(.009)), side, dir, r * .15f, 0, VfxParts.argb(.85f * a * pulse, HOT));
-        }
-
-        /** A soft light over the seal's heart, facing the camera, so the head reads from any side; mostly by night. */
+        /** A soft light over the middle of the ring of runes, facing the camera, so the head reads from any side; mostly by night. */
         void halo(PoseStack.Pose pose, VertexConsumer buf, VfxParts.View view) {
             Vec3 c = at.add(n.scale(Math.max(.8f, vein.height()) * .4f));
             float k = a * VfxParts.fade(view.cam(), c, 1, 2.5) * (1 - .55f * light);
@@ -546,31 +507,10 @@ final class ArcaneRuneVeinVisual implements VeinVisual {
             VfxParts.sprite(pose, buf, view, c.subtract(n.scale(.25)), r * .4f, 0, VfxParts.argb(.4f * k * pulse, MAGENTA));
         }
 
-        /** A soft column of light rising off the seal: streaks of light running up a tube that widens and fades as it goes. */
-        void column(PoseStack.Pose pose, VertexConsumer buf) {
-            float high = Math.max(.8f, vein.height()) * 1.7f * Math.min(1, open);
-            tube(pose, buf, at, r * .36f, r * .5f, high, (float) (now * .035), VfxParts.argb(.5f * a, MAGENTA), VfxParts.argb(0, ELECTRIC));
-            tube(pose, buf, at, r * .16f, r * .24f, high * .8f, (float) (now * .05 + .5), VfxParts.argb(.45f * a, BLUSH), VfxParts.argb(0, MAGENTA));
-        }
-
-        private void tube(PoseStack.Pose pose, VertexConsumer buf, Vec3 base, float r0, float r1, float high, float v0, int bottom, int top) {
-            int segments = 14;
-            Vec3 up = n.scale(high);
-            for (int i = 0; i < segments; i++) {
-                double t0 = Math.PI * 2 * i / segments, t1 = Math.PI * 2 * (i + 1) / segments;
-                Vec3 d0 = side.scale(Math.cos(t0)).add(dir.scale(Math.sin(t0))), d1 = side.scale(Math.cos(t1)).add(dir.scale(Math.sin(t1)));
-                float u0 = 2f * i / segments, u1 = 2f * (i + 1) / segments;
-                VfxParts.vertex(pose, buf, base.add(d0.scale(r0)), u0, v0 + 1, bottom);
-                VfxParts.vertex(pose, buf, base.add(up).add(d0.scale(r1)), u0, v0, top);
-                VfxParts.vertex(pose, buf, base.add(up).add(d1.scale(r1)), u1, v0, top);
-                VfxParts.vertex(pose, buf, base.add(d1.scale(r0)), u1, v0 + 1, bottom);
-            }
-        }
-
         /**
          * The crescent riding just ahead of the head: {@code layer} 0 its deep violet body (blended), 1 the magenta
          * light streaming over it, 2 its white-hot edge, 3 a soft violet bloom round it. It flares up as the head sets
-         * off and swells and fades as the seal breaks; close to the camera it fades out.
+         * off and swells and fades as it breaks; close to the camera it fades out.
          */
         void crescent(PoseStack.Pose pose, VertexConsumer buf, int layer) {
             float size = (.65f + .35f * Math.min(1, open)) * (1 + .3f * broken);
@@ -593,9 +533,9 @@ final class ArcaneRuneVeinVisual implements VeinVisual {
         }
 
         /**
-         * The ring of big runes circling the seal, tipped up toward the way it goes (from about 0.4 to 1.4 blocks up):
-         * their deep outlines ({@code ink}) or their bright light, the far side dimmer, now and then one rewritten as
-         * another glyph. They spread out with the seal as it breaks.
+         * The ring of big runes circling just behind the head, tipped up toward the way it goes (from about 0.4 to 1.4
+         * blocks up): their deep outlines ({@code ink}) or their bright light, the far side dimmer, now and then one
+         * rewritten as another glyph. They spread out as the crescent breaks.
          */
         void orbit(PoseStack.Pose pose, VertexConsumer buf, VfxParts.View view, boolean ink) {
             float hgt = Math.max(.8f, vein.height()), size = runeSize();
@@ -656,7 +596,7 @@ final class ArcaneRuneVeinVisual implements VeinVisual {
             return now * .12 + seed;
         }
 
-        /** A point round the ring circling the seal, {@code th} round it, the ring spreading as the seal breaks. */
+        /** A point round the ring of runes, {@code th} round it, the ring spreading as the crescent breaks. */
         private Vec3 ringPoint(double th, float hgt) {
             Vec3 center = at.add(n.scale(.9 * hgt * Math.min(1, open)));
             double radius = Math.max(.6f, vein.width()) * 1.1 * room * (.6 + .4 * Math.min(1, open)) * (1 + 1.2 * broken);
@@ -691,7 +631,7 @@ final class ArcaneRuneVeinVisual implements VeinVisual {
         return side.lengthSqr() < 1e-6 ? Vec3.ZERO : side.normalize();
     }
 
-    /** Up past 1 and back: the seal snapping open. */
+    /** Up past 1 and back: the crescent snapping open. */
     static float backOut(float t) {
         float k = 1.7f, s = t - 1;
         return 1 + s * s * ((k + 1) * s + k);

@@ -1,8 +1,8 @@
 package dev.logos.client;
 
 /**
- * The arcane vein's two looks (see VEIN_VFX.md): passing over the ground, a spell written along it behind a turning
- * seal ({@link ArcaneRuneVeinVisual}); lingering, clear crystals on enchanted ground ({@link ArcaneLingeringVeinVisual}).
+ * The arcane vein's two looks (see VEIN_VFX.md): passing over the ground, a spell slashed and written along it
+ * ({@link ArcaneRuneVeinVisual}); lingering, clear crystals on enchanted ground ({@link ArcaneLingeringVeinVisual}).
  */
 final class ArcaneVeins {
     private ArcaneVeins() {}
