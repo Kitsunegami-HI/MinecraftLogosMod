@@ -118,6 +118,9 @@ public class SpellPageItem extends Item {
             builder.accept(Component.translatable("logos.page.broken").withStyle(ChatFormatting.RED));
             return;
         }
+        // What the server disabled: the page is kept, but can be neither written nor cast.
+        java.util.List<String> off = dev.logos.runtime.DisabledRunes.in(s, true);
+        if (!off.isEmpty()) builder.accept(Component.translatable("logos.page.disabled", dev.logos.runtime.DisabledRunes.names(off)).withStyle(ChatFormatting.RED));
         MutableComponent line = Component.translatable("logos.page.summary", Spell.triggerName(s.trigger()), Node.fmt(s.mana()), Node.fmt(s.stability()));
         if (s.affectsPlayers()) line.append(Component.translatable("logos.page.affects_players"));
         builder.accept(line.withStyle(ChatFormatting.GRAY));

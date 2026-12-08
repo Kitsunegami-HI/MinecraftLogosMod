@@ -287,7 +287,8 @@ final class ManuscriptNode extends CollapsibleInOutNodeElement {
                 String title = rune instanceof dev.logos.graph.EnumValues.Value value ? value.title() : nodeModel.getTitle().getString();
                 String glyph = category.glyph + " ";
                 Component text = Component.literal(title.startsWith(glyph) ? title.substring(glyph.length()) : title);
-                nodeTittle.setText(Sealed.node(rune) ? Sealed.garble(text) : text);
+                // A word (or dimension) the server disabled is struck out in red by its true name.
+                nodeTittle.setText(Sealed.disabled(rune) ? Sealed.strike(text) : Sealed.node(rune) ? Sealed.garble(text) : text);
             }
             if (visitor.hasHint(ChangeHint.STYLE) || visitor.hasHint(ChangeHint.DATA)) {
                 GuiTexture drawn = emblem(rune);

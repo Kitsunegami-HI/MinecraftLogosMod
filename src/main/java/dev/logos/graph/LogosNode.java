@@ -53,6 +53,7 @@ public abstract class LogosNode extends Node {
     public @Nullable UIElement createDescriptionUI() {
         Label label = new Label();
         Component text = Component.literal(category().label() + "\n" + Component.translatableWithFallback(nameKey(), word()).getString() + "\n\n" + doc());
+        if (Sealed.disabled(this)) text = Component.translatable("logos.disabled.sealed").withStyle(net.minecraft.ChatFormatting.DARK_RED).append("\n").append(text);
         label.setText(Sealed.node(this) ? Sealed.garble(text) : text);
         label.textStyle(s -> s.textWrap(TextWrap.WRAP).adaptiveHeight(true));
         label.layout(l -> l.widthPercent(100));

@@ -137,6 +137,12 @@ public final class VoiceCasting {
         // From here the press is spent: whatever happens, it stays down doing nothing more until let go,
         // so a held right-click does not start listening again (a fresh press does).
         m.listen = null;
+        // A spell the server disabled: nothing is cast, and all gathered while listening goes back.
+        if (DisabledRunes.refuse(player, entry.spell())) {
+            refund(player, l.injected);
+            Charging.hide(player);
+            return;
+        }
         boolean chant = WandCharmItem.on(wand, LogosMod.CHANT_CHARM.get());
         if (l.staff) {
             if (StaffCharging.cast(player, wand, entry) && chant) m.chanting = entry.page();

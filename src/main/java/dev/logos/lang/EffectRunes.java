@@ -471,12 +471,18 @@ final class EffectRunes {
                 .exec(EffectRunes::execute);
         def("blink", EFFECT, ACTION).p("pos", POS).eachOr("target", "caster").stab(2)
                 .doc("把目标瞬移到某位置，可以跨维度（配合 in-dimension）。目标不写时是施法者自己；也可以接 target 或实体群，"
-                        + "其他玩家需要 :players true。每个目标 2 + 每格 0.5 魔力（按它自己走的距离），跨维度另加 20")
+                        + "其他玩家需要 :players true。每个目标 2 + 每格 0.5 魔力（按它自己走的距离），跨维度另加 20。"
+                        + "进不了服务器禁用的维度（disabledDimensions）")
                 .exec((n, c) -> {
                     Place p = place(n.arg(0), c);
                     for (Entity t : anyEntities(n.arg(1), c)) {
                         if (c.inst().dead) return null;
                         boolean cross = p.level() != t.level();
+                        // Into a dimension the server disabled no one goes, however the place was found (an anchor, a familiar).
+                        if (cross && !dev.logos.runtime.DisabledRunes.reachable(p.level())) {
+                            c.inst().terminate(Component.translatable("logos.spell.end.disabled_dimension", p.level().dimension().identifier().toString()));
+                            return null;
+                        }
                         double cost = 2 + (cross ? 20 : 0.5 * p.pos().distanceTo(t.position()));
                         if (!c.inst().spend(cost, "blink")) return null;
                         Vfx.burst(lv(t), t.position().add(0, t.getBbHeight() / 2, 0), Element.VOID, 20);

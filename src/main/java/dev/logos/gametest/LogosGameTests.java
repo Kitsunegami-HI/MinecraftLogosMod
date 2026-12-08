@@ -40,6 +40,8 @@ public final class LogosGameTests {
     private static final List<String> TESTS = List.of(
             "tier_wands_charge_and_cast", "tier_staffs_fill_and_cast", "tier_last_slot_persists", "blade_staff_weaker_wand_with_an_edge", "blade_staff_sword_and_wand_enchantments", "blade_staff_favours_wraps", "blade_staff_crafted_every_tier", "blade_staff_staff_page_handed_back",
             "player_refusals",
+            "disabled_runes_config_normalizes", "disabled_runes_compile_unaffected", "disabled_runes_write_refused", "disabled_runes_learning", "disabled_runes_player_cast_refused", "disabled_runes_backstop_refunds", "disabled_runes_running_spell_stops",
+            "disabled_runes_emitter_idles", "disabled_runes_lifeform_skips", "disabled_runes_nested_ast", "disabled_runes_launch_no_burn", "disabled_dimensions_unreachable", "disabled_runes_sync_codec", "disabled_runes_ends_incarnation",
             "projectile_impact_expiry", "projectile_impact_wall", "projectile_impact_piercing",
             "hosted_form_fires_on_its_host", "hosted_form_ends_with_its_host", "hosted_form_cast_by_hand_ends", "graph_external_rune", "graph_external_rune_word",
             "example_npc_heal", "root_mana_cap", "example_npc_group_heal", "rune_species_filter", "example_prismatic_volley_budget",
@@ -101,6 +103,20 @@ public final class LogosGameTests {
 
     public LogosGameTests(IEventBus modBus) {
         FUNCTIONS.register("root_mana_cap", () -> RootManaGameTests::cap);
+        FUNCTIONS.register("disabled_runes_config_normalizes", () -> DisabledRuneGameTests::configNormalizes);
+        FUNCTIONS.register("disabled_runes_compile_unaffected", () -> DisabledRuneGameTests::compileUnaffected);
+        FUNCTIONS.register("disabled_runes_write_refused", () -> DisabledRuneGameTests::writeRefused);
+        FUNCTIONS.register("disabled_runes_learning", () -> DisabledRuneGameTests::learning);
+        FUNCTIONS.register("disabled_runes_player_cast_refused", () -> DisabledRuneGameTests::playerCastRefused);
+        FUNCTIONS.register("disabled_runes_backstop_refunds", () -> DisabledRuneGameTests::backstopRefunds);
+        FUNCTIONS.register("disabled_runes_running_spell_stops", () -> DisabledRuneGameTests::runningSpellStops);
+        FUNCTIONS.register("disabled_runes_emitter_idles", () -> DisabledRuneGameTests::emitterIdles);
+        FUNCTIONS.register("disabled_runes_lifeform_skips", () -> DisabledRuneGameTests::lifeformSkips);
+        FUNCTIONS.register("disabled_runes_nested_ast", () -> DisabledRuneGameTests::nestedAst);
+        FUNCTIONS.register("disabled_runes_launch_no_burn", () -> DisabledRuneGameTests::launchNoBurn);
+        FUNCTIONS.register("disabled_dimensions_unreachable", () -> DisabledRuneGameTests::dimensionsUnreachable);
+        FUNCTIONS.register("disabled_runes_sync_codec", () -> DisabledRuneGameTests::syncCodec);
+        FUNCTIONS.register("disabled_runes_ends_incarnation", () -> DisabledRuneGameTests::endsIncarnation);
         FUNCTIONS.register("example_npc_heal", () -> HealingExampleGameTests::single);
         FUNCTIONS.register("example_npc_group_heal", () -> HealingExampleGameTests::group);
         FUNCTIONS.register("rune_species_filter", () -> HealingExampleGameTests::species);
@@ -660,7 +676,8 @@ public final class LogosGameTests {
         Holder<TestEnvironmentDefinition<?>> env = event.registerEnvironment(id("default"), new TestEnvironmentDefinition.AllOf());
         for (String name : java.util.stream.Stream.concat(TESTS.stream(), COMPAT_TESTS.stream()).toList()) {
             // Tests of one environment run side by side, batch by batch: one of its own has the server to itself.
-            Holder<TestEnvironmentDefinition<?>> batch = SpellBudgetGameTests.ALONE.contains(name) ? event.registerEnvironment(id(name), new TestEnvironmentDefinition.AllOf()) : env;
+            boolean alone = SpellBudgetGameTests.ALONE.contains(name) || DisabledRuneGameTests.ALONE.contains(name);
+            Holder<TestEnvironmentDefinition<?>> batch = alone ? event.registerEnvironment(id(name), new TestEnvironmentDefinition.AllOf()) : env;
             event.registerTest(id(name), new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, id(name)),
                     // 400 ticks: polled tests finish as soon as they pass; the headroom is for a loaded machine.
                     new TestData<>(batch, Identifier.withDefaultNamespace("empty"), 400, 0, true, Rotation.NONE, false, 1, 1, false, 16)));

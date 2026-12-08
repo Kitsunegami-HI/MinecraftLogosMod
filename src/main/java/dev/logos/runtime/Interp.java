@@ -9,7 +9,11 @@ import dev.logos.lang.Status;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 
-/** Tree-walking interpreter over the typed AST. */
+/**
+ * Tree-walking interpreter over the typed AST. An add-on that runs another spell's tree should start it as a spell of
+ * its own ({@code new SpellInstance}) or check {@link DisabledRunes#disabledIn} first: a running spell knows only its
+ * own words, so here each rune is checked as it runs, and a disabled one ends the spell.
+ */
 public final class Interp {
     private Interp() {}
 
@@ -19,7 +23,9 @@ public final class Interp {
             case LIT -> n.type == dev.logos.lang.Type.ANCHOR ? anchor((String) n.value, c) : n.value;
             case CTX -> c.lookup((String) n.value);
             case VAR -> c.vars().get((String) n.value);
+            // Each rune is checked against what the server disabled as well: an add-on may run another spell's tree here.
             case CALL -> !c.inst().step() ? null
+                    : DisabledRunes.blocks(n.rune) ? c.inst().endDisabled(n.rune)
                     : wrapped(n, c) ? c.inst().inWrap(() -> n.rune.exec.run(n, c)) : n.rune.exec.run(n, c);
         };
     }

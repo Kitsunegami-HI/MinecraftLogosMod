@@ -90,7 +90,10 @@ public final class GuideRunes {
     }
 
     private static synchronized void ensure() {
-        String now = Minecraft.getInstance().getLanguageManager().getSelected();
+        // Built again for another language, or when the server's disabled words change (they read differently).
+        var player = Minecraft.getInstance().player;
+        String now = Minecraft.getInstance().getLanguageManager().getSelected()
+                + (player == null ? "" : "|" + dev.logos.runtime.RuneKnowledge.of(player).disabled());
         if (now.equals(language)) return;
         build();
         language = now;
@@ -232,13 +235,17 @@ public final class GuideRunes {
             blocks.add(paragraph(t("logos.guide.runes.learn.everyone")));
             return;
         }
+        if (dev.logos.graph.Sealed.disabled.test(lock)) {
+            blocks.add(paragraph(t("logos.guide.runes.learn.disabled")));
+            return;
+        }
         if (Unlocks.STARTING.contains(lock)) {
             blocks.add(paragraph(t("logos.guide.runes.learn.start")));
             return;
         }
         // 启悟之书 teaches everything at once, so it says nothing about where this word in particular is found.
         List<RuneBookItem.Kind> books = new ArrayList<>();
-        for (RuneBookItem.Kind kind : RuneBookItem.Kind.values()) if (!kind.everything() && kind.pool().contains(lock)) books.add(kind);
+        for (RuneBookItem.Kind kind : RuneBookItem.Kind.values()) if (!kind.everything() && kind.pool(true).contains(lock)) books.add(kind);
         if (books.isEmpty()) {
             blocks.add(paragraph(t("logos.guide.runes.learn.none")));
             return;

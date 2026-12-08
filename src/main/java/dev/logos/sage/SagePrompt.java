@@ -84,6 +84,9 @@ public final class SagePrompt {
         }
         sb.append("\n## 示例术式（用 get_example 取全文）\n");
         for (Map.Entry<String, String> e : Examples.ALL.entrySet()) {
+            // An example that uses what the server disabled is no example to follow.
+            var spell = dev.logos.runtime.Casting.compileOrNull(e.getValue());
+            if (spell != null && spell.words().stream().anyMatch(SageRunes::disabled)) continue;
             String first = e.getValue().lines().findFirst().orElse("");
             sb.append(e.getKey()).append(first.startsWith(";") ? " " + first : "").append('\n');
         }

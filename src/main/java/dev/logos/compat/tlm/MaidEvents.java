@@ -135,6 +135,7 @@ final class MaidEvents {
                 if (!SpellPages.isInscribed(page)) continue;
                 Spell s = SpellPages.spell(page);
                 if (s == null || !s.isPassive() || !s.trigger().equals(trigger) || s.stability() > stability) continue;
+                if (!dev.logos.runtime.DisabledRunes.in(s, false).isEmpty()) continue;
                 if (cooldowns.getOrDefault(s.name(), 0L) > now) continue;
                 PageTier tier = SpellPages.tier(page);
                 if (tier == null) tier = PageTier.BASIC;

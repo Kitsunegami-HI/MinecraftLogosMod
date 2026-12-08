@@ -1000,8 +1000,12 @@ public class LogosMod {
         // loading and stay settled (a server's snapshot only renumbers them); the limits can change whenever the file does.
         modBus.addListener((net.neoforged.fml.event.lifecycle.FMLLoadCompleteEvent e) -> dev.logos.runtime.Casting.invalidate());
         modBus.addListener((net.neoforged.fml.event.config.ModConfigEvent.Reloading e) -> dev.logos.runtime.Casting.invalidate());
-        // Clients draw what is not learned garbled only while the server's runeUnlocks binds them.
-        modBus.addListener((net.neoforged.fml.event.config.ModConfigEvent.Reloading e) -> dev.logos.runtime.RuneKnowledge.resyncAll());
+        // Clients draw what is not learned garbled only while the server's runeUnlocks binds them. Logos's own file also
+        // holds the disabled runes and dimensions: that one takes effect and is sent to everyone in one go.
+        modBus.addListener((net.neoforged.fml.event.config.ModConfigEvent.Reloading e) -> {
+            if (e.getConfig().getSpec() == LogosConfig.SPEC) dev.logos.runtime.DisabledRunes.configChanged(e);
+            else dev.logos.runtime.RuneKnowledge.resyncAll();
+        });
         // These listeners were this class's own methods and are still added from here, not by @EventBusSubscriber:
         // listeners of one event and priority run in the order they were added, and the annotated classes' are added
         // only after this constructor. So these stay ahead of the rest of the mod's, as they always ran.

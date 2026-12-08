@@ -27,12 +27,23 @@ final class EnumCatalog {
     record Entry(Kind kind, String id, String name, boolean usable) {
         /** A sealed card is found by no search, so its name stays its own. */
         boolean matches(String query) { return sealed() ? query.isEmpty() : (name + " " + id).toLowerCase(Locale.ROOT).contains(query); }
-        @Override public boolean usable() { return usable && !sealed() && (kind != Kind.CREATURE || EnumPreviews.summonable(id)); }
+        @Override public boolean usable() { return usable && !sealed() && !disabled() && (kind != Kind.CREATURE || EnumPreviews.summonable(id)); }
 
         /** An element or motion its viewer has not learned (符文解锁): listed garbled, and not handed out. */
         boolean sealed() {
             if (kind == Kind.ELEMENT) { Element e = Element.parse(id); return e != null && Sealed.element(e); }
             if (kind == Kind.MOTION) { Motion m = Motion.parse(id); return m != null && Sealed.motion(m); }
+            return false;
+        }
+
+        /**
+         * An element, motion or dimension the server disabled: still listed by its name, struck out, and not handed
+         * out. A disabled dimension can be neither named in a spell nor reached by one.
+         */
+        boolean disabled() {
+            if (kind == Kind.ELEMENT) { Element e = Element.parse(id); return e != null && Sealed.disabled.test(dev.logos.lang.Unlocks.element(e)); }
+            if (kind == Kind.MOTION) { Motion m = Motion.parse(id); return m != null && Sealed.disabled.test(dev.logos.lang.Unlocks.motion(m)); }
+            if (kind == Kind.DIMENSION) return Sealed.dimension(id);
             return false;
         }
     }

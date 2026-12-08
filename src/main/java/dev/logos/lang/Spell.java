@@ -1,6 +1,7 @@
 package dev.logos.lang;
 
 import java.util.List;
+import java.util.Set;
 
 import org.jspecify.annotations.Nullable;
 
@@ -16,9 +17,12 @@ import org.jspecify.annotations.Nullable;
  * @param element   how a cast of it looks, worked out once when compiled (see {@link Compiler#inferElement(List)})
  * @param shade     the id of the {@link Shade} of that element its cast is drawn in, named by another mod's runes
  *                  (see {@link Compiler#inferShade(List)}); null for the element's own colours
+ * @param words     every {@link Unlocks} key it uses when it runs ({@link Unlocks#uses}), defaults and glue included:
+ *                  what a server's disabled runes and dimensions are checked against. Worked out once when compiled,
+ *                  whatever any list says, so a page always reads the same on both sides
  */
 public record Spell(String name, String trigger, boolean affectsPlayers, boolean immolate, double mana, double stability, List<Node> body, List<String> notes, String source, SpellProfile profile, Element element,
-        @Nullable String shade) {
+        @Nullable String shade, Set<String> words) {
     public static final List<String> TRIGGERS = List.of("cast", "hurt", "attack", "kill");
 
     public boolean isPassive() {

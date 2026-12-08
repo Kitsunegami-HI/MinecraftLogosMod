@@ -308,12 +308,15 @@ public final class LifeformMind extends UtilityMind<ManaLifeform> {
         return full;
     }
 
-    /** Lets go: the charge goes into the page (and the combo page gets what is left), or back to its pool if the target is gone. */
+    /**
+     * Lets go: the charge goes into the page (and the combo page gets what is left), or back to its pool if the target
+     * is gone or the page can no longer be cast (taken out, or it uses what the server disabled meanwhile).
+     */
     private void release() {
         double paid = chargeIn;
         chargeIn = 0;
         chargeTarget = 0;
-        if (paid <= 0 || castAt == null || !castAt.isAlive()) {
+        if (paid <= 0 || castAt == null || !castAt.isAlive() || lf.spellIn(castSlot) == null) {
             Charging.hide(lf);
             if (paid > 0) lf.receiveMana(paid);
             return;
@@ -322,7 +325,8 @@ public final class LifeformMind extends UtilityMind<ManaLifeform> {
         Charging.discharge(lf, chargeElement, chargeShade, chargeTier);
         double first = Math.min(lf.injection(castSlot), paid);
         lf.castPaid(castSlot, castAt, first);
-        if (comboSlot >= 0) lf.castPaid(comboSlot, castAt, paid - first);
+        if (comboSlot >= 0 && lf.spellIn(comboSlot) != null) lf.castPaid(comboSlot, castAt, paid - first);
+        else if (paid - first > 0) lf.receiveMana(paid - first);
         if (lf.mana() <= 0) lf.goDormant();
     }
 

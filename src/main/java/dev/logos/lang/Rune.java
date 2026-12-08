@@ -87,6 +87,8 @@ public final class Rune {
     }
 
     public final String name;
+    /** The {@link Unlocks} key of this rune ({@code rune:<name>}), worked out once: what each call is checked against when a server disables words. */
+    public final String unlockKey;
     public final Category category;
     public final Type returns;
     public final List<Param> params = new ArrayList<>();
@@ -126,6 +128,7 @@ public final class Rune {
 
     public Rune(String name, Category category, Type returns) {
         this.name = name;
+        this.unlockKey = Unlocks.rune(name);
         this.category = category;
         this.returns = returns;
     }

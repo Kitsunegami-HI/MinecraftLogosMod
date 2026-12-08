@@ -183,8 +183,13 @@ public class CopyTableBlock extends HorizontalDirectionalBlock implements Entity
         desk.addChildren(trays, captions);
         trays.style(s -> s.overlay(dev.logos.ui.CopyTableArt.thread(originalTray, blankTray, copy, () -> copy.getSlot().hasItem())));
 
+        // The hint, or why there is no copy: the original uses what the server disabled (the server says which).
         Label hint = new Label();
-        hint.setText(Component.translatable("logos.copy_table.hint"));
+        hint.bind(com.lowdragmc.lowdraglib2.gui.sync.bindings.impl.DataBindingBuilder.componentS2C(() -> {
+            var off = table.disabledWords();
+            return off.isEmpty() ? Component.translatable("logos.copy_table.hint")
+                    : Component.translatable("logos.page.disabled", dev.logos.runtime.DisabledRunes.names(off)).withStyle(net.minecraft.ChatFormatting.DARK_RED);
+        }).build());
         hint.textStyle(s -> s.textWrap(TextWrap.WRAP).adaptiveHeight(true));
         hint.layout(l -> l.width(9 * 18));
         UIElement page = new UIElement().layout(l -> l.width(WIDTH).paddingAll(5).paddingTop(7).gapAll(5).alignItems(AlignItems.CENTER));

@@ -1,6 +1,8 @@
 package dev.logos.runtime;
 
+import java.util.List;
 import java.util.Map;
+import java.util.function.DoubleConsumer;
 
 import org.jspecify.annotations.Nullable;
 
@@ -55,7 +57,7 @@ public final class Casting {
      * the player's pool and starts the spell. Returns null if refused.
      */
     public static @Nullable SpellInstance cast(ServerPlayer player, Spell spell, @Nullable Entity target, @Nullable Vec3 here) {
-        if (!pay(player, spell, spell.mana())) return null;
+        if (DisabledRunes.refuse(player, spell) || !pay(player, spell, spell.mana())) return null;
         return run(player, spell, spell.mana(), PageTier.BASIC.recovery(), target, here, false);
     }
 
@@ -86,7 +88,7 @@ public final class Casting {
         Spell spell = entry.spell();
         PageTier tier = entry.tier();
         Injection in = injection(spell, tier, immolation(player, wand));
-        if (!pay(player, spell, in.mana())) return null;
+        if (DisabledRunes.refuse(player, spell) || !pay(player, spell, in.mana())) return null;
         return launch(player, entry, in, target, here, false);
     }
 
@@ -96,8 +98,24 @@ public final class Casting {
      */
     public static SpellInstance launch(ServerPlayer player, SpellBag.Entry entry, Injection in, @Nullable Entity target, @Nullable Vec3 here,
             boolean charged) {
+        return launch(player, entry, in, target, here, charged, mana -> refund(player, mana));
+    }
+
+    /**
+     * As above, the injection having been paid from somewhere {@code refund} gives it back to (a staff's store). A spell
+     * that uses what the server disabled (the list may have changed while it charged) is not started: the injection goes
+     * back, the page is not burnt, and the instance returned has already ended.
+     */
+    public static SpellInstance launch(ServerPlayer player, SpellBag.Entry entry, Injection in, @Nullable Entity target, @Nullable Vec3 here,
+            boolean charged, DoubleConsumer refund) {
         Spell spell = entry.spell();
         PageTier tier = entry.tier();
+        List<String> off = DisabledRunes.in(spell, false);
+        if (!off.isEmpty()) {
+            refund.accept(in.mana());
+            PlayerMagic.alert(player, Component.translatable("logos.disabled.refunded", spell.name(), DisabledRunes.names(off)).withStyle(ChatFormatting.RED));
+            return DisabledRunes.refused(player, spell, player.level(), 0, tier.recovery(), off, false);
+        }
         SpellInstance inst = run(player, spell, in.mana(), tier.recovery(), target, here, charged);
         if (in.burns()) {
             entry.burn();
@@ -107,6 +125,13 @@ public final class Casting {
             PlayerMagic.alert(player, Component.translatable("logos.cast.immolated", spell.name(), Node.fmt(in.mana()), tier.capacity(), Node.fmt(in.multiplier())).withStyle(ChatFormatting.GOLD));
         }
         return inst;
+    }
+
+    /** Gives {@code mana} back to the player's pool; past a full pool it goes free beside them. */
+    static void refund(ServerPlayer player, double mana) {
+        if (mana <= 1e-9) return;
+        double back = PlayerMagic.refill(player, mana);
+        if (mana - back > 1e-9) FreeManaEntity.release(player.level(), player.getEyePosition(), mana - back);
     }
 
     /** Checks stability and takes {@code mana} from the player's pool. */
@@ -154,6 +179,9 @@ public final class Casting {
     private static SpellInstance run(net.minecraft.world.entity.LivingEntity caster, Spell spell, double mana, double recovery, @Nullable Entity target,
             @Nullable Vec3 here, boolean charged) {
         ServerLevel level = (ServerLevel) caster.level();
+        // The backstop for whatever reached here with a spell the server disabled: its mana settles as a spent spell's does.
+        List<String> off = DisabledRunes.in(spell, false);
+        if (!off.isEmpty()) return DisabledRunes.refused(caster, spell, level, mana, recovery, off, true);
         SpellInstance inst = new SpellInstance(spell, caster, level, mana, recovery);
         Vec3 origin = here != null ? here : caster.getEyePosition();
         Ctx ctx = new Ctx(inst, level, origin, caster.getLookAngle(), target, Map.of(), 0, 0);

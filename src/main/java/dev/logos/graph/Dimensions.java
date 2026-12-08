@@ -18,13 +18,13 @@ public final class Dimensions {
     /** Replaced on the client with the dimensions the server actually has. */
     public static Supplier<List<String>> known = () -> List.of("minecraft:overworld", "minecraft:the_nether", "minecraft:the_end");
 
-    /** A dropdown of {@link #known} dimensions for a String option. */
+    /** A dropdown of {@link #known} dimensions for a String option; one the server disabled stays listed, struck out. */
     public static final ITypeConfigurable SELECTOR = (value, type) -> IConfigurable.create(group -> {
         List<String> ids = known.get();
         Object current = value.getValue();
         String initial = current instanceof String s && !s.isBlank() ? s : DEFAULT;
         group.addConfigurator(new SelectorConfigurator<>("", () -> value.getValue() instanceof String s ? s : initial,
-                value::setValue, initial, value.forceUpdate(), ids, id -> id));
+                value::setValue, initial, value.forceUpdate(), ids, id -> Sealed.dimension(id) ? Sealed.strike(id) : id));
     });
 
     private Dimensions() {}

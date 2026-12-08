@@ -146,7 +146,7 @@ public final class StaffCharging {
 
     /** Casts {@code entry} at once out of what {@code staff} holds. False (and tells the player why) if it cannot. */
     public static boolean cast(ServerPlayer player, ItemStack staff, SpellBag.Entry entry) {
-        if (!Casting.stable(player, entry.spell())) return false;
+        if (DisabledRunes.refuse(player, entry.spell()) || !Casting.stable(player, entry.spell())) return false;
         Casting.Injection in = Casting.injection(entry.spell(), entry.tier(), Casting.immolation(player, staff));
         Fill f = PlayerMagic.of(player).fill;
         if (f != null && f.staff == staff) settle(player, f);
@@ -157,7 +157,8 @@ public final class StaffCharging {
         }
         StaffItem.store(staff, Math.max(0, stored - in.mana()));
         Charging.discharge(player, entry.element(), entry.shade(), Charging.tier(in.mana()));
-        Casting.launch(player, entry, in, null, null, true);
+        // Refused after all (the server's list changed just now): what it took goes back into the staff.
+        Casting.launch(player, entry, in, null, null, true, mana -> StaffItem.store(staff, StaffItem.stored(staff) + mana));
         return true;
     }
 

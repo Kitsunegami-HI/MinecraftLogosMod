@@ -271,10 +271,17 @@ gh pr create --fill                # 或在网页上开 PR
 
 - 键的写法：`rune:<符文名>`、`element:<元素>`、`motion:<运动>`。启式、上下文和其他枚举（形状、天气、生物、药效……）目前不上锁；以后要锁，在 `Unlocks` 里加一种键。
 - 一开始就会：魔弹 `projectile`、伤害 `damage`、物理元素、直行（`Unlocks.STARTING`）。新符文默认要领悟才能写。生命元素不进任何随机来源（`Unlocks.NOT_RANDOM`），本体里只能用命令给。
-- 只限制「写」，不限制施放和拓印。服务端在三处检查（`RuneKnowledge.mayWrite`）：术式编纂台、术式发射器、用书写载页。改写一张载页时，它原来写着的符文可以保留，但不能多写。编译器自己补上的部分不算玩家写的：省略的参数默认值、分支外面包的 `do`、编辑器为「此形」生成的 `let`。
+- 只限制「写」，不限制施放和拓印（服务器禁用的词除外，见下）。服务端在三处检查（`RuneKnowledge.mayWrite`）：术式编纂台、术式发射器、用书写载页。改写一张载页时，它原来写着的符文可以保留，但不能多写。编译器自己补上的部分不算玩家写的：省略的参数默认值、分支外面包的 `do`、编辑器为「此形」生成的 `let`。
 - 有创造模式物品栏（`hasInfiniteMaterials`）的玩家不受限制；配置 `runeUnlocks` 关闭时人人都能写全部。
 - 编辑器（`graph/Sealed`）：没领悟的节点、它的端口和说明、节点库条目、元素和运动下拉项都用原版的混淆文字（§k）显示，节点库搜不到它们。书灵只会用玩家领悟了的（`SageRunes.available`）。
 - 命令：`/logos unlocks [玩家]` 查看；`/logos unlock <玩家> <键|all>`、`/logos lock <玩家> <键|all>` 需要管理员权限。
+- **服务器禁用**（`runtime/DisabledRunes`）：配置 `unlocks.disabledRunes` 列出谁都不能领悟、写入、施放的词（符文名，或任意解锁键：`rune:`、`element:`、`motion:`、附属包的 `iss:fireball` 这类整词键；等级键不行），`limits.disabledDimensions` 列出任何术式都伸不进去的维度（`minecraft:the_end`）。
+  - 不分游戏模式和权限，也不看 `runeUnlocks`。已经领悟的保留，解禁后立即可用；书、宝箱、交易和命令的 `all` 都不会教禁用的词。
+  - 「用到」按 `Spell.words`（`Unlocks.uses`）算：整棵语法树里会运行的词，包括编译器补上的默认值、`do` 和 `let`，维度字面量记作 `dimension:<id>`。编译结果与名单无关，页面总能读出来，两端轮盘的序号一致。
+  - 写入在 `RuneKnowledge.mayWrite` 拒绝；施放在扣费之前拒绝（`DisabledRunes.refuse`）；蓄力中途被禁用时，`Casting.launch` 不运行、不焚页、按来源退还（魔力池或长杖）。`Casting.castAs`、`HostedSpells.carry` 兜底：魔力按结束的术式结算（施法的容器收回，否则放成游离魔力，不进玩家魔力池）。运行中的术式每一步和每次付费检查名单的版本号，换了名单就熄灭；`Interp` 还逐个符文节点检查，附属包在当前术式里执行别的语法树时也拦得住。附属包要执行别的术式，先用 `DisabledRunes.disabledIn` 检查，或者另起一个 `SpellInstance`。
+  - 禁用的维度：`in-dimension` 不能指向它，`blink` 不能把谁送进去（锚点、使魔的位置都一样），到访过也不算（`Attunement.reaches`）；到访记录照常保存。它仍列在编辑器的维度里，划掉显示，不能拖出。
+  - 名单只在服务端读，开服和配置重载时生效（日志打印生效名单和可疑条目），随 `RuneKnowledge` 附件同步给本人，所以网络版本号是 "2"。客户端从 `graph/Sealed.disabled` 读：节点库、搜索、画布节点、枚举库、下拉项、轮盘、载页和法杖提示、编辑器状态栏、拓印台、手记都标出禁用。禁用 `incarnate`、`possess` 时，已经生效的化身和附身在重载时（和登录时）结束。
+  - 世界内测试改名单时，`ConfigValue.set` 不发事件，要自己调用 `DisabledRunes.refresh` 或 `apply`；这些测试各自独占一个批次（`DisabledRuneGameTests.ALONE`）。
 - 符文之书（`item/RuneBookItem`，14 种）：阅读后从这本书的范围里随机领悟一个读者还没领悟的（形、指向、变、律、数之书对应一个家族，动之书对应运动，元素之书对应元素）；火焰、寒霜、雷霆、虚空、奥秘之书各领悟一种元素；万理之书随机任意一种；启悟之书一次领悟全部。都不会给生命元素。没东西可教时书不消耗。
 - 书的来源全在一张战利品表 `data/logos/loot_table/chests/rune_books.json`：每个池子用 `neoforge:loot_table_id` 指明来源箱子、`random_chance` 写概率，由 `loot_modifiers/rune_books.json` 挂到这些原版箱子上，只追加、不改原有奖池。末地船和末地城共用一张表，靠条件 `logos:in_end_ship`（`item/InEndShip`）区分。元素之书和启悟之书目前不在任何箱子里，只能在创造模式拿。
 - 书的图标：封面 `rune_book_cover`（灰度，按书在 `items/*.json` 里染色）、书页和金角 `rune_book_trim`、封面上的符号 `rune_book_<符号>`，都是 16×16。

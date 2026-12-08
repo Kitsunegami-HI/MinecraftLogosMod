@@ -75,6 +75,10 @@ public final class GuidePage {
             return;
         }
         into.addChild(title(entry));
+        // A word the server disabled: its page still reads as before, under a red banner.
+        if (entry.lock() != null && Sealed.disabled.test(entry.lock())) {
+            into.addChild(text(Component.translatable("logos.guide.runes.disabled_page").withStyle(net.minecraft.ChatFormatting.DARK_RED), follow));
+        }
         for (GuideDoc.Block block : entry.doc().blocks()) {
             UIElement element = switch (block) {
                 case GuideDoc.Heading h -> heading(h, follow);

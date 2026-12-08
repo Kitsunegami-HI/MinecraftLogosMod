@@ -24,7 +24,7 @@ public final class Choices {
         if (k.words() == null) return label(rune, k.name(), word);
         String key = k.words().nameKey(word);
         String name = key == null ? word : Component.translatableWithFallback(key, word).getString();
-        return Sealed.word(k, word) ? Sealed.garble(name) : name;
+        return Sealed.disabledWord(k, word) ? Sealed.strike(name) : Sealed.word(k, word) ? Sealed.garble(name) : name;
     }
 
     public static ITypeConfigurable selector(String rune, Rune.Kw k) {

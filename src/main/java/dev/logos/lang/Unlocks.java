@@ -34,6 +34,14 @@ public final class Unlocks {
         return "motion:" + m.name().toLowerCase(Locale.ROOT);
     }
 
+    /**
+     * The key a spell naming the dimension {@code id} (a ◐ literal such as {@code minecraft:the_end}) uses. Never one to
+     * learn ({@link #lockable} is false): only a server's list of disabled dimensions reads it ({@link #uses}).
+     */
+    public static String dimension(String id) {
+        return "dimension:" + id;
+    }
+
     /** Known from the start: 魔弹, 伤害, the physical element and the straight path. */
     public static final Set<String> STARTING = Set.of(rune("projectile"), rune("damage"), element(Element.PHYSICAL), motion(Motion.FORWARD));
 
@@ -113,6 +121,45 @@ public final class Unlocks {
             if (n > had.getOrDefault(key, 0) && !known.test(key)) out.add(key);
         });
         return out;
+    }
+
+    /**
+     * Every key {@code body} uses when it runs, in the order first met: each rune called, each element, motion and
+     * dimension named, each word picked from another mod's list and each word a rune says a call writes. Unlike
+     * {@link #written} nothing is skipped: slots left to their defaults, the {@code (do …)} glue and the {@code let} the
+     * compiler adds all run, so they count. What a server disables is checked against this ({@code runtime.DisabledRunes}).
+     */
+    public static Set<String> uses(List<Node> body) {
+        Set<String> into = new LinkedHashSet<>();
+        for (Node n : body) uses(n, into);
+        return Collections.unmodifiableSet(into);
+    }
+
+    private static void uses(@Nullable Node n, Set<String> into) {
+        if (n == null) return;
+        switch (n.kind) {
+            case LIT -> {
+                if (n.value instanceof Element e) into.add(element(e));
+                else if (n.value instanceof Motion m) into.add(motion(m));
+                else if (n.type == Type.DIMENSION && n.value instanceof String id) into.add(dimension(id));
+            }
+            case CALL -> {
+                Rune r = n.rune;
+                into.add(rune(r.name));
+                for (Node a : n.args) uses(a, into);
+                for (var e : n.kw.entrySet()) {
+                    uses(e.getValue(), into);
+                    Rune.Kw k = r.keywords.get(e.getKey());
+                    String key = k != null && k.words() != null && e.getValue() != null && e.getValue().value instanceof String w ? k.words().key(w) : null;
+                    if (key != null) into.add(key);
+                }
+                if (r.unlocks != null) into.addAll(r.unlocks.apply(n));
+                for (Node b : n.body) uses(b, into);
+                for (List<Node> handler : n.events.values()) for (Node b : handler) uses(b, into);
+            }
+            default -> {
+            }
+        }
     }
 
     private static void walk(Node n, boolean glue, Map<String, Integer> into) {
