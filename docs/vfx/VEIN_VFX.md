@@ -19,18 +19,20 @@
 
 | 元素 | 划过 | 留下 |
 | --- | --- | --- |
-| 火 | 待定 | 火焰晶簇（参考 `Impale_Fire`） |
-| 霜 | 待定 | 冰刺（参考 `Impale_Frost`） |
+| 火 | 火焰新月斩骑在头部，沿途窜起火舌、余烬上飘，地面留下熔岩般冷却的焦痕（参考 `ElementalSlash_Fire`） | 火焰晶簇（参考 `Impale_Fire`） |
+| 霜 | 冰晶新月斩，崩起冰片、拖出雪雾，路上冒出一排很快崩裂消融的小冰晶，留下带裂纹和霜花的薄霜（参考 `ElementalSlash_Frost`） | 冰刺（参考 `Impale_Frost`） |
 | 物理 | 淡金色剑气，地面留下发光的切痕，两侧翻起地面方块（参考 `NS_GroundSlash06`） | 更尖的地刺（参考 `NS_AberrateObelisk`、`NS_DashMagma`） |
-| 生命 | 待定 | 荆棘藤蔓（参考 `NS_RoundedVine_Forest`） |
-| 雷、虚空、奥术 | 待定 | 待定 |
+| 生命 | 翠绿的生长之潮，卷起叶片花瓣，沿途短暂长出原版花草再缩回（参考 `ElementalSlash_Nature`、`EnchantedGround_Nature`） | 荆棘藤蔓（参考 `NS_RoundedVine_Forest`） |
+| 雷 | 电光新月斩，身后拖着每刻重新分叉的粗闪电，地面烙下由白转蓝、转靛的雷痕（参考 `ElementalSlash_Shock_Blue`） | 不用尖刺：带电的地面，电网和裂纹上电弧不停跃起，不时窜起高 2–3 格的闪电，到时从最早的一段放电熄灭（参考 `EnchantedGround_Shock`） |
+| 虚空 | 虚空之眼贴地滚过，身后撕开透出星空的裂口，随即合拢并震出冲击环（参考 `ElementalSlash_Void`、`BlackHole_Void_Loop`） | 不用尖刺：持续张开的裂隙，内里是有纵深的星空，上方浮着地面碎块和小虚空球（参考 `EnchantedGround_Void`） |
+| 奥术 | 紫色弧光斩，大符文绕着头部飞转，地面留下写满符文的铭文带（参考 `ElementalSlash_Arcane`、`EnchantedGround_Arcane`） | 半透明的兰紫色晶簇，立在写满符文的魔力带上（参考 `Impale_Arcane`） |
 
-待定的由维护者找好参考再定。雷和虚空的「留下」不宜再用尖刺。
+划过的外观在头部骑着新月斩或虚空之眼，并在地面留下几秒内消失的痕迹；雷和虚空的「留下」不用尖刺。
 
 参考是维护者 Unity 工程里 Piloto Studio 的 *Elemental VFX Mega Bundle*（不在仓库里，路径 `Assets/Piloto Studio/Elemental VFX Mega Bundle/<元素>/`）：
 
 - 直行留下尖刺：参考 `Impale_<元素>`（带 2 的是更尖的版本），几乎每个元素都有；
-- 弧扫划过：参考 `ElementalSlash_<元素>`，是一道绕圆扫过去的弧光。
+- 弧扫划过：参考 `ElementalSlash_<元素>`，是一道绕圆扫过去的弧光；游脉走直线，所以改成骑在头部的新月（`VeinWake.crescent`）。
 
 另一部分参考在维护者的 Unreal 工程里（同样不在仓库里，`Content/` 下）：
 
@@ -72,7 +74,7 @@
   - `width()`、`height()`；
   - `linger()`：留下的部分保持多少刻，0 表示不留；
   - `ended()`、`struck()`（停在了东西上）、`sinceEnd()`。
-- 时间用 `ClientCharges.ticks()` 的客户端时钟。截图时可以用 `ClientCharges.freeze` 冻结它。
+- 时间用 `ClientCharges.ticks()` 的客户端时钟。截图时可以用 `ClientCharges.freeze` 冻结它。只冻结客户端时，服务端还在走：头部继续前进（`pos()` 还在变），外观记下的轨迹却停在上一刻；截图慢时（开着大窗口）客户端还会一直落后，留下的部分没到消失的时候就被服务端整个收走。所以 `VeinTour` 截图时同时用一个空的暂停画面让内置服务端停下；外观在冻结时仍把头部画在最后记下的位置（`VeinWake.last()` 或 `prev()`）。
 
 ## 必须做到
 
@@ -82,8 +84,10 @@
   - 每个头部的几何和粒子要有上限；
   - 远处减少细节（例如超过 40 格不画小晶体）；
   - 用原版粒子时每刻每个头部只放一两个。
+- **白天也看得清。** 浅色石头上，淡色的加色光会被冲淡：在它下面先画一层更深、更饱和的混合底色（更早的 `out.order(n)`），再看一遍夜里的样子。
 - **光影包下可用**（SHADER_PACK_VFX.md）：
   - 自定义几何只通过 `out` 提交，每个顶点写全位置、颜色、UV、第二 UV 或光照、法线；
+  - 开着光影包时 `ShaderPackOverlay` 不认 `out.order(n)`，按提交的先后画。所以各层要从低到高提交；一边铺一边画、底色和亮光交替出现的外观，先放进 `VeinLayers`，最后一次交出去；
   - 自定义片元着色器放在 `shaders/core/<element>_vein_*`。
 
 ## 公共核心：晶体（元素分支只读）
@@ -129,6 +133,38 @@
 - `standing`：只要还有晶体立着，每一刻都调用。默认什么也不做。
 - `any(r)`：随机取一根还立着的晶体，`crystals.crystals()` 是全部。
 
+## 公共核心：划过（元素分支只读）
+
+划过外观常要「头部刚走过的地方留一会儿的东西」和一些自己画的粒子，这两样共用 `VeinWake` 和 `VeinMotes`；层序用 `VeinLayers`，环扩的头部之间互相避让用 `VeinVisuals.crawling`。留下外观也可以用它们。
+
+### `VeinWake`
+
+记下头部每一刻站在哪里（`Mark`：位置、所在面的法线、朝向、横向、宽高、时刻、累计走过的距离），按 `new VeinWake(保留刻数)` 保留：
+
+- 保留多少刻就最多记多少个，不会在留下的时间结束前丢掉最早的一段；
+- `new VeinWake(保留刻数, 间距)`：最新的一个跟着头部走，离前一个够远（格）才定下来。留下好几秒的外观用它，慢速游脉每格只记几个，不是十几个；
+- `follow(vein, now)`：头部爬行时每刻调用一次；`prune(now)` 丢掉过期的。
+- `ribbon(...)`：沿走过的路贴着面画一条带子。U 沿路、V 横跨，每个 `Mark` 按自己的年龄取颜色（`Shade`），所以最早走过的先淡；拐角处（地面转到墙面）断开，不穿过方块。
+- `Spacer`：按「每格几个」在这一刻走过的那段路上等距回调，余数带到下一刻，头部快慢不影响疏密。
+- `crescent(...)`：一道立在面上的月牙，凸边朝前、两个尖往后拖，下尖埋进面里；三种颜色分别给前缘、中间和内缘，U 从一个尖到另一个尖。斩击类的划过外观骑在头部上画它。
+
+### `VeinMotes`
+
+外观自己保存、自己画的轻量粒子（火星、碎冰、雾、叶子、闪光、序列帧火焰）：
+
+- `add(位置, now, 寿命)` 之后链式设置速度、阻力、加速度、大小变化、颜色变化、淡入淡出、旋转、拖尾（`streak`）、贴面（`flat`）、固定帧；
+- 只按出生时刻和参数算出当下的样子，不用每刻更新，冻结时钟截图时也停住；
+- 一个列表用一种材质画，`frames(列, 行)` 把贴图当序列帧；有数量上限，满了以后新放的顶掉最快结束的那个，所以长游脉末端的爆发也看得见；可有可无的东西先看 `full()` 再放；
+- `submit` 可以画进某一层（`out.order(n)`），把加色的粒子压在更早一层的混合底色上面。
+
+### `VeinLayers`
+
+各层按任意先后放进来（`add(层, …)`），在 `submit` 最后 `flush(out, 起始层)` 一次，从低到高交给 `out.order(起始层 + 层)`。不开光影时游戏自己按层画，开了光影按提交先后画，用它两边看起来才一样。放进来以后到 `flush` 之前不要再动 `pose`。
+
+### `VeinVisuals.crawling(id)`
+
+同一个游脉还在爬的头部（包括自己），每刻只建一次索引。环扩的头部挤在一起时，外观靠它把符文、碎屑、亮光减淡；不要每刻遍历 `VeinVisuals.all()`。
+
 ## 分工
 
 - 每个元素只改自己的东西：
@@ -137,7 +173,7 @@
   - `textures/vfx/<element>_vein/` 下的贴图；
   - `shaders/core/<element>_vein_*`；
   - 自己的客户端场景。
-- 公共入口和核心（本文件、`VeinVisual`、`VeinVisuals`、`LiveVein`、`VeinCrystals`、`CrystalVeinVisual`、`VeinTour`）集中处理。需要新钩子时先提出来，不要在元素分支里改。
+- 公共入口和核心（本文件、`VeinVisual`、`VeinVisuals`、`LiveVein`、`VeinCrystals`、`CrystalVeinVisual`、`VeinWake`、`VeinMotes`、`VeinLayers`、`VeinTour`）集中处理。需要新钩子时先提出来，不要在元素分支里改。
 - 划过和留下可以分开提交，一个 PR 做一种。
 
 ## 客户端场景
