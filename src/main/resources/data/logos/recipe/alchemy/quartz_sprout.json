@@ -1,0 +1,13 @@
+{
+  "type": "logos:alchemy",
+  "process": "ferment",
+  "ingredients": [
+    { "ingredient": "minecraft:quartz", "count": 2 },
+    { "ingredient": "minecraft:nether_wart" },
+    { "ingredient": "logos:starter_culture" }
+  ],
+  "results": [
+    { "id": "logos:quartz_sprout", "count": 4 }
+  ],
+  "mana": 3
+}

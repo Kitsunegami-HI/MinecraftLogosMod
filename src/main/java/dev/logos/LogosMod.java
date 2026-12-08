@@ -413,6 +413,12 @@ public class LogosMod {
     /** 硝之芽: saltpeter fermented into a sprout; in a jar it gives saltpeter and more sprouts. */
     public static final DeferredItem<net.minecraft.world.item.Item> NITER_SPROUT = ITEMS.registerSimpleItem("niter_sprout");
     public static final net.neoforged.neoforge.registries.DeferredBlock<dev.logos.block.JarCropBlock> NITER_SPROUT_CROP = jarCrop("niter_sprout_crop");
+    /** 紫晶之芽: amethyst fermented into a sprout, as niter is; in a jar it gives amethyst shards and more sprouts, away from any geode. */
+    public static final DeferredItem<net.minecraft.world.item.Item> AMETHYST_SPROUT = ITEMS.registerSimpleItem("amethyst_sprout");
+    public static final net.neoforged.neoforge.registries.DeferredBlock<dev.logos.block.JarCropBlock> AMETHYST_SPROUT_CROP = jarCrop("amethyst_sprout_crop");
+    /** 石英之芽: nether quartz fermented on nether wart into a sprout; in a jar it gives quartz and more sprouts, away from the Nether. */
+    public static final DeferredItem<net.minecraft.world.item.Item> QUARTZ_SPROUT = ITEMS.registerSimpleItem("quartz_sprout");
+    public static final net.neoforged.neoforge.registries.DeferredBlock<dev.logos.block.JarCropBlock> QUARTZ_SPROUT_CROP = jarCrop("quartz_sprout_crop");
     /** 萌生精质: the quickening of seeds and a sapling, fermented in raw mash; what makes a seed of what is not one. */
     public static final DeferredItem<net.minecraft.world.item.Item> GERMINAL_ESSENCE = ITEMS.registerSimpleItem("germinal_essence",
             p -> p.rarity(net.minecraft.world.item.Rarity.UNCOMMON));

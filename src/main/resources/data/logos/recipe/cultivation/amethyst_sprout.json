@@ -1,0 +1,6 @@
+{
+  "type": "logos:cultivation",
+  "seed": "logos:amethyst_sprout",
+  "plant": "logos:amethyst_sprout_crop",
+  "growth": 0.35
+}
