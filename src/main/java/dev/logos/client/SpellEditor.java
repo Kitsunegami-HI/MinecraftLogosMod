@@ -197,10 +197,11 @@ public final class SpellEditor {
                         && entry.createNode(orphan) instanceof ICustomNodeModel model
                         && model.getNode() instanceof LogosNode node) {
                     Component name = Component.translatableWithFallback(node.nameKey(), node.word());
-                    // A word the player has not learned is garbled and found by no search (符文解锁).
-                    boolean sealed = Sealed.node(node);
-                    item.setDisplayName(sealed ? Sealed.garble(name) : name);
-                    item.setSearchableName(sealed ? "" : name.getString() + " " + node.word() + " " + item.getSearchableName());
+                    // A word the player has not learned is garbled and found by no search (符文解锁); one the server
+                    // disabled is struck out, and no search offers it either.
+                    boolean sealed = Sealed.node(node), disabled = Sealed.disabled(node);
+                    item.setDisplayName(disabled ? Sealed.strike(name) : sealed ? Sealed.garble(name) : name);
+                    item.setSearchableName(sealed || disabled ? "" : name.getString() + " " + node.word() + " " + item.getSearchableName());
                 }
             });
             itemLibrary.nodeTree.reloadList();
@@ -237,6 +238,20 @@ public final class SpellEditor {
     /** The words the drawing adds that its player has not learned; the server refuses such a page as well. */
     private int unlearned(dev.logos.lang.Spell spell) {
         return Unlocks.beyond(spell, before, Sealed.known).size();
+    }
+
+    /** What the drawing uses that the server disabled: such a page can be neither written nor cast. */
+    private static List<String> disabled(dev.logos.lang.Spell spell) {
+        List<String> out = new ArrayList<>();
+        for (String key : spell.words()) if (Sealed.disabled.test(key)) out.add(key);
+        return out;
+    }
+
+    /** Whether the example {@code id} uses what the server disabled. */
+    private static boolean templateDisabled(String id) {
+        String src = Examples.ALL.get(id);
+        dev.logos.lang.Spell spell = src == null ? null : dev.logos.runtime.Casting.compileOrNull(src);
+        return spell != null && !disabled(spell).isEmpty();
     }
 
     /** Opens the editor for the page on the inscription table at {@code table}, restoring its drawing (or its source). */
@@ -323,7 +338,9 @@ public final class SpellEditor {
         Selector<String> templates = new Selector<>();
         templates.setId("templates");
         // "Group · name", in course order.
-        templates.setCandidateUIProvider(UIElementProvider.text(id -> Component.translatable("logos.example.group." + Examples.group(id))
+        // ⊘ before an example that uses what the server disabled.
+        templates.setCandidateUIProvider(UIElementProvider.text(id -> Component.literal(templateDisabled(id) ? "⊘ " : "")
+                .append(Component.translatable("logos.example.group." + Examples.group(id)))
                 .append(" · ").append(Component.translatableWithFallback("logos.example." + id, id))));
         templates.setCandidates(new ArrayList<>(Examples.ALL.keySet()));
         templates.setSelected("fireball", false);
@@ -334,7 +351,12 @@ public final class SpellEditor {
         loadTemplate.setOnClick(ev -> {
             String id = templates.getValue();
             String src = id == null ? null : Examples.ALL.get(id);
-            if (src != null) load(GraphBuilder.build(Compiler.compile(src), SourceNotes.read(src)));
+            if (src == null) return;
+            try {
+                load(GraphBuilder.build(Compiler.compile(src), SourceNotes.read(src)));
+            } catch (LogosError e) {
+                LogosMod.LOGGER.warn("Example {} does not compile: {}", id, e.describe());
+            }
         });
         Button clear = new Button().setText(Component.translatable("logos.editor.clear"));
         clear.setOnClick(ev -> load(GraphBuilder.empty()));
@@ -615,7 +637,10 @@ public final class SpellEditor {
                 sb.append(I18n.get("logos.editor.status.over_capacity." + where, tier.capacity())).append('\n');
             }
             for (String note : s.notes()) sb.append("∴ ").append(note).append('\n');
-            int sealed = unlearned(s);
+            // What the server disabled comes before what is not learned: learning it would not help.
+            List<String> off = disabled(s);
+            int sealed = off.isEmpty() ? unlearned(s) : 0;
+            if (!off.isEmpty()) sb.append("⚠ ").append(Component.translatable("logos.disabled.editor", dev.logos.runtime.DisabledRunes.names(off)).getString()).append('\n');
             if (sealed > 0) sb.append("⚠ ").append(Component.translatable("logos.unlock.editor", sealed).getString()).append('\n');
             status.setText(Component.literal(page + sb.toString().strip()));
         } else {
@@ -648,7 +673,12 @@ public final class SpellEditor {
                 && model.getNode() instanceof LogosNode rune ? rune : null;
         runeDescription.setDisplay(node == null ? TaffyDisplay.NONE : TaffyDisplay.FLEX);
         Component help = node == null ? Component.empty() : Component.literal(node.title() + "\n\n" + node.doc());
-        // A word the player has not learned keeps its help to itself, as its node does (符文解锁).
+        // A word the player has not learned keeps its help to itself, as its node does (符文解锁); one the server
+        // disabled says so first.
+        if (node != null && Sealed.disabled(node)) {
+            runeDescription.setText(Component.translatable("logos.disabled.sealed").withStyle(net.minecraft.ChatFormatting.DARK_RED).append("\n\n").append(help));
+            return;
+        }
         runeDescription.setText(node != null && Sealed.node(node) ? Sealed.garble(help) : help);
     }
 
@@ -737,6 +767,11 @@ public final class SpellEditor {
         if (player == null) return;
         if (!r.ok()) {
             player.sendOverlayMessage(Component.translatable("logos.editor.invalid", r.error()));
+            return;
+        }
+        List<String> off = disabled(r.spell());
+        if (!off.isEmpty()) {
+            player.sendOverlayMessage(Component.translatable("logos.disabled.refused", dev.logos.runtime.DisabledRunes.names(off)).withStyle(net.minecraft.ChatFormatting.RED));
             return;
         }
         int sealed = unlearned(r.spell());

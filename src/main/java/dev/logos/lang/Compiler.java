@@ -161,7 +161,7 @@ public final class Compiler {
             throw err(reachAt, ":reach 只用于治疗 (heal)、守护 (ward) 或强化 (empower) 的术式：这个术式的意图是" + profile.intentsZh());
         }
         return new Spell(name, trigger, affectsPlayers, immolate, mana, Math.round(stability * 10) / 10.0, body, notes, src, profile, inferElement(body),
-                inferShade(body));
+                inferShade(body), Unlocks.uses(body));
     }
 
     private List<Node> statements(List<SExpr> raw, Scope s) {

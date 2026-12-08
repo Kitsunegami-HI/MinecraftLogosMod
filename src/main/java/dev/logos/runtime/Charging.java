@@ -182,6 +182,7 @@ public final class Charging {
      * leaving {@code injected} for the caller to return.
      */
     public static boolean beginSpoken(ServerPlayer player, ItemStack wand, SpellBag.Entry entry, double injected, boolean repeats) {
+        if (DisabledRunes.refuse(player, entry.spell())) return false;
         Casting.Injection in = Casting.injection(entry.spell(), entry.tier(), Casting.immolation(player, wand));
         if (!affordable(player, wand, entry.spell(), Math.max(0, in.mana() - injected))) return false;
         Rate rate = rate(player, wand);
@@ -195,7 +196,8 @@ public final class Charging {
     }
 
     /**
-     * The spell {@code wand} would cast: its selected page, if the spell is not passive. Null (and tells the
+     * The spell {@code wand} would cast: its selected page, if the spell is not passive and uses nothing the server
+     * disabled. Null (and tells the
      * player why) otherwise. Either hand will do: vanilla offers a right-click to the main hand first, so a wand
      * in the off hand casts only when what the main hand holds does nothing with it.
      */
@@ -209,6 +211,7 @@ public final class Charging {
             PlayerMagic.alert(player, Component.translatable("logos.cast.passive", entry.spell().name(), dev.logos.lang.Spell.triggerName(entry.spell().trigger())).withStyle(ChatFormatting.YELLOW));
             return null;
         }
+        if (DisabledRunes.refuse(player, entry.spell())) return null;
         return entry;
     }
 

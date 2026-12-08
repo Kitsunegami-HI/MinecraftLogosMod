@@ -76,6 +76,13 @@ public final class LogosClient {
             var player = Minecraft.getInstance().player;
             return player == null || dev.logos.runtime.RuneKnowledge.knows(player, key);
         };
+        // What the server disabled rides along with that knowledge; with no player (menus) nothing is.
+        java.util.function.Predicate<String> disabled = key -> {
+            var player = Minecraft.getInstance().player;
+            return player != null && dev.logos.runtime.RuneKnowledge.of(player).disabled().contains(key);
+        };
+        dev.logos.graph.Sealed.disabled = disabled;
+        dev.logos.runtime.DisabledRunes.setClient(disabled);
     }
 
     @SubscribeEvent

@@ -17,7 +17,7 @@ public final class RuneBookTooltips {
     @SubscribeEvent
     static void onTooltip(ItemTooltipEvent event) {
         if (!(event.getItemStack().getItem() instanceof RuneBookItem book) || event.getEntity() == null) return;
-        int all = book.kind().pool().size(), left = book.kind().left(event.getEntity()).size();
+        int all = book.kind().pool(true).size(), left = book.kind().left(event.getEntity()).size();
         event.getToolTip().add(left == 0
                 ? Component.translatable("logos.rune_book.all_learned").withStyle(ChatFormatting.DARK_GRAY)
                 : Component.translatable("logos.rune_book.left", left, all).withStyle(ChatFormatting.DARK_AQUA));

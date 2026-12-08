@@ -13,6 +13,7 @@ import dev.logos.item.SpellPages;
 import dev.logos.lang.Spell;
 import dev.logos.runtime.Casting;
 import dev.logos.runtime.Charging;
+import dev.logos.runtime.DisabledRunes;
 import dev.logos.runtime.FreeManaEntity;
 import dev.logos.runtime.PlayerMagic;
 import dev.logos.runtime.Vfx;
@@ -154,7 +155,10 @@ public class SpellEmitterBlockEntity extends SyncedManaVesselBlockEntity {
         if (level != null) level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
     }
 
-    /** The active spell on its page, or null. */
+    /**
+     * The active spell on its page, or null. Null too while it uses what the server disabled, checked each time: the
+     * emitter then idles, handing back what it had injected, and casts again once the word is allowed.
+     */
     public @Nullable Spell spell() {
         int generation = Casting.generation();
         if (heldAt != generation) {
@@ -162,6 +166,7 @@ public class SpellEmitterBlockEntity extends SyncedManaVesselBlockEntity {
             held = s == null || s.isPassive() ? null : s;
             heldAt = generation;
         }
+        if (held != null && level != null && !DisabledRunes.in(held, level.isClientSide()).isEmpty()) return null;
         return held;
     }
 

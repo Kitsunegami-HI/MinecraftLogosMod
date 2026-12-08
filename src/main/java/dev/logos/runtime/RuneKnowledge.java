@@ -25,30 +25,44 @@ import net.minecraft.world.entity.player.Player;
 
 /**
  * What a player has learned of the language (符文解锁): the keys of {@link Unlocks} beyond those known from the start.
- * Only writing is held to it, never casting: a page found or given casts and copies whatever it says. A player with
- * creative materials writes anything, and so does everyone while {@code runeUnlocks} is off. Kept through death, and
- * sent to its own player only, for the editor to draw what they have not learned garbled.
+ * Only writing is held to it, never casting: a page found or given casts and copies whatever it says, unless it uses
+ * what the server disabled ({@link DisabledRunes}), which no one may learn, write or cast. A player with creative
+ * materials writes anything else, and so does everyone while {@code runeUnlocks} is off. Kept through death, and sent
+ * to its own player only, with the server's disabled words, for the editor to draw what they have not learned garbled
+ * and what is disabled struck out.
  */
 public final class RuneKnowledge {
     public static final MapCodec<RuneKnowledge> CODEC = Codec.STRING.listOf().fieldOf("learned")
-            .xmap(keys -> new RuneKnowledge(keys, true), k -> List.copyOf(k.learned));
-    /** To its player: whether the server holds writing to what is learned ({@code runeUnlocks}), then what is. */
+            .xmap(keys -> new RuneKnowledge(keys, true, List.of()), k -> List.copyOf(k.learned));
+    /**
+     * To its player: whether the server holds writing to what is learned ({@code runeUnlocks}), then what is, then what
+     * the server disabled ({@link DisabledRunes#server}).
+     */
     public static final StreamCodec<RegistryFriendlyByteBuf, RuneKnowledge> STREAM_CODEC = StreamCodec.composite(
             ByteBufCodecs.BOOL, k -> LogosConfig.runeUnlocks(),
             ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list()), k -> List.copyOf(k.learned),
-            (enforced, keys) -> new RuneKnowledge(keys, enforced));
+            ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list()), k -> List.copyOf(DisabledRunes.server()),
+            (enforced, keys, disabled) -> new RuneKnowledge(keys, enforced, disabled));
 
     private final Set<String> learned = new LinkedHashSet<>();
     /** On the client, as the server last said; the server reads its config instead. */
     private final boolean enforced;
+    /** On the client, what the server disabled as it last said, in its order; the server reads {@link DisabledRunes} instead. */
+    private final List<String> disabled;
 
     public RuneKnowledge() {
-        this(List.of(), true);
+        this(List.of(), true, List.of());
     }
 
-    private RuneKnowledge(List<String> keys, boolean enforced) {
+    private RuneKnowledge(List<String> keys, boolean enforced, List<String> disabled) {
         learned.addAll(keys);
         this.enforced = enforced;
+        this.disabled = List.copyOf(disabled);
+    }
+
+    /** On the client: the words the server disabled, as it last said. */
+    public List<String> disabled() {
+        return disabled;
     }
 
     public static RuneKnowledge of(Player p) {
@@ -92,9 +106,9 @@ public final class RuneKnowledge {
         if (server != null) server.execute(() -> server.getPlayerList().getPlayers().forEach(RuneKnowledge::sync));
     }
 
-    /** Teaches {@code p} the word {@code key}; false if it is not a word to learn or they knew it already. */
+    /** Teaches {@code p} the word {@code key}; false if it is not a word to learn, the server disabled it, or they knew it already. */
     public static boolean learn(ServerPlayer p, String key) {
-        if (!Unlocks.lockable(key) || learned(p, key)) return false;
+        if (!Unlocks.lockable(key) || DisabledRunes.disabled(false, key) || learned(p, key)) return false;
         of(p).learned.add(key);
         p.syncData(LogosMod.RUNE_KNOWLEDGE);
         return true;
@@ -109,9 +123,15 @@ public final class RuneKnowledge {
 
     /**
      * Whether {@code p} may write {@code spell} over a page that said {@code before} (null or unreadable: a blank page).
-     * If not, tells them how many words in it they have not learned, without naming them.
+     * Never if it uses what the server disabled, whoever they are; that is named. Otherwise, if not, tells them how many
+     * words in it they have not learned, without naming them.
      */
     public static boolean mayWrite(ServerPlayer p, Spell spell, @Nullable String before) {
+        List<String> off = DisabledRunes.in(spell, false);
+        if (!off.isEmpty()) {
+            p.sendOverlayMessage(Component.translatable("logos.disabled.refused", DisabledRunes.names(off)).withStyle(ChatFormatting.RED));
+            return false;
+        }
         if (!bound(p)) return true;
         List<String> beyond = Unlocks.beyond(spell, compiled(before), key -> knows(p, key));
         if (beyond.isEmpty()) return true;

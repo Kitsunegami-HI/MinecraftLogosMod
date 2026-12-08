@@ -1,9 +1,13 @@
 package dev.logos.block;
 
+import java.util.List;
+
 import org.jspecify.annotations.Nullable;
 
 import dev.logos.LogosMod;
 import dev.logos.item.SpellPages;
+import dev.logos.lang.Spell;
+import dev.logos.runtime.DisabledRunes;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.Container;
@@ -117,9 +121,25 @@ public class CopyTableBlockEntity extends BlockEntity {
 
     /**
      * The original's spell (its drawing, and 言出法随 if it has it) written onto one of the empty pages, keeping that page's
-     * grade; another mod's item is written by its transcriber.
+     * grade; another mod's item is written by its transcriber. Nothing if the copy would use what the server disabled.
      */
     public ItemStack result() {
+        ItemStack copy = written();
+        return disabledIn(copy).isEmpty() ? copy : ItemStack.EMPTY;
+    }
+
+    /** What the server disabled that a copy of what lies here now would use, as this side knows it: why there is no copy. */
+    public List<String> disabledWords() {
+        return disabledIn(written());
+    }
+
+    private List<String> disabledIn(ItemStack copy) {
+        if (copy.isEmpty() || level == null) return List.of();
+        Spell spell = SpellPages.spell(copy);
+        return spell == null ? List.of() : DisabledRunes.in(spell, level.isClientSide());
+    }
+
+    private ItemStack written() {
         ItemStack original = inputs.getItem(ORIGINAL), blank = inputs.getItem(BLANK);
         if (!SpellPages.isBlank(blank)) return ItemStack.EMPTY;
         SpellPages.Transcriber transcriber = transcriberOf(original);

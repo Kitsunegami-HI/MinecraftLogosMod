@@ -82,6 +82,14 @@ public final class LogosConfig {
             .translation("logos.configuration.travelUnvisitedDimensions")
             .define("travelUnvisitedDimensions", false);
 
+    public static final ModConfigSpec.ConfigValue<List<? extends String>> DISABLED_DIMENSIONS = BUILDER
+            .comment("Server: dimensions no spell on this server may reach into: (in-dimension …) cannot name one and blink cannot carry anyone there, whoever has visited it.",
+                    "A dimension by its id (minecraft:the_end; a bare the_end means minecraft:the_end). It still shows among the editor's dimensions, marked as disabled.",
+                    "Pages and emitters that name one are kept as they are, but cannot be written or cast; a refused cast costs nothing. Visits are still recorded.",
+                    "A spell cast inside such a dimension still works there. Quote every entry; unknown entries are kept and logged at server start.")
+            .translation("logos.configuration.disabledDimensions")
+            .defineListAllowEmpty("disabledDimensions", List.of(), () -> "", o -> o instanceof String);
+
     public static final ModConfigSpec.BooleanValue SPELLS_LOAD_CHUNKS = BUILDER
             .comment("Whether spells may load chunks that nothing has loaded yet. Loading happens on the server thread, and a chunk nobody has visited is generated there, so on a busy server this is lag.",
                     "When false, a projectile, beam or vein ends just before it would enter an unloaded chunk, and selectors and block runes find nothing there and charge nothing for it.",
@@ -312,9 +320,18 @@ public final class LogosConfig {
 
     public static final ModConfigSpec.BooleanValue RUNE_UNLOCKS = BUILDER
             .comment("Server: whether players write only the runes, elements and motions they have learned (a fresh player knows projectile, damage, physical and forward).",
-                    "Creative players write anything either way, and pages found or given always cast and copy. When false, every player writes everything.")
+                    "Creative players write anything either way, and pages found or given always cast and copy, except those using what disabledRunes lists. When false, every player writes everything.")
             .translation("logos.configuration.runeUnlocks")
             .define("runeUnlocks", true);
+
+    public static final ModConfigSpec.ConfigValue<List<? extends String>> DISABLED_RUNES = BUILDER
+            .comment("Server: words no one on this server may learn, write or cast, in any game mode and at any permission level.",
+                    "A rune by its word (time-skip) or its key (rune:time-skip); also element:void, motion:arc, or another mod's whole word such as iss:fireball.",
+                    "A bare word is always a rune (write element:lightning for the element). Quote every entry. No wildcards; level keys such as iss:fireball@3 do not work here.",
+                    "Pages and emitters that use one are kept as they are, but cannot be written or cast; a refused cast costs nothing. What players learned is kept.",
+                    "Unknown entries are kept and logged at server start; the list in effect is logged at every start and reload.")
+            .translation("logos.configuration.disabledRunes")
+            .defineListAllowEmpty("disabledRunes", List.of(), () -> "", o -> o instanceof String);
 
     static {
         BUILDER.pop();
@@ -476,6 +493,24 @@ public final class LogosConfig {
             return RUNE_UNLOCKS.getAsBoolean();
         } catch (IllegalStateException e) {
             return true;
+        }
+    }
+
+    /** The entries of {@link #DISABLED_RUNES} as written (not yet normalised; see {@code runtime.DisabledRunes}); empty before the config loads. */
+    public static List<? extends String> disabledRunes() {
+        return entries(DISABLED_RUNES);
+    }
+
+    /** The entries of {@link #DISABLED_DIMENSIONS} as written; empty before the config loads. */
+    public static List<? extends String> disabledDimensions() {
+        return entries(DISABLED_DIMENSIONS);
+    }
+
+    private static List<? extends String> entries(ModConfigSpec.ConfigValue<List<? extends String>> list) {
+        try {
+            return List.copyOf(list.get());
+        } catch (IllegalStateException e) {
+            return List.of();
         }
     }
 
