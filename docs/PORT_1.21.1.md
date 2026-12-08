@@ -57,7 +57,9 @@ LDLib2、Photon、KilaGraph、GeckoLib 和 `main` 一样原样打进 Logos 的 j
 ## 从 `main` 搬改动时
 
 1. 先照搬，再把 26.1 的 import 换成替身（`Identifier` → `ResourceLocation`、`org.jspecify` → `javax.annotation` 等），
-   能编译就基本对了。
+   能编译就基本对了。常见的对照：`ResourceKey.identifier()` → `location()`，`ServerPlayer.level()`（要 `ServerLevel` 时）
+   → `serverLevel()`，`sendOverlayMessage(m)` → `displayClientMessage(m, true)`，
+   `permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER)` → `hasPermissions(Commands.LEVEL_GAMEMASTERS)`。
 2. `@EventBusSubscriber` 在 1.21.1 默认挂游戏总线。**监听模组总线事件（注册、`FMLClientSetupEvent`、
    `RegisterGuiLayersEvent` 之类）要写 `bus = EventBusSubscriber.Bus.MOD`**；两种都有的类，把模组总线的方法放进嵌套类
    `ModBus`（见 `LogosClient`）。编译器查不出这个，漏了就是运行时静默不生效。
