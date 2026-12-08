@@ -125,6 +125,12 @@ public class SpellEmitterBlock extends DirectionalBlock implements EntityBlock {
                 player.displayClientMessage(Component.translatable("logos.emitter.passive_named", spell.name()).withStyle(ChatFormatting.YELLOW), true);
                 return ItemInteractionResult.SUCCESS;
             }
+            // A page that uses what the server disabled would only sit there: it stays in hand.
+            var off = spell == null ? java.util.List.<String>of() : dev.logos.runtime.DisabledRunes.in(spell, false);
+            if (!off.isEmpty()) {
+                player.displayClientMessage(Component.translatable("logos.page.disabled", dev.logos.runtime.DisabledRunes.names(off)).withStyle(ChatFormatting.RED), true);
+                return ItemInteractionResult.SUCCESS;
+            }
             emitter.setPage(stack.copyWithCount(1), player);
             stack.consume(1, player);
             level.playSound(null, pos, SoundEvents.BOOK_PUT, SoundSource.BLOCKS, 1, 1);

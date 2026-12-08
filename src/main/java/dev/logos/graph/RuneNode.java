@@ -291,6 +291,7 @@ public abstract class RuneNode extends LogosNode {
                 model().defineNode();
             }, initial, value.forceUpdate(), choices, s -> {
                 String name = Component.translatable(names + s.name()).getString();
+                if (s instanceof Motion m && Sealed.disabled.test(dev.logos.lang.Unlocks.motion(m))) return Sealed.strike(name);
                 return s instanceof Motion m && Sealed.motion(m) ? Sealed.garble(name) : name;
             }));
         });
@@ -302,6 +303,7 @@ public abstract class RuneNode extends LogosNode {
         group.addConfigurator(new SelectorConfigurator<>("", () -> value.getValue() instanceof Element e ? e : initial, value::setValue,
                 initial, value.forceUpdate(), List.of(Element.values()), e -> {
                     String name = Component.translatable("dev.logos.lang.Element." + e.name()).getString();
+                    if (Sealed.disabled.test(dev.logos.lang.Unlocks.element(e))) return Sealed.strike(name);
                     return Sealed.element(e) ? Sealed.garble(name) : name;
                 }));
     });

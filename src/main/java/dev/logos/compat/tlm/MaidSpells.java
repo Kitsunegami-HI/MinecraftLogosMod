@@ -89,6 +89,8 @@ final class MaidSpells {
             if (!SpellPages.isInscribed(page)) continue;
             Spell s = SpellPages.spell(page);
             if (s == null || s.isPassive() || s.stability() > stability) continue;
+            // A page that uses what the server disabled is not hers to cast.
+            if (!dev.logos.runtime.DisabledRunes.in(s, false).isEmpty()) continue;
             PageTier tier = SpellPages.tier(page);
             if (tier == null) tier = PageTier.BASIC;
             out.add(new Page(page, s, tier, Casting.injection(s, tier, 0).mana()));

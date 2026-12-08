@@ -20,6 +20,11 @@ import net.minecraft.network.chat.MutableComponent;
 public final class Sealed {
     /** Whether the viewer may write the {@link Unlocks} key given. */
     public static Predicate<String> known = key -> true;
+    /**
+     * Whether the server the viewer plays on disabled the {@link Unlocks} key given (a rune, element, motion or
+     * {@code dimension:} key): no one may write or cast it. Drawn struck out, by its true name, ahead of being unlearned.
+     */
+    public static Predicate<String> disabled = key -> false;
 
     private Sealed() {}
 
@@ -37,24 +42,52 @@ public final class Sealed {
         return null;
     }
 
-    /** Whether {@code node} is a word its viewer has not learned. */
+    /** Whether {@code node} is a word its viewer has not learned (and not one the server disabled, which shows as such). */
     public static boolean node(LogosNode node) {
         String key = key(node);
-        return key != null && !known.test(key);
+        return key != null && !known.test(key) && !disabled.test(key);
+    }
+
+    /** Whether {@code node} is a word, or names a dimension, that the viewer's server disabled. */
+    public static boolean disabled(LogosNode node) {
+        String key = key(node);
+        if (key == null && node instanceof EnumValues.Value v && v.kind == EnumValues.Kind.DIMENSION) key = Unlocks.dimension(v.value());
+        return key != null && disabled.test(key);
+    }
+
+    /** Whether the dimension {@code id} is one the viewer's server disabled. */
+    public static boolean dimension(String id) {
+        return disabled.test(Unlocks.dimension(id));
+    }
+
+    /** For the places that take plain strings (dropdown entries): struck out in red, carried in the text. */
+    public static String strike(String text) {
+        return "" + ChatFormatting.RED + ChatFormatting.STRIKETHROUGH + text;
+    }
+
+    /** Struck out in red: a word or dimension the server disabled. */
+    public static MutableComponent strike(Component text) {
+        return text.copy().withStyle(ChatFormatting.STRIKETHROUGH, ChatFormatting.RED);
     }
 
     public static boolean element(Element e) {
-        return !known.test(Unlocks.element(e));
+        return !known.test(Unlocks.element(e)) && !disabled.test(Unlocks.element(e));
     }
 
     public static boolean motion(Motion m) {
-        return !known.test(Unlocks.motion(m));
+        return !known.test(Unlocks.motion(m)) && !disabled.test(Unlocks.motion(m));
     }
 
     /** Whether {@code word}, picked from another mod's list for {@code k}, is one its viewer has not learned. */
     public static boolean word(Rune.Kw k, String word) {
         String key = k.words() == null ? null : k.words().key(word);
-        return key != null && !known.test(key);
+        return key != null && !known.test(key) && !disabled.test(key);
+    }
+
+    /** Whether {@code word}, picked from another mod's list for {@code k}, is one the viewer's server disabled. */
+    public static boolean disabledWord(Rune.Kw k, String word) {
+        String key = k.words() == null ? null : k.words().key(word);
+        return key != null && disabled.test(key);
     }
 
     public static MutableComponent garble(Component text) {

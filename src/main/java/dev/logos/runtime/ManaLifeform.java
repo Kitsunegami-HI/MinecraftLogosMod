@@ -528,11 +528,12 @@ public class ManaLifeform extends PathfinderMob implements GeoEntity, ManaVessel
 
     // ---- casting ------------------------------------------------------------------------------
 
-    /** The spell on core slot {@code slot}, if it is open and holds a written page. */
+    /** The spell on core slot {@code slot}, if it is open and holds a written page that uses nothing the server disabled. */
     public @Nullable Spell spellIn(int slot) {
         if (slot < 0 || slot >= CORE_SLOTS || kind(slot) == SlotKind.DEVICE || !open(slot, lifeLevel())) return null;
         ItemStack page = core.getItem(slot);
-        return SpellPages.isInscribed(page) ? SpellPages.spell(page) : null;
+        Spell s = SpellPages.isInscribed(page) ? SpellPages.spell(page) : null;
+        return s == null || !DisabledRunes.in(s, level().isClientSide()).isEmpty() ? null : s;
     }
 
     /** What casting slot {@code slot} would take from its pool: the page's capacity at most. */

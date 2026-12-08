@@ -180,6 +180,8 @@ public class WandItem extends Item implements HeldItemUIMenuType.HeldItemUI {
             int sel = Math.floorMod(stack.getOrDefault(dev.logos.LogosMod.SELECTED.get(), 0), pages.size());
             var s = SpellPages.spell(pages.get(sel));
             if (s != null) builder.accept(Component.translatable("logos.wand.current", s.name(), Node.fmt(s.mana())).withStyle(ChatFormatting.LIGHT_PURPLE));
+            java.util.List<String> off = s == null ? java.util.List.of() : dev.logos.runtime.DisabledRunes.in(s, true);
+            if (!off.isEmpty()) builder.accept(Component.translatable("logos.page.disabled", dev.logos.runtime.DisabledRunes.names(off)).withStyle(ChatFormatting.RED));
         }
         double cap = carriedMaxMana(stack);
         if (cap != 0) builder.accept(Component.translatable("logos.wand.carried_max_mana", "+" + Node.fmt(cap)).withStyle(ChatFormatting.BLUE));

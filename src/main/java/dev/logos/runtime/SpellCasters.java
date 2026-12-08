@@ -1,6 +1,7 @@
 package dev.logos.runtime;
 
 import java.util.Collections;
+import java.util.List;
 import java.util.Set;
 import java.util.WeakHashMap;
 import java.util.function.Predicate;
@@ -38,6 +39,20 @@ final class SpellCasters {
 
     static void clear() {
         RUNNING.clear();
+    }
+
+    /**
+     * The server's disabled words changed: each running spell checks itself against them now, rather than at its next
+     * step. A copy is walked, as a spell that stops leaves the set.
+     */
+    static void recheckAll() {
+        for (SpellInstance inst : List.copyOf(RUNNING)) {
+            try {
+                if (!inst.dead) inst.recheckRules();
+            } catch (RuntimeException e) {
+                SpellRuntime.report("Checking spell " + inst.spell.name() + " against the disabled runes", e);
+            }
+        }
     }
 
     /** Removed for good: a dead player stays on the player list until they respawn or leave, which are their own events. */

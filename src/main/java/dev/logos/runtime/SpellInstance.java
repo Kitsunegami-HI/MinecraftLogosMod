@@ -55,6 +55,10 @@ public final class SpellInstance {
     private int ops;
     /** How deep the running rune is inside a mana wrap's reach (see {@link #inWrap(java.util.function.Supplier)}). */
     private int wrapDepth;
+    /** The {@link DisabledRunes#generation} it was last checked against; -1 until its first step or payment. */
+    private int rulesSeen = -1;
+    /** Refused before it began (it uses a disabled word): whoever launched it burns no page for it. */
+    private boolean refused;
 
     public SpellInstance(Spell spell, LivingEntity caster, ServerLevel level, double injected, double recovery) {
         this.spell = spell;
@@ -102,7 +106,7 @@ public final class SpellInstance {
 
     /** Pays {@code amount}, scaled by the caster's cost for runes of {@code category} (none: the overall cost only). */
     public boolean spend(double amount, String what, @Nullable Category category) {
-        if (dead) return false;
+        if (dead || !recheckRules()) return false;
         amount *= modifiers.cost(category);
         if (inWrap()) amount *= modifiers.wrapCost();
         if (amount > mana + 1e-9) {
@@ -116,6 +120,7 @@ public final class SpellInstance {
 
     /** Counts interpreter steps per tick; runaway programs destabilize. */
     public boolean step() {
+        if (!recheckRules()) return false;
         SpellRuntime.countStep();
         long now = SpellRuntime.now();
         if (now != opsTick) {
@@ -129,6 +134,40 @@ public final class SpellInstance {
 
     public boolean finished() {
         return finished;
+    }
+
+    void markRefused() {
+        refused = true;
+    }
+
+    /** Whether it was refused before it began, because it uses what the server disabled. */
+    public boolean refused() {
+        return refused;
+    }
+
+    /**
+     * Checks it against the server's disabled words once each time that list changes (and before its first step or
+     * payment): one that uses a word now disabled stops, all its leftover mana set free. Every step and every payment
+     * asks, so a lasting thing that only pays its upkeep (a time skip, a construct) goes out as well.
+     *
+     * @return whether it may go on
+     */
+    boolean recheckRules() {
+        int now = DisabledRunes.generation();
+        if (now == rulesSeen) return true;
+        rulesSeen = now;
+        List<String> off = DisabledRunes.in(spell, false);
+        if (off.isEmpty()) return true;
+        stopped = true;
+        terminate(DisabledRunes.ending(off), true);
+        return false;
+    }
+
+    /** The interpreter met {@code rune}, which the server disabled, in a tree this spell's words did not show (an add-on's). */
+    Object endDisabled(dev.logos.lang.Rune rune) {
+        stopped = true;
+        terminate(DisabledRunes.ending(List.of(rune.unlockKey)), true);
+        return null;
     }
 
     /** Why it ended, as its caster reads it; null while it runs. */

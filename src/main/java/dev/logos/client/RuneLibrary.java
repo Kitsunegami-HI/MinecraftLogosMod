@@ -92,12 +92,12 @@ final class RuneLibrary extends UIElement {
             Family family = byFamily.get(rune instanceof SpecialNodes.ContextValue ? "CONTEXT" : rune.category().name());
             if (family == null) continue;
             String name = Component.translatableWithFallback(rune.nameKey(), rune.word()).getString();
-            boolean sealed = Sealed.node(rune);
-            UIElement row = entry(entry, rune, name, sealed);
+            boolean sealed = Sealed.node(rune), disabled = Sealed.disabled(rune);
+            UIElement row = entry(entry, rune, name, sealed, disabled);
             family.body.addChild(row);
             // A rune not learned is found by no search, so its name stays its own.
             family.entries.add(new Entry(row, sealed ? "" : (name + " " + rune.word()).toLowerCase(Locale.ROOT)));
-            if (!sealed) family.known[0]++;
+            if (!sealed && !disabled) family.known[0]++;
         }
         for (Family family : byFamily.values()) {
             if (family.entries.isEmpty()) continue;
@@ -141,8 +141,11 @@ final class RuneLibrary extends UIElement {
         return family.known[0] == all ? String.valueOf(all) : family.known[0] + "/" + all;
     }
 
-    /** A rune on the library page: its drawing and name, to be dragged onto the canvas unless its viewer has not learned it. */
-    private UIElement entry(NodeModelLibraryItem item, LogosNode rune, String name, boolean sealed) {
+    /**
+     * A rune on the library page: its drawing and name, to be dragged onto the canvas unless its viewer has not learned
+     * it, or the server disabled it (struck out by its true name).
+     */
+    private UIElement entry(NodeModelLibraryItem item, LogosNode rune, String name, boolean sealed, boolean disabled) {
         UIElement row = new UIElement().layout(l -> l.widthPercent(100).height(12).flexDirection(FlexDirection.ROW)
                 .alignItems(AlignItems.CENTER).gapAll(3).paddingLeft(2));
         row.addClass("spell-library-entry");
@@ -150,7 +153,7 @@ final class RuneLibrary extends UIElement {
         UIElement icon = new UIElement().layout(l -> l.width(9).height(9));
         icon.style(s -> s.backgroundTexture(emblem));
         Label label = new Label();
-        label.setText(sealed ? Sealed.garble(Component.literal(name)) : Component.literal(name));
+        label.setText(disabled ? Sealed.strike(Component.literal(name)) : sealed ? Sealed.garble(Component.literal(name)) : Component.literal(name));
         label.layout(l -> l.flex(1).minWidth(0));
         label.textStyle(s -> s.textWrap(TextWrap.HOVER_ROLL));
         row.addChildren(icon, label);
@@ -161,6 +164,11 @@ final class RuneLibrary extends UIElement {
         };
         row.addEventListener(UIEvents.MOUSE_ENTER, e -> row.style(s -> s.backgroundTexture(hover)));
         row.addEventListener(UIEvents.MOUSE_LEAVE, e -> row.style(s -> s.backgroundTexture(IGuiTexture.EMPTY)));
+        if (disabled) {
+            row.addClass("spell-library-sealed");
+            row.style(s -> s.tooltips(Component.literal(name + "  " + rune.word()), Component.translatable("logos.disabled.sealed")));
+            return row;
+        }
         if (sealed) {
             row.addClass("spell-library-sealed");
             row.style(s -> s.tooltips(Sealed.garble(Component.literal(name + "  " + rune.word())), Component.translatable("logos.unlock.sealed")));

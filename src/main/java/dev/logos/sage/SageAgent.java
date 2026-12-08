@@ -203,6 +203,12 @@ public final class SageAgent {
         } catch (RuntimeException e) {
             return new Check(null, "编译器无法读懂：" + e.getClass().getSimpleName(), capacity);
         }
+        // What the server disabled cannot be written at all, defaults and glue included.
+        Set<String> off = new LinkedHashSet<>();
+        for (String key : spell.words()) if (SageRunes.disabled(key)) off.add(key.substring(key.indexOf(':') + 1));
+        if (!off.isEmpty()) {
+            return new Check(null, "这个服务器禁用了：" + String.join(", ", off) + "。用到它们的术式不能写入也不能施放，换别的写法。", capacity);
+        }
         Set<String> locked = new LinkedHashSet<>();
         // Counted as the page will be: what the compiler fills in on its own (an if's empty else) needs no learning.
         for (String key : Unlocks.beyond(spell, null, available::contains)) locked.add(key.substring(key.indexOf(':') + 1));

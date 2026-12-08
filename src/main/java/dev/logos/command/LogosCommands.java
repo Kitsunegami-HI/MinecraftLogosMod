@@ -38,6 +38,7 @@ import dev.logos.lang.Runes;
 import dev.logos.lang.Spell;
 import dev.logos.lang.Unlocks;
 import dev.logos.runtime.Casting;
+import dev.logos.runtime.DisabledRunes;
 import dev.logos.runtime.Limits;
 import dev.logos.runtime.PlayerMagic;
 import dev.logos.runtime.RuneKnowledge;
@@ -177,6 +178,11 @@ public final class LogosCommands {
             c.getSource().sendFailure(Component.translatable("logos.command.unlock.unknown", key));
             return 0;
         }
+        // No one learns what the server disabled; all leaves it out on its own (learn refuses it).
+        if (!all && learn && DisabledRunes.disabled(false, key)) {
+            c.getSource().sendFailure(Component.translatable("logos.command.unlock.disabled", DisabledRunes.name(key)));
+            return 0;
+        }
         int changed = 0;
         for (ServerPlayer p : players) {
             for (String k : all ? Unlocks.all() : List.of(key)) {
@@ -209,6 +215,10 @@ public final class LogosCommands {
         for (Motion m : Motion.values()) if (RuneKnowledge.learned(p, Unlocks.motion(m))) motions.add(m.name().toLowerCase(java.util.Locale.ROOT));
         listed(s, Component.translatable("logos.command.unlocks.elements"), ChatFormatting.GOLD, elements, dev.logos.lang.Element.values().length);
         listed(s, Component.translatable("logos.command.unlocks.motions"), ChatFormatting.AQUA, motions, Motion.values().length);
+        if (!DisabledRunes.server().isEmpty()) {
+            s.sendSuccess(() -> Component.translatable("logos.command.unlocks.disabled", DisabledRunes.names(List.copyOf(DisabledRunes.server())))
+                    .withStyle(ChatFormatting.RED), false);
+        }
         return 1;
     }
 
@@ -235,7 +245,10 @@ public final class LogosCommands {
     private static int check(CommandContext<CommandSourceStack> c, String src) throws CommandSyntaxException {
         ServerPlayer p = c.getSource().getPlayerOrException();
         try {
-            Report.analyze(Compiler.compile(src), PlayerMagic.of(p).stability, p::sendSystemMessage);
+            Spell spell = Compiler.compile(src);
+            Report.analyze(spell, PlayerMagic.of(p).stability, p::sendSystemMessage);
+            List<String> off = DisabledRunes.in(spell, false);
+            if (!off.isEmpty()) p.sendSystemMessage(Component.translatable("logos.page.disabled", DisabledRunes.names(off)).withStyle(ChatFormatting.RED));
             return 1;
         } catch (LogosError e) {
             Casting.message(p, e);
@@ -269,6 +282,11 @@ public final class LogosCommands {
         }
         try {
             Spell s = Casting.compile(src);
+            List<String> off = DisabledRunes.in(s, false);
+            if (!off.isEmpty()) {
+                c.getSource().sendFailure(Component.translatable("logos.command.load.disabled", s.name(), DisabledRunes.names(off)));
+                return 0;
+            }
             give(p, SpellPages.fitting(src));
             c.getSource().sendSuccess(() -> Component.translatable("logos.command.book.given", s.name()), false);
             return 1;
@@ -382,7 +400,16 @@ public final class LogosCommands {
         ServerPlayer p = c.getSource().getPlayerOrException();
         // A master wand carrying the first examples, a codex holding the rest, a table and blank pages.
         List<ItemStack> pages = new ArrayList<>();
-        for (String src : Examples.ALL.values()) pages.add(SpellPages.fitting(src));
+        int skipped = 0;
+        for (String src : Examples.ALL.values()) {
+            // An example that uses what the server disabled could be neither cast nor written: it is left out.
+            Spell spell = Casting.compileOrNull(src);
+            if (spell != null && !DisabledRunes.in(spell, false).isEmpty()) {
+                skipped++;
+                continue;
+            }
+            pages.add(SpellPages.fitting(src));
+        }
         ItemStack wand = new ItemStack(LogosMod.MASTER_WAND.get());
         int onWand = Math.min(LogosMod.MASTER_WAND.get().slots(), pages.size());
         wand.set(DataComponents.CONTAINER, ItemContainerContents.fromItems(pages.subList(0, onWand)));
@@ -401,6 +428,8 @@ public final class LogosCommands {
         give(p, new ItemStack(Items.WRITABLE_BOOK));
         c.getSource().sendSuccess(() -> Component.translatable("logos.command.kit.given", onWand, pages.size() - onWand, Component.keybind("key.logos.spell_wheel"))
                 .withStyle(ChatFormatting.GOLD), false);
+        int left = skipped;
+        if (left > 0) c.getSource().sendSuccess(() -> Component.translatable("logos.command.kit.skipped", left).withStyle(ChatFormatting.YELLOW), false);
         return 1;
     }
 
@@ -419,12 +448,16 @@ public final class LogosCommands {
                 s.sendSuccess(() -> Component.translatable(e.bindsTarget() ? "logos.command.runes.event_target" : "logos.command.runes.event", e.name(), e.doc())
                         .withStyle(ChatFormatting.AQUA), false);
             }
+            if (DisabledRunes.disabled(false, r.unlockKey)) s.sendSuccess(() -> Component.translatable("logos.disabled.sealed").withStyle(ChatFormatting.RED), false);
             return 1;
         }
         for (Category cat : Category.values()) {
             List<String> names = new ArrayList<>();
-            for (Rune r : Runes.all()) if (r.category == cat) names.add(r.name);
-            if (cat == Category.MOTION) for (Motion m : Motion.values()) names.add(m.name().toLowerCase() + "(" + m.zh + ")");
+            // ⊘: disabled on this server.
+            for (Rune r : Runes.all()) if (r.category == cat) names.add((DisabledRunes.disabled(false, r.unlockKey) ? "⊘" : "") + r.name);
+            if (cat == Category.MOTION) {
+                for (Motion m : Motion.values()) names.add((DisabledRunes.disabled(false, Unlocks.motion(m)) ? "⊘" : "") + m.name().toLowerCase() + "(" + m.zh + ")");
+            }
             if (cat == Category.BINDING) names.addAll(0, Compiler.CONTEXT.keySet());
             if (cat == Category.VALUE) names.addAll(0, Compiler.MAGNITUDES.keySet());
             if (names.isEmpty()) continue;

@@ -12,6 +12,7 @@ import dev.logos.lang.Element;
 import dev.logos.lang.Rune;
 import dev.logos.lang.Runes;
 import dev.logos.lang.Unlocks;
+import dev.logos.runtime.DisabledRunes;
 import dev.logos.runtime.RuneKnowledge;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.particles.ParticleTypes;
@@ -75,17 +76,27 @@ public final class RuneBookItem extends Item {
             return this == ENLIGHTENMENT;
         }
 
-        /** Every word this book can teach anyone, in {@link Unlocks#all} order. */
+        /** Every word this book can teach anyone, in {@link Unlocks#all} order, whatever a server disabled. */
         public List<String> pool() {
             List<String> out = new ArrayList<>();
             for (String key : Unlocks.all()) if (teaches.test(key) && !Unlocks.NOT_RANDOM.contains(key)) out.add(key);
             return out;
         }
 
+        /**
+         * What this book can teach on that side: {@link #pool()} without what the server disabled. Every random source of
+         * words draws from this (reading, the weights of chests and trades), so a disabled word is never drawn.
+         */
+        public List<String> pool(boolean clientSide) {
+            List<String> out = pool();
+            out.removeIf(key -> DisabledRunes.disabled(clientSide, key));
+            return out;
+        }
+
         /** What this book still has to teach {@code p}. */
         public List<String> left(Player p) {
             List<String> out = new ArrayList<>();
-            for (String key : pool()) if (!RuneKnowledge.learned(p, key)) out.add(key);
+            for (String key : pool(p.level().isClientSide())) if (!RuneKnowledge.learned(p, key)) out.add(key);
             return out;
         }
 
@@ -147,7 +158,8 @@ public final class RuneBookItem extends Item {
         if (key.startsWith("rune:")) {
             Rune r = Runes.get(word);
             MutableComponent name = Component.translatableWithFallback("logos.rune." + word, word);
-            return r == null ? name : Component.literal("〔" + r.category.zh + "〕").withStyle(r.category.color).append(name.withStyle(ChatFormatting.WHITE))
+            return r == null ? name : Component.literal("〔").append(Component.translatable("logos.category." + r.category.name().toLowerCase(Locale.ROOT)))
+                    .append("〕").withStyle(r.category.color).append(name.withStyle(ChatFormatting.WHITE))
                     .append(Component.literal(" " + word).withStyle(ChatFormatting.GRAY));
         }
         String enumName = word.toUpperCase(Locale.ROOT);

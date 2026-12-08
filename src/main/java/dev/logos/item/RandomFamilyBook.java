@@ -32,11 +32,12 @@ public record RandomFamilyBook() implements LootItemFunction {
 
     /** A random family book in place of {@code stack}, as many. */
     public static ItemStack pick(ItemStack stack, net.minecraft.util.RandomSource random) {
+        // Weighed by what each can teach on this server: a family whose words are all disabled is never chosen.
         int total = 0;
-        for (Kind k : FAMILIES) total += k.pool().size();
+        for (Kind k : FAMILIES) total += k.pool(false).size();
         int roll = random.nextInt(Math.max(1, total));
         for (Kind k : FAMILIES) {
-            roll -= k.pool().size();
+            roll -= k.pool(false).size();
             if (roll < 0) return new ItemStack(LogosMod.RUNE_BOOKS.get(k).get(), stack.getCount());
         }
         return new ItemStack(LogosMod.RUNE_BOOKS.get(Kind.CHANGE).get(), stack.getCount());

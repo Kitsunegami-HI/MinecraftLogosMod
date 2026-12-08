@@ -87,13 +87,15 @@ public class SpellWheelScreen extends Screen {
                 continue;
             }
             SpellBag.Entry e = entries.get(global);
-            int border = e.spell().isPassive() ? 0xFF6FD3E0 : e.fromCodex() ? 0xFFE08A3F : 0xFFE6E2D3;
+            // A spell that uses what the server disabled can still be chosen, and is refused when cast: red, with ⊘.
+            boolean off = disabled(e.spell());
+            int border = off ? 0xFFE04040 : e.spell().isPassive() ? 0xFF6FD3E0 : e.fromCodex() ? 0xFFE08A3F : 0xFFE6E2D3;
             g.fill(x - BOX / 2, y - BOX / 2, x + BOX / 2, y + BOX / 2, bg);
             g.outline(x - BOX / 2, y - BOX / 2, BOX, BOX, border);
             g.item(e.page(), x - 8, y - 8);
             String name = SpellPages.name(e.page(), e.spell()).getString();
             if (name.length() > 8) name = name.substring(0, 8) + "…";
-            g.centeredText(font, (e.spell().isPassive() ? "⚑ " : "") + name, x, y + BOX / 2 + 3, k == hovered ? 0xFFFFFFFF : 0xFFCFCFCF);
+            g.centeredText(font, (off ? "⊘ " : e.spell().isPassive() ? "⚑ " : "") + name, x, y + BOX / 2 + 3, off ? 0xFFE07F6F : k == hovered ? 0xFFFFFFFF : 0xFFCFCFCF);
         }
 
         // Centre: details of the spell under the pointer (or the selected one).
@@ -111,9 +113,14 @@ public class SpellWheelScreen extends Screen {
             g.outline(cx - 70, cy - 26, 140, 52, 0xFFB57FE0);
             g.centeredText(font, "《" + SpellPages.name(entries.get(show).page(), s).getString() + "》", cx, cy - 20, 0xFFE8B84A);
             g.centeredText(font, I18n.get("logos.wheel.trigger_mana", Spell.triggerName(s.trigger()).getString(), Node.fmt(s.mana())), cx, cy - 8, 0xFFCFCFCF);
-            g.centeredText(font, I18n.get(entries.get(show).fromCodex() ? "logos.wheel.from_codex" : "logos.wheel.on_wand", Node.fmt(s.stability())), cx, cy + 4, 0xFF9F9FAF);
+            if (disabled(s)) g.centeredText(font, I18n.get("logos.disabled.sealed"), cx, cy + 4, 0xFFE07F6F);
+            else g.centeredText(font, I18n.get(entries.get(show).fromCodex() ? "logos.wheel.from_codex" : "logos.wheel.on_wand", Node.fmt(s.stability())), cx, cy + 4, 0xFF9F9FAF);
             if (pages() > 1) g.centeredText(font, I18n.get("logos.wheel.pages", page + 1, pages()), cx, cy + 15, 0xFF6FD3E0);
         }
+    }
+
+    private static boolean disabled(Spell spell) {
+        return !dev.logos.runtime.DisabledRunes.in(spell, true).isEmpty();
     }
 
     /** Which ring entry the pointer points at: by angle, once it leaves the centre. */

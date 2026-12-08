@@ -22,7 +22,9 @@ import net.minecraft.world.level.Level;
 /**
  * The dimensions a player has stood in. {@code in-dimension} only reaches those, so a far realm is
  * opened by travelling there once, not by knowing its name. Visits are recorded whatever the config
- * says, so turning {@code travelUnvisitedDimensions} off later still honours every earlier visit.
+ * says, so turning {@code travelUnvisitedDimensions} off later still honours every earlier visit. A
+ * dimension the server disabled ({@code disabledDimensions}) is never reached, visited or not; its visits
+ * still count again once it is allowed.
  */
 public final class Attunement {
     public static final MapCodec<Attunement> CODEC = Level.RESOURCE_KEY_CODEC.listOf().fieldOf("visited")
@@ -55,10 +57,12 @@ public final class Attunement {
     }
 
     /**
-     * Whether a spell cast by {@code caster} may name {@code target}: always its own dimension; any
-     * other only if the caster (or a familiar's master) has been there, unless the config allows all.
+     * Whether a spell cast by {@code caster} may name {@code target}: never one the server disabled;
+     * always its own dimension otherwise; any other only if the caster (or a familiar's master) has been
+     * there, unless the config allows all.
      */
     public static boolean reaches(LivingEntity caster, ServerLevel target) {
+        if (!DisabledRunes.reachable(target)) return false;
         if (LogosConfig.travelUnvisitedDimensions() || caster.level() == target) return true;
         Player p = attuned(caster);
         return p != null && of(p).visited(target.dimension());

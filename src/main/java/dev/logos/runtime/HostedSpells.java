@@ -18,7 +18,8 @@ import net.minecraft.world.phys.Vec3;
  * thing sets off the form's events where it strikes. One {@link Carried} is one such thing on its way. All its events
  * draw on the same pool, the shooter is the caster, and whatever is left when it is done goes free where it last acted,
  * as a cast spell's does. Checking the spell (that it is one, its stability, what the player may write) is the host's
- * business when the thing is made.
+ * business when the thing is made; one that uses what the server disabled ({@link DisabledRunes}) is carried already
+ * ended. A host that runs another spell's tree inside a carried one should check {@link DisabledRunes#disabledIn} first.
  */
 public final class HostedSpells {
     private HostedSpells() {}
@@ -40,6 +41,9 @@ public final class HostedSpells {
     public static Carried carry(Spell spell, LivingEntity caster, double mana, double recovery) {
         Node form = form(spell);
         if (form == null) throw new IllegalArgumentException("spell '" + spell.name() + "' is not written around a hosted form");
+        // One that uses what the server disabled is carried already ended: no event goes off, its mana settles at once.
+        java.util.List<String> off = DisabledRunes.in(spell, false);
+        if (!off.isEmpty()) return new Carried(DisabledRunes.refused(caster, spell, (ServerLevel) caster.level(), mana, recovery, off, true), form);
         return new Carried(new SpellInstance(spell, caster, (ServerLevel) caster.level(), mana, recovery), form);
     }
 

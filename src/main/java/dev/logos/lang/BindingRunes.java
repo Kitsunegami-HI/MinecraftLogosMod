@@ -277,13 +277,17 @@ final class BindingRunes {
                 });
         def("in-dimension", BINDING, POS).p("dimension", DIMENSION).opt("pos", POS, "here").stab(2)
                 .doc("另一个维度中的对应位置：水平坐标按两个维度的坐标比例换算（主世界 8 格 = 下界 1 格），高度限制在目标维度范围内。"
-                        + "只能指向施法者亲身到过的维度（使魔看主人）。2 魔力")
+                        + "只能指向施法者亲身到过的维度（使魔看主人），服务器禁用的维度（disabledDimensions）不行。2 魔力")
                 .exec((n, c) -> {
                     String id = (String) eval(n.arg(0), c);
                     Place from = place(n.arg(1), c);
                     ServerLevel target = dimension(c, id);
                     if (target == null) {
                         c.inst().terminate(Component.translatable("logos.spell.end.no_dimension", id));
+                        return from;
+                    }
+                    if (!dev.logos.runtime.DisabledRunes.reachable(target)) {
+                        c.inst().terminate(Component.translatable("logos.spell.end.disabled_dimension", id));
                         return from;
                     }
                     if (!dev.logos.runtime.Attunement.reaches(c.inst().caster, target)) {

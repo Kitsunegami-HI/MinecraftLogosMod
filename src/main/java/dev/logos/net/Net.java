@@ -13,7 +13,8 @@ public final class Net {
 
     /** Registers every payload of the mod; {@code LogosMod}'s constructor adds this to the mod bus. */
     public static void registerPayloads(RegisterPayloadHandlersEvent event) {
-        var registrar = event.registrar("1");
+        // "2": rune knowledge carries the server's disabled words; an older client could not read it, so it is turned away.
+        var registrar = event.registrar("2");
         dev.logos.port.PlayerInputs.register(registrar);
         registrar.playToServer(InscribePayload.TYPE, InscribePayload.CODEC, InscribePayload::handle);
         registrar.playToServer(EmitterEditPayload.TYPE, EmitterEditPayload.CODEC, EmitterEditPayload::handle);
