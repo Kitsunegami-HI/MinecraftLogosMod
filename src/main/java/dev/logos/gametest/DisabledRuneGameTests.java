@@ -166,8 +166,9 @@ final class DisabledRuneGameTests {
         return "(spell :name \"" + name + "\" :mana " + mana + " (" + FORBIDDEN + "))";
     }
 
+    /** Free mana a spell set loose around {@code at}: it is scattered up to 12 blocks from its caster. */
     private static double freeManaAround(GameTestHelper h, Vec3 at) {
-        return h.getLevel().getEntitiesOfClass(FreeManaEntity.class, new AABB(at, at).inflate(8)).stream().mapToDouble(FreeManaEntity::amount).sum();
+        return h.getLevel().getEntitiesOfClass(FreeManaEntity.class, new AABB(at, at).inflate(16)).stream().mapToDouble(FreeManaEntity::amount).sum();
     }
 
     private static void near(GameTestHelper h, double actual, double expected, String what) {
