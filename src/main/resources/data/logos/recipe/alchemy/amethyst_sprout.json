@@ -1,0 +1,13 @@
+{
+  "type": "logos:alchemy",
+  "process": "ferment",
+  "ingredients": [
+    { "ingredient": "minecraft:amethyst_shard", "count": 2 },
+    { "ingredient": "minecraft:wheat_seeds" },
+    { "ingredient": "logos:starter_culture" }
+  ],
+  "results": [
+    { "id": "logos:amethyst_sprout", "count": 4 }
+  ],
+  "mana": 3
+}

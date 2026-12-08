@@ -63,7 +63,8 @@ public final class GreatWork {
 
     /** The jar and what grows in it: the metals (embryos, seeds, pods), living ingots, then the herbs, each seed by its plant. */
     private static List<ItemLike> cultivation() {
-        List<ItemLike> items = new ArrayList<>(List.of(LogosMod.CULTIVATION_JAR_ITEM, LogosMod.GERMINAL_ESSENCE, LogosMod.NITER_SPROUT));
+        List<ItemLike> items = new ArrayList<>(List.of(LogosMod.CULTIVATION_JAR_ITEM, LogosMod.GERMINAL_ESSENCE, LogosMod.NITER_SPROUT,
+                LogosMod.AMETHYST_SPROUT, LogosMod.QUARTZ_SPROUT));
         for (JarMetal metal : JarMetal.values()) items.add(metal.embryo);
         for (JarMetal metal : JarMetal.values()) items.add(metal.seed);
         for (JarMetal metal : JarMetal.values()) items.add(metal.pod);

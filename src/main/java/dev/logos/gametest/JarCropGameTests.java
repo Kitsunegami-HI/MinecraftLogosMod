@@ -23,6 +23,7 @@ import net.minecraft.tags.TagLoader;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 
@@ -130,6 +131,8 @@ final class JarCropGameTests {
     private static List<CropYield> magicCrops() {
         List<CropYield> crops = new ArrayList<>(List.of(
                 new CropYield(LogosMod.NITER_SPROUT_CROP.get(), LogosMod.NITER_SPROUT.get(), LogosMod.SALTPETER.get(), 2, 3),
+                new CropYield(LogosMod.AMETHYST_SPROUT_CROP.get(), LogosMod.AMETHYST_SPROUT.get(), Items.AMETHYST_SHARD, 2, 3),
+                new CropYield(LogosMod.QUARTZ_SPROUT_CROP.get(), LogosMod.QUARTZ_SPROUT.get(), Items.QUARTZ, 2, 3),
                 new CropYield(LogosMod.MANDRAKE_CROP.get(), LogosMod.MANDRAKE_SEED.get(), LogosMod.MANDRAKE_ROOT.get(), 2, 2),
                 new CropYield(LogosMod.MERCURY_MUSHROOM_CROP.get(), LogosMod.MERCURY_SPORE.get(), LogosMod.MERCURY_MUSHROOM.get(), 2, 2),
                 new CropYield(LogosMod.STARLIGHT_MOSS_CROP.get(), LogosMod.STARLIGHT_MOSS_SPORE.get(), LogosMod.STARLIGHT_MOSS.get(), 2, 2)));

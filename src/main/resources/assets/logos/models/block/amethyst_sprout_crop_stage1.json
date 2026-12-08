@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/crop",
+  "textures": {
+    "crop": "logos:block/amethyst_sprout_crop_stage1"
+  }
+}
