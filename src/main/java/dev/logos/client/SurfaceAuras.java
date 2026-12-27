@@ -82,7 +82,7 @@ public final class SurfaceAuras {
     public static int emitters() { return EMITTERS.size(); }
 
     public static int motes() {
-        int n = MOTES.size();
+        int n = MOTES.size() + SpellWrap.count();
         for (WrapVisual w : WrapVisual.all()) n += w.particles();
         return n;
     }
@@ -129,17 +129,18 @@ public final class SurfaceAuras {
         poseStack.pushPose();
         layer.logos$itemTransform().apply(context.leftHand(), poseStack.last());
         poseStack.mulPose(layer.logos$localTransform());
-        draw(carrier.logos$aura(), carrier.logos$wrap(), surface, context, carrier.logos$owner(), poseStack, collector);
+        draw(carrier.logos$aura(), carrier.logos$wrap(), surface, context, carrier.logos$owner(), poseStack, collector, false);
         poseStack.popPose();
     }
 
     /** A bare fist wearing a mana wrap is about to be drawn, {@code poseStack} in the space its {@code fist} surface is in (see {@link WrapFists}). */
     static void submitFist(Element wrap, int owner, ItemDisplayContext context, ItemSurface fist, PoseStack poseStack, SubmitNodeCollector collector) {
-        draw(null, wrap, fist, context, owner, poseStack, collector);
+        draw(null, wrap, fist, context, owner, poseStack, collector, true);
     }
 
     private static void draw(@Nullable SurfaceAura aura, @Nullable Element wrap, ItemSurface surface, ItemDisplayContext context, int owner,
-            PoseStack poseStack, SubmitNodeCollector collector) {
+            PoseStack poseStack, SubmitNodeCollector collector, boolean fist) {
+        if (ShaderPackOverlay.shadowPass()) return;
         Minecraft mc = Minecraft.getInstance();
         // In first person one's own third-person body is drawn only in a shader pack's shadow pass; it does not count.
         // The holder is compared with the camera entity itself, not by id: a free camera (Tweakeroo's) is an entity
@@ -171,7 +172,14 @@ public final class SurfaceAuras {
         if (wrap != null) {
             if (owner >= 0) capture(owner, context, null, wrap, surface, rel, camera.position());
             if (context.firstPerson() && out == collector) collector.order(0).submitCustomGeometry(poseStack, FLUSH, (p, buf) -> flushItems());
-            WrapVisual.of(wrap).local(surface, view, t, seed, poseStack, out);
+            if (SpellInk.enabled()) {
+                SpellInk.item(view, poseStack, out, pen -> new SpellWrap(pen, surface, wrap, t, fist).paint(wrap));
+            } else WrapVisual.of(wrap).local(surface, view, t, seed, poseStack, out);
+        }
+        if (SpellInk.enabled() && aura != null) {
+            Element element = aura.style() == SurfaceAura.Style.FIRE ? Element.FIRE : Element.ARCANE;
+            float hue = aura.hue();
+            SpellInk.item(view, poseStack, out, pen -> SpellForms.inlay(pen, surface, element, hue, t));
         }
     }
 
@@ -270,13 +278,15 @@ public final class SurfaceAuras {
         EMITTERS.values().removeIf(e -> ticks - e.seen > STALE);
         for (Emitter e : EMITTERS.values()) {
             if (motes() < CAP) {
-                if (e.wrap != null) WrapVisual.of(e.wrap).emit(e, RANDOM);
+                if (e.wrap != null && SpellInk.enabled()) SpellWrap.emit(e, RANDOM, CAP - motes());
+                else if (e.wrap != null) WrapVisual.of(e.wrap).emit(e, RANDOM);
                 else SurfaceAuraVisual.emit(e, RANDOM, MOTES);
             }
             e.lastRel.set(e.rel);
             e.lastCam = e.cam;
         }
         MOTES.removeIf(m -> !m.tick());
+        SpellWrap.tick();
         for (WrapVisual w : WrapVisual.all()) w.tick();
     }
 
@@ -289,6 +299,7 @@ public final class SurfaceAuras {
         SubmitNodeCollector raw = event.getSubmitNodeCollector(), out = ShaderPackOverlay.collector(raw);
         var layers = VfxParts.layered(raw, out);
         VfxParts.View view = VfxParts.View.of(camera);
+        if (SpellWrap.count() > 0) SpellInk.draw(camera, pose, out, g -> SpellWrap.world(g, pt));
         pose.pushPose();
         pose.translate(-camera.pos.x, -camera.pos.y, -camera.pos.z);
         if (!MOTES.isEmpty()) SurfaceAuraVisual.world(MOTES, view, pt, pose, layers);
@@ -299,6 +310,7 @@ public final class SurfaceAuras {
     /** Emptied on a level change or when a scene ends. */
     public static void clear() {
         MOTES.clear();
+        SpellWrap.clear();
         EMITTERS.clear();
         for (WrapVisual w : WrapVisual.all()) w.clear();
     }

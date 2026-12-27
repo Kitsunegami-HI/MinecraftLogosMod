@@ -43,10 +43,16 @@ public class BeamReachScenario implements UIScenario {
         // Frozen ticks, stepped by hand: screenshot readback would otherwise let the beam age several ticks unseen.
         s.runCommand("tick freeze").ticks(2)
                 .server("a long beam", sc -> cast(sc.player(), "(beam :radius 0.35 :range 32 :life 2 (on-hit (damage target 1 physical)))"))
-                .runCommand("tick step 2").ticks(4)
+                .runCommand("tick step 2")
+                .waitUntil("the first hold packet has arrived", ctx -> longest() >= 0)
                 .step("sample its first ticks", ctx -> early = longest()).screenshot("beam_reach_early")
                 .runCommand("tick step 14").ticks(16).screenshot("beam_reach_full")
-                .check("the end starts short and races out to the full reach", ctx -> early >= 0 && early < 20 && longest() > 28)
+                .check("the end starts short and races out to the full reach", ctx -> {
+                    double full = longest();
+                    if (early < 0 || early >= 20 || full <= 28)
+                        throw new AssertionError("expected <20 then >28 blocks, saw " + early + " then " + full);
+                    return true;
+                })
                 .runCommand("tick unfreeze").ticks(50).step("clear what is left", ctx -> LogosFx.clearRays())
                 .check("clearRays leaves nothing showing", ctx -> LogosFx.liveRays() == 0);
     }

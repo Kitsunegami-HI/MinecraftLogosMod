@@ -53,7 +53,9 @@ final class FxLive {
      */
     static void leaveWake(Level level, Beam b) {
         if (b.particle != null) return;
-        RayVisual wake = BeamWake.create(b.element);
+        // Life carries falling leaves beyond the end. Keep its independently timed leaf simulation.
+        RayVisual wake = b.illuminated && b.element != Element.LIFE
+                ? new SpellStream(b.element, true) : BeamWake.create(b.element);
         if (wake.legacy()) return;
         wake.start(level, b.shownFrom, b.shownTo, Vfx.RayEnd.OPEN);
         addRay(new LiveRay(wake, level.getGameTime()));
@@ -61,7 +63,12 @@ final class FxLive {
 
     /** At the cap a new ray replaces the oldest: they go by themselves soon enough, and the newest is what was just cast. */
     static void addRay(LiveRay ray) {
-        if (!RAYS.isEmpty() && RAYS.size() >= LogosConfig.FX_MAX_RAYS.get()) RAYS.removeFirst().visual().end();
+        int cap = LogosConfig.FX_MAX_RAYS.get();
+        if (cap == 0) {
+            ray.visual().end();
+            return;
+        }
+        while (RAYS.size() >= cap) RAYS.removeFirst().visual().end();
         RAYS.add(ray);
     }
 
@@ -77,6 +84,7 @@ final class FxLive {
     static final class Beam {
         final Element element;
         final int anchor;
+        final boolean illuminated = SpellInk.enabled();
         final @Nullable ParticleOptions particle;
         Vec3 prevFrom, prevTo, from, to;
         float radius;
@@ -132,6 +140,7 @@ final class FxLive {
         /** The element trail; stays null when a {@code :trail} particle replaces it. */
         @Nullable FXRuntime runtime;
         @Nullable ProjectileVisual visual;
+        @Nullable SpellFlight flight;
         final @Nullable ParticleOptions particle;
         final @Nullable Look look;
         long lastSeen;
@@ -235,6 +244,7 @@ final class FxLive {
         Level level = Minecraft.getInstance().level;
         if (level != null) SET_OUT.values().removeIf(o -> level.getGameTime() - o.at() > 40);
         if (level == null) {
+            SET_OUT.clear();
             TRAILS.values().forEach(t -> t.destroy(true));
             TRAILS.clear();
             BEAMS.values().forEach(Beam::endVisual);

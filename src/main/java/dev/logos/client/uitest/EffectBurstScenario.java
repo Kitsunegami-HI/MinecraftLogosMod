@@ -99,16 +99,16 @@ public class EffectBurstScenario implements UIScenario {
                 .step("reset heal observation", ctx -> cache().clear())
                 .server("real heal on the cow", sc -> cast(sc.player(), "(heal (nearest :radius 12) 2)"))
                 .ticks(10)
-                .check("heal, until drawn, keeps the generic burst", ctx -> cache().containsKey("burst/LIFE/0")
-                        && !cache().containsKey("effect_burst/LIFE/" + Vfx.Burst.HEAL.ordinal()))
+                .check("heal uses its own burst", ctx -> !cache().containsKey("burst/LIFE/0")
+                        && cache().containsKey("effect_burst/LIFE/" + Vfx.Burst.HEAL.ordinal()))
                 .step("reset force and potion observation", ctx -> cache().clear())
                 .server("real push and potion on the cow", sc -> {
                     cast(sc.player(), "(push (nearest :radius 12) 0.5)");
                     cast(sc.player(), "(potion (nearest :radius 12) slowness 2)");
                 })
                 .ticks(10)
-                .check("push and potion, until drawn, keep the generic burst", ctx -> cache().containsKey("burst/PHYSICAL/0")
-                        && cache().containsKey("burst/ARCANE/0"))
+                .check("push and slowness use separate bursts", ctx -> cache().containsKey("effect_burst/PHYSICAL/" + Vfx.Burst.FORCE.ordinal())
+                        && cache().containsKey("effect_burst/ARCANE/" + Vfx.Burst.POTION_HARMFUL.ordinal()))
                 .step("reset dropped item observation", ctx -> cache().clear())
                 .server("real pull on a dropped item", sc -> {
                     var item = new net.minecraft.world.entity.item.ItemEntity(sc.level(), -2.5, 101, 3, new net.minecraft.world.item.ItemStack(Blocks.OAK_LOG));

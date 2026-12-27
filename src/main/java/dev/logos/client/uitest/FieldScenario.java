@@ -34,7 +34,7 @@ import net.minecraft.world.level.block.Blocks;
 @LDLRegisterClient(name = "logos_field", group = "logos", registry = UIScenario.REGISTRY,
         environment = RegistrationEnvironment.DEV_ONLY)
 public class FieldScenario implements UIScenario {
-    /** What the recording visuals saw: "pulse", "enter", "ended", "end" (dropped). */
+    /** What the recording visuals saw: "pulse", "enter/<entity>", "ended", "end" (dropped). */
     private static final List<String> SEEN = new ArrayList<>();
     private static final int LINGER = 10;
     private static Cow cow;
@@ -46,7 +46,7 @@ public class FieldScenario implements UIScenario {
         @Override
         public boolean tick(Level level, LiveField f) {
             for (int i = 0; i < f.newPulses().size(); i++) SEEN.add("pulse");
-            for (int i = 0; i < f.newEntries().size(); i++) SEEN.add("enter");
+            for (var entry : f.newEntries()) SEEN.add("enter/" + entry.entityId());
             if (f.phase() == LiveField.Phase.ENDED && !SEEN.contains("ended")) SEEN.add("ended");
             return f.phase() == LiveField.Phase.ACTIVE || f.sinceEnd(0) < LINGER;
         }
@@ -117,7 +117,8 @@ public class FieldScenario implements UIScenario {
                 .ticks(20)
                 .check("it pulsed and noticed the cow", ctx -> {
                     expect(count("pulse") >= 2, "two pulses in the first second and a half");
-                    expect(count("enter") == 1, "the cow entered once");
+                    expect(count("enter/" + cow.getId()) == 1, "the cow entered once");
+                    expect(count("enter/" + Minecraft.getInstance().player.getId()) == 1, "the caster entered once");
                     return only().pulses() >= 2;
                 })
                 .ticks(40)

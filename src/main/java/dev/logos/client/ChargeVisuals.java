@@ -53,7 +53,8 @@ public final class ChargeVisuals {
     }
 
     private static ChargeVisual create(Element element, @Nullable Shade shade) {
-        return substitute != null ? substitute.apply(element) : ChargeVisual.create(element, shade);
+        if (substitute != null) return substitute.apply(element);
+        return SpellInk.enabled() ? new SpellCharge() : ChargeVisual.create(element, shade);
     }
 
     /** An update for a charge still under way; {@code s} is its synced state. */

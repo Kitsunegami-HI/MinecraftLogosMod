@@ -241,12 +241,15 @@ final class FormRunes {
                 .exec((n, c) -> {
                     int count = (int) clamp(Math.round(num(n.arg(0), c)), 1, Limits.MAX_SPLIT);
                     double spread = Math.toRadians(clamp(num(kw(n, "spread"), c), 0, 360));
+                    int emitted = 0;
                     for (int k = 0; k < count; k++) {
-                        if (!c.inst().spend(2, "split")) return null;
+                        if (!c.inst().spend(2, "split")) break;
+                        emitted++;
                         double off = count == 1 ? 0 : -spread / 2 + spread * k / (count - 1);
                         if (spread >= Math.PI * 2 - 1e-3) off = Math.PI * 2 * k / count;
                         run(n.body, c.aiming(c.aim().yRot((float) off)));
                     }
+                    if (emitted > 1) Vfx.split(c, n.element, count, emitted, spread);
                     return null;
                 });
     }

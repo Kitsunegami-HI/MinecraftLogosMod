@@ -60,7 +60,7 @@ final class VoidBeamVisual {
     private static final RenderType SPHERE_AURA = material("sphere_aura", "aura", "VOID_SPHERE_AURA", true);
     private static final FX TERMINUS = motes();
     private FXRuntime terminus;
-    private Vec3 lastFrom;
+    Vec3 lastFrom;
     private final boolean defaultMotes;
     /** Overall scale of the beam's radius; the visible tube's half-width is this times the requested radius. */
     static final float BODY = .62f;

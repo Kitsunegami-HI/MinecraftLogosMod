@@ -62,6 +62,7 @@ public final class LogosFx {
     }
 
     private static final Map<String, FX> CACHE = new HashMap<>();
+    private static boolean cachedLight;
     // The tables of lasting effects are FxLive's. The client scenes (client/uitest) read these three by name
     // through reflection, so the names stay here, on the same tables.
     private static final Map<Integer, Trail> TRAILS = FxLive.TRAILS;
@@ -97,6 +98,7 @@ public final class LogosFx {
     public static void handle(FxPayload p) {
         Level level = Minecraft.getInstance().level;
         if (level == null) return;
+        if (p.kindEnum() == FxPayload.Kind.CAST && p.variant() > 0 && !SpellInk.enabled()) return;
         // One-shots past this tick's budget are skipped; nothing keeps track of them. Lasting effects have caps instead.
         switch (p.kindEnum()) {
             case BURST, PROJECTILE_IMPACT, CAST, EXECUTE, MARK -> {
@@ -106,6 +108,21 @@ public final class LogosFx {
         }
         Element el = Element.values()[Math.floorMod(p.element(), Element.values().length)];
         Vec3 pos = new Vec3(p.x(), p.y(), p.z());
+        boolean light = SpellInk.enabled();
+        if (cachedLight != light) {
+            CACHE.clear();
+            cachedLight = light;
+        }
+        if (light) {
+            switch (p.kindEnum()) {
+                case CAST, MARK, EXECUTE -> {
+                    SpellFlash.add(level, p, el, pos);
+                    return;
+                }
+                case BURST, PROJECTILE_IMPACT -> SpellFlash.add(level, p, el, pos);
+                default -> {}
+            }
+        }
         switch (p.kindEnum()) {
             case TRAIL_FROM -> FxLive.SET_OUT.put(p.id(), new SetOut(p.look(), pos, level.getGameTime()));
             case TRAIL -> {
@@ -130,8 +147,13 @@ public final class LogosFx {
                 t.lastSeen = level.getGameTime();
                 if (t.particle == null || t.look == null) {
                     double now = level.getGameTime() + Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false);
-                    if (t.visual == null) t.visual = ProjectileVisual.create(el, pos, now);
-                    t.visual.move(pos, new Vec3(p.ax(), p.ay(), p.az()), p.size(), now);
+                    if (t.visual == null) {
+                        t.visual = ProjectileVisual.create(el, pos, now);
+                        if (SpellInk.enabled()) t.flight = new SpellFlight(el, pos, now);
+                    }
+                    Vec3 heading = new Vec3(p.ax(), p.ay(), p.az());
+                    if (t.flight != null) t.flight.move(pos, heading, p.size(), now);
+                    else t.visual.move(pos, heading, p.size(), now);
                 }
                 if (t.particle != null) {
                     // ✧ :trail — a stream of that particle along the path flown since the last report.
@@ -178,11 +200,12 @@ public final class LogosFx {
             }
             case PROJECTILE_IMPACT -> {
                 ProjectileImpactVisual visual = ProjectileImpactVisual.create(el);
-                List<ParticleEmitter> layers = visual.impact();
-                if (!layers.isEmpty()) {
+                List<ParticleEmitter> layers = light ? List.of() : visual.impact();
+                if (light || !layers.isEmpty()) {
                     Vec3 outward = new Vec3(p.ax(), p.ay(), p.az());
                     if (outward.lengthSqr() < 1e-6) outward = new Vec3(0, 1, 0);
-                    FXRuntime runtime = play(level, fx("projectile_impact", el, 0, () -> layers),
+                    FXRuntime runtime = play(level, fx("projectile_impact", el, 0,
+                            () -> light ? SpellFlash.sparks(el, true) : layers),
                             pos.add(outward.normalize().scale(.03)), visual.scale(p.size()));
                     runtime.getRoot().updateRotation(new Quaternionf().rotationTo(new Vector3f(0, 1, 0),
                             new Vector3f((float)outward.x, (float)outward.y, (float)outward.z).normalize()));
@@ -235,15 +258,16 @@ public final class LogosFx {
             case BURST -> {
                 Vfx.Burst what = Vfx.Burst.values()[Math.floorMod(p.variant(), Vfx.Burst.values().length)];
                 EffectBurstVisual visual = EffectBurstVisual.create(what, el);
-                List<ParticleEmitter> layers = visual.layers();
-                if (!layers.isEmpty()) {
+                List<ParticleEmitter> layers = light ? List.of() : visual.layers();
+                if (light || !layers.isEmpty()) {
                     float scale = visual.scale(p.size());
                     Vector3f away = new Vector3f(p.ax(), p.ay(), p.az());
                     // With a direction, it is drawn on the struck side of the body, which would otherwise hide it.
                     if (away.lengthSquared() > 1e-6f) pos = pos.subtract(new Vec3(away.normalize()).scale(.45 * scale + .3));
                     else away.set(0, 1, 0);
                     // Local +Z points away from the source (or up).
-                    FXRuntime runtime = play(level, fx("effect_burst", el, what.ordinal(), () -> layers), pos, scale);
+                    FXRuntime runtime = play(level, fx("effect_burst", el, what.ordinal(),
+                            () -> light ? SpellFlash.sparks(el, false) : layers), pos, scale);
                     runtime.getRoot().updateRotation(new Quaternionf().rotationTo(new Vector3f(0, 0, 1), away.normalize()));
                     break;
                 }
@@ -288,7 +312,7 @@ public final class LogosFx {
                 if (caster != null) pos = CastPoints.of(caster, 1);
                 Vfx.RayEnd how = Vfx.RayEnd.values()[Math.floorMod(p.variant(), Vfx.RayEnd.values().length)];
                 lastRay = new FiredRay(el, how);
-                RayVisual ray = RayVisual.create(el);
+                RayVisual ray = light ? new SpellStream(el, false) : RayVisual.create(el);
                 if (!ray.legacy()) {
                     ray.start(level, pos, end, how);
                     FxLive.addRay(new LiveRay(ray, level.getGameTime()));
@@ -350,6 +374,7 @@ public final class LogosFx {
     /** Drops trails whose spell body stopped reporting (e.g. it left tracking range). */
     public static void tick() {
         BUDGET.refill();
+        SpellFlash.tick(Minecraft.getInstance().level);
         FxLive.tick();
     }
 

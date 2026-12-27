@@ -15319,6 +15319,15 @@
           "parent": "body"
         },
         {
+          "name": "cast_point",
+          "parent": "core",
+          "pivot": [
+            0,
+            32,
+            -16
+          ]
+        },
+        {
           "name": "upper_crystal",
           "pivot": [
             0,

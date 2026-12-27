@@ -272,6 +272,16 @@ public final class LogosConfig {
         BUILDER.comment("Spell effects: how often the server updates them, and how many a client plays").push("fx");
     }
 
+    public static final ModConfigSpec.BooleanValue FX_CLASSIC = BUILDER
+            .comment("Client: use the previous spell visuals for new casts.")
+            .translation("logos.configuration.fxClassic")
+            .define("fxClassic", false);
+
+    public static final ModConfigSpec.BooleanValue FX_BLOOM = BUILDER
+            .comment("Client: diffuse the light from spells. Turn off to draw directly without extra render targets.")
+            .translation("logos.configuration.fxBloom")
+            .define("fxBloom", true);
+
     public static final ModConfigSpec.IntValue FX_NEAR_DISTANCE = BUILDER
             .comment("Server: a player within this many blocks of a lasting effect (projectile, beam, field, vein) gets every update;",
                     "out to twice this distance half of them, further off a quarter. What starts or ends an effect always arrives. 96 sends every update as far as effects reach.")

@@ -193,14 +193,23 @@ public final class PillarBurstVisual {
         float strength = t < 2 ? 1.4f * t / 2 : t < 10 ? Mth.lerp((t - 2) / 8, 1.4f, 1) : shimmer * (1 - smooth(HOLD, GONE, t));
         // The pillar itself keeps its brightness while it narrows, and goes out only once it is a line.
         float beam = t < 10 ? strength : shimmer * (1 - smooth(LINE, GONE, t));
-        pillar(stack, layered, view, t, beam);
-        groundGlow(stack, out, t, strength);
+        if (!SpellInk.enabled()) {
+            pillar(stack, layered, view, t, beam);
+            groundGlow(stack, out, t, strength);
+        }
         shockwaves(stack, out, t);
         ripples(stack, out, t);
-        flares(stack, layered, view, t);
+        if (!SpellInk.enabled()) flares(stack, layered, view, t);
         sparks(stack, out, view, t, strength);
         dust(stack, out, view, t, pt);
         rocks(stack, out, view, t, pt);
+    }
+
+    void light(SpellInk g, float pt) {
+        float t = age + pt;
+        if (t >= GONE) return;
+        double top = HEIGHT * scale * (1 - Math.pow(1 - Math.min(t/RISE, 1), 3));
+        SpellForms.pillar(g, base, RADIUS * scale, top, t, smooth(HOLD, LINE, t), 1 - smooth(LINE, GONE, t));
     }
 
     private void pillar(PoseStack stack, IntFunction<OrderedSubmitNodeCollector> layered, View view, float t, float strength) {

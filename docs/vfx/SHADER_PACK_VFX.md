@@ -39,6 +39,17 @@ Iris + Sodium 几乎是玩家必装的模组。本模组的特效在不开光影
 6. **原版粒子**（`level.addParticle` 之类）由光影包正常处理，开光影时可见。
 7. **物品模型的实体部分与半透明装饰分层。** 26.1 的物品提交只要含一个半透明面，整层都会进入半透明阶段；Photon 1.4 下，同层的不透明杖身会在第三人称和掉落物中消失。带旋转光环的长杖使用原版 `minecraft:composite`：第一层保留实体模型及 `wand_tip`，第二层只画光环，两个模型沿用同一组显示变换。重新导出模型时也要保留这种拆分。`logos_staff_visibility` 检查各显示场景没有混合两类面的提交，并截图七档长杖的第三人称和掉落物。
 
+## 新版法术绘制
+
+- 默认使用新版。客户端在 `logos-common.toml` 的 `[fx]` 里可用 `fxClassic = true` 切换到旧版，或单独用 `fxBloom = false` 关闭新版辉光。切换后用一次新的施法检查，已在播放的持续效果可能还沿用启动时的外观。
+- `SpellInk` 把法术的几何交给 `ShaderPackOverlay.light(out)`。这个收集器沿用叠加层的姿态快照和提交顺序。原版在 `AfterTranslucentFeatures` 绘制，Iris 在光影合成后、手持物之前绘制。世界坐标先用双精度减镜头位置。物品表面在模型坐标里使用 `ShaderPackOverlay.item` 和它自己的投影，跳过阴影通道。
+- `SpellBloom` 只替换颜色附件，借用世界深度做测试，不写深度。RGB 是发光量，alpha 控制遮光。合成用预乘透明度，保留主目标 alpha。四次缩小后混合近、中、远三个尺度。无效果时不跑全屏通道，闲置、离开世界或调整窗口时回收或重建缓冲。关闭辉光或已有其它输出覆盖时直接绘制。
+- 弹头与拖尾在 `SpellFlight` 中分别判定。`SpellStream` 区分射线、连线、持续束和余迹。物理的真实接触与雷霆的分叉仍用原来的专属实现，生命余迹沿用落叶模拟。`SpellFlash` 只接收通过单刻预算的事件，碰撞、自然到期和节点生效保持分开。蓄力、领域、游脉继续使用原有的客户端计时、事件与退出逻辑。
+- 瞬发主体由 `RayStrike` 绘制，持续束和射线共用余迹时钟。领域的平面图案在 `spell_ink.fsh` 的 `domain`，外沿动画、计时和脉冲在 `SpellCircle`。炼成体用 `SpellConstruct` 按真实几何铺设材质，`:look` 显式方块模型优先。`SpellWrap` 在物品或拳头表面取样，真实世界的脱落粒子计入物品表面总上限。`SpellVein` 给各段分别存表面法线、路径距离和时间，转角断开；头部、划过残迹和留形分别绘制。
+- 扇形分裂在第一次到最后一次成功扣费后合发一条 `CAST`。普通施法的 variant 仍是 0。分裂的 variant 是成功扣费的份数，id 是请求的份数，size 是弧度，aux 是中心方向，look 是可选的施法者。计算角度用请求份数，绘制用成功份数，360° 不重复起点。没有修改包字段布局。旧服务端没有分裂的独立提示，需要两端都更新才能看到这一层。
+- `FormAtlasScenario` 以实际编译的术式排出七种元素。用 `./gradlew runClient "-PldTest=logos_atlas_air,logos_atlas_construct,logos_atlas_fan,logos_atlas_ground,logos_atlas_wrap,logos_atlas_detail" -PldTestHeadless --no-configuration-cache` 检查八种形和游脉特写。截图在 `build/ldlib2-uitest/screenshots/`。自动检查负责元素推断和可见形体的数量，视觉差异、遮挡、闪烁与远近比例仍需看画面。
+- 统一对照场景为 `./gradlew runClient -PldTest=logos_spell_light -PldTestHeadless --no-configuration-cache`。同机位记录七元素昼夜、石柱遮挡、余迹、飞行、射线、命中、各类节点生效、领域和蓄力。另跑 `logos_fx_budget` 检查并发上限，`logos_wand_charge` 与 `logos_lifeform_charge` 检查真实挂点。专属场景中的旧版粒子分层说明仅适用于经典模式。
+
 ## 在开发环境里测光影
 
 不开光影的测试通过，不代表开光影没问题。改动渲染时，至少用两个光影包各跑一遍对应的客户端场景：
