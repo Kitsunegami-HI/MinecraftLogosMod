@@ -56,6 +56,8 @@ public final class PillarBursts {
         PoseStack pose = event.getPoseStack();
         SubmitNodeCollector raw = event.getSubmitNodeCollector(), out = ShaderPackOverlay.collector(raw);
         VfxParts.View view = VfxParts.View.of(camera);
+        if (SpellInk.enabled()) for (PillarBurstVisual v : LIVE)
+            SpellInk.draw(camera, pose, out, g -> v.light(g, pt));
         pose.pushPose();
         pose.translate(-camera.pos.x, -camera.pos.y, -camera.pos.z);
         for (PillarBurstVisual v : LIVE) v.submit(view, pt, pose, out, VfxParts.layered(raw, out));

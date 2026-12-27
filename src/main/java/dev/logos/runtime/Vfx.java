@@ -250,6 +250,14 @@ public final class Vfx {
         send(level, Kind.CAST, e, 0, p, Vec3.ZERO, 1, 0, new Guise(Shade.key(shade), 0, NONE));
     }
 
+    /** One opening gesture for the fan, even when an inner form sends no packets of its own. */
+    public static void split(Ctx c, Element element, int requested, int emitted, double radians) {
+        Entity caster = c.inst().caster;
+        boolean mounted = caster.level() == c.level() && c.here().distanceToSqr(caster.getEyePosition()) < 1e-4;
+        send(c.level(), Kind.CAST, element, emitted, c.here(), c.aim(), (float)radians, requested,
+                new Guise(mounted ? caster.getId() : NONE, 0, NONE));
+    }
+
     public static void execute(ServerLevel level, Vec3 p) {
         send(level, Kind.EXECUTE, Element.VOID, 0, p, Vec3.ZERO, 1, 0);
     }

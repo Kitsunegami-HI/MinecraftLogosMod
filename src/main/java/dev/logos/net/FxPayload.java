@@ -44,6 +44,8 @@ public record FxPayload(byte kind, byte element, byte variant, float x, float y,
         BEAM,
         RING,
         PULSE,
+        /** Zero variant is the caster's circle. A split carries the paid branch count in variant,
+         * requested count in id, spread in radians in size, aim in aux and an optional caster in look. */
         CAST,
         EXECUTE,
         MARK,

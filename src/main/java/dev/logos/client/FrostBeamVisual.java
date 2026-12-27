@@ -23,7 +23,7 @@ final class FrostBeamVisual {
     /** The radius of the last frost beam drawn, for the wake it leaves (the wake is only handed the line). */
     static float lastRadius = .35f;
 
-    private Vec3 lastFrom;
+    Vec3 lastFrom;
     private double prevLength = -1, prevTime, lastGrowth = Double.NaN;
     private long checkedAt = Long.MIN_VALUE;
     private boolean blocked;

@@ -40,7 +40,7 @@ final class FxRender {
         ShaderPackOverlay.begin();
         Level level = mc.level;
         if (level == null || (FxLive.TRAILS.isEmpty() && FxLive.BEAMS.isEmpty() && FxLive.RAYS.isEmpty() && !WardSpheres.any() && !ChargeVisuals.any() && !FieldVisuals.any() && !VeinVisuals.any() && !AreaWeatherSky.any()
-                && !dev.logos.runtime.ConstructEntity.any() && !AnchorMarkers.showing())) return;
+                && !SpellFlash.any() && !dev.logos.runtime.ConstructEntity.any() && !AnchorMarkers.showing())) return;
         CameraRenderState cam = event.getLevelRenderState().cameraRenderState;
         Quaternionf toCamera = new Quaternionf(cam.orientation).conjugate();
         float pt = mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
@@ -50,6 +50,7 @@ final class FxRender {
                 b.dedicated() ? vfx : event.getSubmitNodeCollector());
         ConstructRender.submit(mc, level, cam, pt, pose, event.getSubmitNodeCollector(), vfx);
         WardSpheres.submit(mc, cam, pt, pose, vfx);
+        SpellFlash.submit(level, cam, pt, pose, vfx);
         for (LiveRay r : FxLive.RAYS) r.visual().submit(level, cam, pt, pose, vfx);
         ChargeVisuals.submit(level, cam, pt, pose, vfx);
         FieldVisuals.submit(level, cam, pt, pose, vfx);
@@ -58,7 +59,9 @@ final class FxRender {
         AnchorMarkers.submit(mc, cam, pt, pose, event.getSubmitNodeCollector());
         for (var e : FxLive.TRAILS.entrySet()) {
             Trail t = e.getValue();
-            if (t.visual != null) t.visual.submit(cam, level.getGameTime() + pt,
+            if (t.flight != null) t.flight.submit(cam, level.getGameTime() + pt,
+                    pose, vfx, t.look == null, t.particle == null);
+            else if (t.visual != null) t.visual.submit(cam, level.getGameTime() + pt,
                     pose, vfx, t.look == null, t.particle == null);
             Look l = t.look;
             if (l == null) continue;
@@ -133,6 +136,25 @@ final class FxRender {
         if (reach < full) to = from.lerp(to, reach / full);
         b.shownFrom = from;
         b.shownTo = to;
+        if (b.illuminated) {
+            if (from.distanceToSqr(to) < .0025) return;
+            Vec3 start = from, end = to;
+            double width = Math.clamp(.35 * Math.sqrt(b.radius / .35), .09, 1.35);
+            double time = level.getGameTime() - b.born + pt;
+            SpellInk.draw(cam, pose, out, g -> SpellStream.paint(g, b.element, start, end, width, time,
+                    b.physical != null ? .54 : 1, b.particle == null, b.physical == null));
+            // Preserve the physical beam's actual contact dust and the storm's branching discharges.
+            if (b.physical == null && b.lightning == null) {
+                if (b.fire != null) b.fire.lastFrom = from;
+                if (b.frost != null) {
+                    b.frost.lastFrom = from;
+                    FrostBeamVisual.lastRadius = b.radius;
+                }
+                if (b.voidBeam != null) b.voidBeam.lastFrom = from;
+                if (b.arcane != null) b.arcane.lastFrom = from;
+                return;
+            }
+        }
         if (b.fire != null) {
             b.fire.submit(level, from, to, b.radius, cam, pose, out);
             return;

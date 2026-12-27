@@ -56,7 +56,8 @@ public final class VeinVisuals {
         if (v == null) {
             // Full up, it goes undrawn until there is room; its end finds nothing to end, which is safe.
             if (LIVE.size() >= LogosConfig.FX_MAX_VEIN_HEADS.get()) return;
-            VeinVisual visual = substitute != null ? substitute.apply(element, linger > 0) : VeinVisual.create(element, linger > 0);
+            VeinVisual visual = substitute != null ? substitute.apply(element, linger > 0)
+                    : SpellInk.enabled() ? new SpellVein() : VeinVisual.create(element, linger > 0);
             v = new LiveVein(id, head, element, visual, at, now);
             v.linger = linger;
             LIVE.put(key(id, head), v);

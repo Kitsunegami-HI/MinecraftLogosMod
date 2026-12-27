@@ -21,6 +21,7 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 
 /**
@@ -40,6 +41,8 @@ public final class ShaderPackOverlay {
 
     private static final boolean IRIS = ModList.get().isLoaded("iris");
     private static final List<Submit> KEPT = new ArrayList<>();
+    private static final List<Submit> LIGHT = new ArrayList<>();
+    private static @Nullable SubmitNodeCollector lightCollector;
     /** Kept apart from {@link #KEPT}: entities, and their items, are submitted before {@link #begin}. */
     private static final List<Submit> ITEMS = new ArrayList<>(), HAND = new ArrayList<>();
     private static @Nullable HandView hand;
@@ -50,7 +53,56 @@ public final class ShaderPackOverlay {
     private ShaderPackOverlay() {}
 
     /** Forgets last frame's geometry; called before this frame's VFX are submitted. */
-    public static void begin() { KEPT.clear(); }
+    public static void begin() {
+        KEPT.clear();
+        LIGHT.clear();
+        lightCollector = null;
+    }
+
+    @SubscribeEvent
+    static void logout(ClientPlayerNetworkEvent.LoggingOut event) {
+        begin();
+        ITEMS.clear();
+        HAND.clear();
+        hand = null;
+        inLevel = false;
+        SpellBloom.release();
+    }
+
+    /** Shadows use the sun's projection. Never submit item light or sample a trail from that projection. */
+    static boolean shadowPass() {
+        return IRIS && Bridge.shaderPackInUse() && Bridge.shadowPass();
+    }
+
+    /** Only spell light goes into the diffusion pass. Keep the ordinary overlay and item projections separate. */
+    static SubmitNodeCollector light(SubmitNodeCollector out) {
+        if (lightCollector == null) lightCollector = keeping(out, LIGHT);
+        return lightCollector;
+    }
+
+    /** Evaluated at draw time, when all submissions for this view are known. */
+    static boolean crowded() {
+        return LIGHT.size() > 64;
+    }
+
+    @SubscribeEvent
+    static void afterFeatures(RenderLevelStageEvent.AfterTranslucentFeatures event) {
+        if (!IRIS || !Bridge.shaderPackInUse()) drawLight();
+    }
+
+    private static void drawLight() {
+        lightCollector = null;
+        if (LIGHT.isEmpty()) {
+            SpellBloom.idle();
+            return;
+        }
+        if (buffers == null) buffers = MultiBufferSource.immediate(new ByteBufferBuilder(1 << 16));
+        try {
+            SpellBloom.draw(() -> render(LIGHT));
+        } finally {
+            LIGHT.clear();
+        }
+    }
 
     /** {@code out} as is, or while a shader pack is on, a collector that keeps custom geometry for the overlay. */
     public static SubmitNodeCollector collector(SubmitNodeCollector out) {
@@ -100,19 +152,27 @@ public final class ShaderPackOverlay {
     /** Draws the kept geometry over the composited frame; called by Iris's pipeline when it finishes a level. */
     public static void draw() {
         inLevel = false;
-        if (KEPT.isEmpty() && ITEMS.isEmpty() && HAND.isEmpty()) return;
+        if (KEPT.isEmpty() && ITEMS.isEmpty() && HAND.isEmpty()) {
+            drawLight();
+            return;
+        }
         if (buffers == null) buffers = MultiBufferSource.immediate(new ByteBufferBuilder(1 << 16));
         render(ITEMS);
         render(KEPT);
+        drawLight();
         if (hand != null && !HAND.isEmpty()) {
             RenderSystem.backupProjectionMatrix();
             RenderSystem.setProjectionMatrix(hand.projection(), hand.type());
             Matrix4fStack modelView = RenderSystem.getModelViewStack();
             modelView.pushMatrix();
             modelView.set(hand.modelView());
-            render(HAND);
-            modelView.popMatrix();
-            RenderSystem.restoreProjectionMatrix();
+            try {
+                render(HAND);
+            } finally {
+                modelView.popMatrix();
+                RenderSystem.restoreProjectionMatrix();
+                hand = null;
+            }
         }
         KEPT.clear();
         ITEMS.clear();

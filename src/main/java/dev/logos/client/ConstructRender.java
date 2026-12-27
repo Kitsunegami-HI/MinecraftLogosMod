@@ -59,6 +59,13 @@ final class ConstructRender {
                 }
                 continue;
             }
+            if (SpellInk.enabled()) {
+                Vec3 center = g.center.add(lag);
+                double time = c.tickCount + pt;
+                SpellInk.draw(cam, pose, vfx, pen -> new SpellConstruct(pen, g, center, c.element(), time,
+                        c.oneWay()).paint(g, c.sigil()));
+                continue;
+            }
             if (c.sigil() && g.shape == dev.logos.lang.ConstructShape.DISK) {
                 sigil(c, g, eye, fade, (c.tickCount + pt) / 20f, pose, vfx);
                 continue;

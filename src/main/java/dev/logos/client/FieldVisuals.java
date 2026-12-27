@@ -57,7 +57,8 @@ public final class FieldVisuals {
     }
 
     private static FieldVisual create(Element element) {
-        return substitute != null ? substitute.apply(element) : FieldVisual.create(element);
+        if (substitute != null) return substitute.apply(element);
+        return SpellInk.enabled() ? new SpellCircle() : FieldVisual.create(element);
     }
 
     /** A reminder that field {@code id} is there (see {@code FxPayload.Kind.FIELD_HOLD}). */

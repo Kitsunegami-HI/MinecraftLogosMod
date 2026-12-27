@@ -237,7 +237,7 @@ public final class ManaTornadoVisual {
         float gone = t <= end ? 0 : smooth(end, end + FADE, t);
         float strength = (1 - gone * gone) * (1 + .05f * Mth.sin(t * .31f) + .03f * Mth.sin(t * .83f));
         float turns = cycle > 0 ? t / cycle : 0;
-        if (strength > 0) {
+        if (strength > 0 && !SpellInk.enabled()) {
             tubes(stack, layered.apply(0), CUTS, view, at, t, gone, strength, turns);
             tubes(stack, layered.apply(1), GLOWS, view, at, t, gone, strength, turns);
             // A wide blue-white pool of light on the ground (UE's point light on the floor).
@@ -253,6 +253,12 @@ public final class ManaTornadoVisual {
         }
         motes(stack, out, view, at, t, pt, turns);
         rocks(stack, out, view, at, t, pt);
+    }
+
+    void light(SpellInk g, float pt) {
+        float t = age + pt;
+        float gone = t <= end ? 0 : smooth(end, end + FADE, t);
+        SpellForms.tornado(g, prevBase.lerp(base, pt), scale, t, cycle > 0 ? t/cycle : 0, Math.min(1, t/GROW), gone);
     }
 
     /** Submits a set of mesh layers, layer {@code i} starting to grow 0.8 ticks after the one before. */

@@ -46,7 +46,7 @@ import org.joml.Vector3f;
 final class FireBeamVisual {
     private static final FX OUTLET = outlet(), TERMINUS = terminus(), BODY = body();
     private FXRuntime outlet, terminus, body;
-    private Vec3 lastFrom;
+    Vec3 lastFrom;
     private float bodyLength = -1;
     private boolean bodyClose;
     private double reached;

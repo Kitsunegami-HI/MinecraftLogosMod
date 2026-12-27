@@ -80,9 +80,13 @@ public class LifeformChargeScenario implements UIScenario {
                     var c = ClientCharges.of(client);
                     if (c == null || c.tier != 2 || c.element != Element.FIRE) throw new AssertionError("expected a grand fire charge on the lifeform, got " + c);
                 })
+                .waitUntil("the turned camera has rendered the cast bone", ctx -> {
+                    var client = Minecraft.getInstance().level.getEntity(lf.getId());
+                    return client != null && dev.logos.client.CastPoints.drawn(client) != null;
+                })
                 .step("where its spells leave from", ctx -> {
                     var client = Minecraft.getInstance().level.getEntity(lf.getId());
-                    // Drawn from its model's cast_point bone once the model has one; estimated until then.
+                    // Do not accept the off-camera estimate as a successful mount check.
                     LogosMod.LOGGER.info("[cast point] lifeform: drawn {}, used {}, body at {}", dev.logos.client.CastPoints.drawn(client),
                             dev.logos.client.CastPoints.of(client, 1), client.position());
                 })

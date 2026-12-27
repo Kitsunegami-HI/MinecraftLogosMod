@@ -17,6 +17,7 @@ import dev.logos.lang.Element;
 import dev.logos.lang.Status;
 import dev.logos.runtime.Charging;
 import dev.logos.runtime.PlayerMagic;
+import dev.logos.runtime.SpellModifiers;
 import dev.logos.runtime.StatusData;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
@@ -35,7 +36,10 @@ import net.minecraft.world.level.block.Blocks;
 @LDLRegisterClient(name = "logos_wand_charge", group = "logos", registry = UIScenario.REGISTRY,
         environment = RegistrationEnvironment.DEV_ONLY)
 public class WandChargeScenario implements UIScenario {
-    private static final BlockPos ORIGIN = new BlockPos(0, 100, 0);
+    // Keep loose mana from earlier test spells out of the measured pool.
+    private static final BlockPos ORIGIN = new BlockPos(0, 180, 0);
+    private long partialAt;
+    private double partialTotal;
 
     @Override
     public void configure(ScenarioOptions o) {
@@ -49,7 +53,7 @@ public class WandChargeScenario implements UIScenario {
                 .runCommand("weather clear")
                 .clearArea(ORIGIN.offset(0, 6, 0), 8)
                 .fill(ORIGIN.offset(-6, 0, -6), ORIGIN.offset(6, 0, 6), Blocks.SMOOTH_STONE.defaultBlockState())
-                .teleportPlayer(0.5, 101, 0.5, 0, 10)
+                .teleportPlayer(0.5, ORIGIN.getY() + 1, 0.5, 0, 10)
                 .server("hand over an oak wand with a 100-mana page", sc -> {
                     PlayerMagic m = PlayerMagic.of(sc.player());
                     m.baseMaxMana = m.mana = 1000;
@@ -80,6 +84,8 @@ public class WandChargeScenario implements UIScenario {
                 .server("part-way charged", sc -> {
                     var c = Charging.of(sc.player());
                     if (c == null || c.full() || c.injected <= 0) throw new AssertionError("expected a partial charge, got " + (c == null ? null : c.injected));
+                    partialAt = sc.level().getGameTime();
+                    partialTotal = PlayerMagic.of(sc.player()).mana + c.injected;
                 })
                 .screenshot("charging")
                 .ticks(30)
@@ -87,9 +93,12 @@ public class WandChargeScenario implements UIScenario {
                     var c = Charging.of(sc.player());
                     if (c == null || !c.full()) throw new AssertionError("the charge should be full by now");
                     if (StatusData.stacks(sc.player(), new Status("#charged")) != 0) throw new AssertionError("cast before release");
-                    // 100 paid, about 0.3 a tick regained meanwhile; after the cast its leftovers come back as free mana.
+                    // Regeneration includes a percentage of the cap. Screenshot readback also costs ticks.
+                    if (Math.abs(c.injected - 100) > .001) throw new AssertionError("expected 100 mana injected, got " + c.injected);
+                    long elapsed = sc.level().getGameTime() - partialAt;
+                    double expected = partialTotal + elapsed * SpellModifiers.regenerationPerTick(sc.player()) - 100;
                     double left = PlayerMagic.of(sc.player()).mana;
-                    if (left < 880 || left > 920) throw new AssertionError("expected about 900 mana left, got " + left);
+                    if (Math.abs(left - expected) > .1) throw new AssertionError("expected " + expected + " mana left, got " + left);
                 })
                 .step("ring full", ctx -> {
                     var ring = ClientCharges.of(Minecraft.getInstance().player);

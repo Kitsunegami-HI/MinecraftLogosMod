@@ -89,10 +89,14 @@ final class WardSphereVisual {
         float near = (float) clamp((inside - 1.05) / .6, 0, 1);
         float alpha = near * smooth(Math.min(1, t / 6)) * (.92f + .08f * (float) Math.sin(t * .09));
         if (alpha <= .003f) return;
+        if (SpellInk.enabled()) {
+            SpellInk.draw(cam, pose, out, pen -> SpellForms.ward(pen, c, rx, ry, t, alpha));
+        }
         pose.pushPose();
         pose.translate(c.x - eye.x, c.y - eye.y, c.z - eye.z);
         Vector3f toEye = new Vector3f((float) (eye.x - c.x), (float) (eye.y - c.y), (float) (eye.z - c.z));
-        out.submitCustomGeometry(pose, SHELL, (p, buf) -> shell(p, buf, rx, ry, toEye, formed, alpha));
+        float glass = SpellInk.enabled() ? .38f * alpha : alpha;
+        out.submitCustomGeometry(pose, SHELL, (p, buf) -> shell(p, buf, rx, ry, toEye, formed, glass));
         if (t < BANDS) {
             float sweep = t / BANDS;
             float bandAlpha = near * smooth(Math.min(1, t / 3)) * (1 - smooth(Math.max(0, (sweep - .7f) / .3f)));
